@@ -33,3 +33,15 @@ The following guides illustrate how to use some features concretely:
 These additional references should also help you:
 
 * [Gradle Build Scans – insights for your project's build](https://scans.gradle.com#gradle)
+
+
+# Test Application
+
+To test the project for now (basically that the libraries are installed correctly), you simply 
+execute this:
+
+```sh
+./execute_gradle_tests.sh
+```
+
+at the root of the repo directory.
