@@ -37,11 +37,32 @@ These additional references should also help you:
 
 # Test Application
 
-To test the project for now (basically that the libraries are installed correctly), you simply 
-execute this:
+The application is tested though [`TestContainers`](https://medium.com/@dpeachesdev/using-testcontainers-with-kotlin-springboot-be248f33a3cc) by
+default. the sequence to test the application is the following:
 
-```sh
-./execute_gradle_tests.sh
+```shell
+cd registration-application
+./gradlew test
 ```
 
-at the root of the repo directory.
+This will run the tests located under the `tests` directory using containers spawed in the 
+background for only those purposes. 
+
+To test this locally with real containers the sequence is the following:
+```shell
+docker compose up -d 
+cd registration-application
+SPRING_PROFILES_ACTIVE=local ./gradlew bootRun 
+```
+
+In a separate terminal, verify the health endpoint through:
+```shell
+curl -i http://localhost:8080/actuator/health
+```
+
+The expected response would be:
+
+```shell
+
+{"groups":["liveness","readiness"],"status":"UP"}
+```

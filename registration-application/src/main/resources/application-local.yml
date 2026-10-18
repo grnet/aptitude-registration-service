@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wrp_registration}
+    username: ${DB_USERNAME:wrp}
+    password: ${DB_PASSWORD:wrp}
