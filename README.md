@@ -1,68 +1,338 @@
 # EUDIW Registration Application
 
-POC of the registration backend of the EUDIW.
+Proof of concept for the EUDIW registration backend. The application is written
+in Kotlin, uses Spring Boot, stores data in PostgreSQL, and validates bearer
+tokens as an OAuth2 resource server.
 
+No local Kotlin or system-wide Gradle installation is required. The Gradle
+wrapper downloads the correct Gradle and Kotlin versions for the project.
 
-# Getting Started
+## Repository layout
 
-### Reference Documentation
-For further reference, please consider the following sections:
+The Git repository contains the Gradle application in a subdirectory:
 
-* [Official Gradle documentation](https://docs.gradle.org)
-* [Spring Boot Gradle Plugin Reference Guide](https://docs.spring.io/spring-boot/4.1.1/gradle-plugin)
-* [Create an OCI image](https://docs.spring.io/spring-boot/4.1.1/gradle-plugin/packaging-oci-image.html)
-* [Spring Web](https://docs.spring.io/spring-boot/4.1.1/reference/web/servlet.html)
-* [Validation](https://docs.spring.io/spring-boot/4.1.1/reference/io/validation.html)
-* [Spring Boot Actuator](https://docs.spring.io/spring-boot/4.1.1/reference/actuator/index.html)
-* [JDBC API](https://docs.spring.io/spring-boot/4.1.1/reference/data/sql.html)
-* [Flyway Migration](https://docs.spring.io/spring-boot/4.1.1/how-to/data-initialization.html#howto.data-initialization.migration-tool.flyway)
-* [OAuth2 Resource Server](https://docs.spring.io/spring-boot/4.1.1/reference/web/spring-security.html#web.security.oauth2.server)
+```text
+registration-application/          Git repository root
+├── README.md
+├── docker-compose.yaml            Local PostgreSQL
+├── execute_gradle_tests.sh        Container-based test command
+└── registration-application/      Gradle project
+    ├── build.gradle.kts
+    ├── gradlew
+    └── src/
+```
 
-### Guides
-The following guides illustrate how to use some features concretely:
+Commands that start with `./gradlew` must therefore run from the Gradle project:
 
-* [Building a RESTful Web Service](https://spring.io/guides/gs/rest-service/)
-* [Serving Web Content with Spring MVC](https://spring.io/guides/gs/serving-web-content/)
-* [Building REST services with Spring](https://spring.io/guides/tutorials/rest/)
-* [Validation](https://spring.io/guides/gs/validating-form-input/)
-* [Building a RESTful Web Service with Spring Boot Actuator](https://spring.io/guides/gs/actuator-service/)
-* [Accessing Relational Data using JDBC with Spring](https://spring.io/guides/gs/relational-data-access/)
-* [Managing Transactions](https://spring.io/guides/gs/managing-transactions/)
+```bash
+cd registration-application
+```
 
-### Additional Links
-These additional references should also help you:
+## Layered architecture
 
-* [Gradle Build Scans – insights for your project's build](https://scans.gradle.com#gradle)
+The code is organized by technical responsibility. Each layer has a clear job,
+and dependencies point toward the business rules.
 
+```text
+HTTP request
+    │
+    ▼
+presentation ─────► application ─────► domain
+                         ▲                ▲
+                         │                │
+                    infrastructure ───────┘
 
-# Test Application
+configuration wires the layers together
+```
 
-The application is tested though [`TestContainers`](https://medium.com/@dpeachesdev/using-testcontainers-with-kotlin-springboot-be248f33a3cc) by
-default. the sequence to test the application is the following:
+The important rule is that arrows do not point back toward an outer layer. For
+example, the domain does not know that Spring, HTTP, or PostgreSQL exist.
 
-```shell
+### Domain
+
+Location:
+
+```text
+src/main/kotlin/com/example/wrpregistration/domain
+```
+
+The domain contains business concepts and business rules. Examples include:
+
+- `Organization`
+- `Representative`
+- organization membership rules
+- application state transitions
+
+This is the innermost layer. It does not contain controllers, SQL, Spring
+annotations, or JSON models. Domain tests are fast unit tests and do not start
+Spring or Docker.
+
+### Application
+
+Location:
+
+```text
+src/main/kotlin/com/example/wrpregistration/application
+```
+
+The application layer describes what the system can do. `OrganizationService`,
+for example, coordinates the steps required to create an Organization and join
+the authenticated Representative to it.
+
+This layer also declares repository interfaces such as:
+
+```text
+OrganizationRepository
+RepresentativeRepository
+```
+
+An interface is a contract. It says what storage operations the use case needs,
+without deciding whether the data is stored in PostgreSQL, memory, or another
+system. The application layer never imports the JDBC implementations.
+
+The organization creation method is the transaction boundary. Both database
+writes either succeed together or are rolled back together.
+
+### Infrastructure
+
+Location:
+
+```text
+src/main/kotlin/com/example/wrpregistration/infrastructure
+```
+
+Infrastructure contains technical implementations of application contracts.
+The current adapters use Spring JDBC:
+
+```text
+JdbcOrganizationRepository     implements OrganizationRepository
+JdbcRepresentativeRepository   implements RepresentativeRepository
+```
+
+SQL and database row mapping stay in this layer. PostgreSQL schema changes are
+versioned separately as Flyway migrations under:
+
+```text
+src/main/resources/db/migration
+```
+
+### Presentation
+
+Location:
+
+```text
+src/main/kotlin/com/example/wrpregistration/presentation
+```
+
+Presentation is the HTTP boundary. It contains:
+
+- controllers and endpoint paths;
+- request models and input validation;
+- response models;
+- conversion between HTTP data and application commands.
+
+The presentation layer may call the application layer, but it must not execute
+SQL or contain business rules. Authentication data such as the Representative's
+Keycloak ID comes from the JWT `sub` claim, not from client-provided JSON.
+
+### Configuration
+
+Location:
+
+```text
+src/main/kotlin/com/example/wrpregistration/configuration
+```
+
+Configuration is the composition layer. It connects interfaces to their
+implementations and defines cross-cutting runtime behavior, including:
+
+- dependency injection;
+- stateless OAuth2/JWT security;
+- public and protected routes.
+
+### Enforced dependency rules
+
+`ArchitectureTest` uses ArchUnit to verify that:
+
+- domain code does not depend on outer layers or frameworks;
+- application code does not depend on presentation, infrastructure, or
+  configuration;
+- top-level packages do not form dependency cycles.
+
+These tests protect the architecture as the codebase grows.
+
+## Requirements
+
+For the normal local workflow:
+
+- Java 25
+- Docker with an accessible Docker daemon
+
+Docker is needed even when PostgreSQL is not started manually because the
+integration tests use Testcontainers to create temporary PostgreSQL containers.
+
+Check the installed Java version with:
+
+```bash
+java -version
+```
+
+Gradle should always be invoked through `./gradlew`; a global Gradle installation
+is neither required nor recommended.
+
+## Running tests locally
+
+From the repository root:
+
+```bash
 cd registration-application
 ./gradlew test
 ```
 
-This will run the tests located under the `tests` directory using containers spawed in the 
-background for only those purposes. 
+The test suite includes:
 
-To test this locally with real containers the sequence is the following:
-```shell
-docker compose up -d 
-cd registration-application
-SPRING_PROFILES_ACTIVE=local ./gradlew bootRun 
+- domain unit tests;
+- application service unit tests with fake repositories;
+- architecture dependency tests;
+- JDBC integration tests against temporary PostgreSQL containers;
+- transaction rollback integration tests;
+- MVC controller and security tests;
+- Spring context, Flyway, database, and health checks.
+
+Testcontainers starts and removes its own containers. It does not use the
+PostgreSQL container from `docker-compose.yaml`.
+
+### Run a single test class
+
+Use a wildcard when the file name and Kotlin class name are not identical:
+
+```bash
+./gradlew test --tests "*OrganizationControllerTest"
 ```
 
-In a separate terminal, verify the health endpoint through:
-```shell
+Other examples:
+
+```bash
+./gradlew test --tests "*OrganizationServiceTest"
+./gradlew test --tests "*JdbcOrganizationRepositoryTest"
+./gradlew test --tests "*LayeredArchitectureTest"
+```
+
+### Force tests to run again
+
+Gradle may report `UP-TO-DATE` when neither inputs nor outputs changed. To force a
+real execution:
+
+```bash
+./gradlew test --rerun-tasks
+```
+
+### Verbose test output
+
+Readable detailed output:
+
+```bash
+./gradlew test --info --console=plain
+```
+
+Include Gradle stack traces when diagnosing a build failure:
+
+```bash
+./gradlew test --stacktrace --console=plain
+```
+
+Force execution and combine both options:
+
+```bash
+./gradlew test --rerun-tasks --info --stacktrace --console=plain
+```
+
+Gradle also supports `--debug`, but its output is extremely large:
+
+```bash
+./gradlew test --debug --console=plain
+```
+
+Use `--debug` only when `--info` and the HTML report are insufficient.
+
+### Open the HTML test report
+
+After a test run, Gradle writes a browsable report to:
+
+```text
+registration-application/build/reports/tests/test/index.html
+```
+
+When already inside the Gradle project, open it on Linux with:
+
+```bash
+xdg-open build/reports/tests/test/index.html
+```
+
+The report lists every test, duration, failure message, and stack trace.
+
+## Running tests inside a Java container
+
+If Java 25 is not installed locally, run the repository helper from the Git
+repository root:
+
+```bash
+./execute_gradle_tests.sh
+```
+
+The script runs Gradle inside `eclipse-temurin:25-jdk` and mounts the host Docker
+socket so Testcontainers can start PostgreSQL. Docker must still be installed and
+running on the host.
+
+## Running the application locally
+
+Start the persistent development PostgreSQL database from the repository root:
+
+```bash
+docker compose up -d postgres
+```
+
+Then start Spring Boot:
+
+```bash
+cd registration-application
+SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
+```
+
+`bootRun` is a long-running task. Gradle may display a percentage such as `85%`
+while the application is running; this does not mean that startup is stuck. Stop
+it with `Ctrl+C`.
+
+Verify the public health endpoint:
+
+```bash
 curl -i http://localhost:8080/actuator/health
 ```
 
-The expected response would be:
+An authenticated API request also requires a reachable Keycloak-compatible OIDC
+provider. Override the local defaults when necessary:
 
-```shell
-
-{"groups":["liveness","readiness"],"status":"UP"}
+```bash
+export OIDC_ISSUER_URI="https://auth.example.org/realms/wrp-registry"
+export OIDC_JWK_SET_URI="https://auth.example.org/realms/wrp-registry/protocol/openid-connect/certs"
 ```
+
+Stop the development database with:
+
+```bash
+docker compose down
+```
+
+The named PostgreSQL volume is preserved by this command.
+
+## Main technology choices
+
+- Kotlin 2.3
+- Java 25
+- Spring Boot 4.1
+- Gradle Wrapper 9.8
+- PostgreSQL 18
+- Flyway database migrations
+- Spring JDBC
+- Spring Security OAuth2 Resource Server
+- JUnit 5, Testcontainers, MockMvc, Mockito, and ArchUnit
