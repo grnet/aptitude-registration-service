@@ -5,16 +5,32 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
 
 @Testcontainers
 @SpringBootTest
+@AutoConfigureMockMvc
 class RegistrationApplicationTests @Autowired constructor(
 	private val jdbcTemplate: JdbcTemplate,
+	private val mockMvc: MockMvc,
 ) {
+
+	@Test
+	fun `health endpoint is publicly accessible`() {
+		mockMvc.perform(
+			get("/actuator/health"),
+		)
+			.andExpect(status().isOk)
+			.andExpect(jsonPath("$.status").value("UP"))
+	}
 
 	@Test
 	fun `application context connects to PostgreSQL`() {

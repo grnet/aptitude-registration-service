@@ -2,6 +2,13 @@ spring:
   application:
     name: registration-application
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8081/realms/wrp-registry}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8081/realms/wrp-registry/protocol/openid-connect/certs}
+
 management:
   endpoints:
     web:
