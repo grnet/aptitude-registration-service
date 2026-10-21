@@ -3,17 +3,17 @@ package com.example.wrpregistration.application.organization
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.representatives.Representative
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
-
+@Transactional
 class OrganizationService(
     private val organizationRepository: OrganizationRepository,
     private val representativeRepository: RepresentativeRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val generateId: () -> UUID = UUID::randomUUID,
 ) {
-
     fun create(command: OrganizationCommands): Organization {
         val representative = findRepresentative(command.representativeKeycloakId)
         ensureOrganizationDoesNotExist(command.orgId)
