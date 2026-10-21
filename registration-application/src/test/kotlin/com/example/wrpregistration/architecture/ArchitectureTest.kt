@@ -41,6 +41,23 @@ class LayeredArchitectureTest {
 
         @ArchTest
         @JvmField
+        val applicationMustNotDependOnOuterLayers: ArchRule =
+            noClasses()
+                .that()
+                .resideInAPackage("..application..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                    "..presentation..",
+                    "..infrastructure..",
+                    "..configuration..",
+                )
+                .because(
+                    "the application layer must not depend on outer layers",
+                )
+
+        @ArchTest
+        @JvmField
         val topLevelPackagesMustBeFreeOfCycles: ArchRule =
             slices()
                 .matching("com.example.wrpregistration.(*)..")

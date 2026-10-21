@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.Test
 
-class CreateOrganizationTest {
+class OrganizationTest {
 
     @Test
     fun `organization can be created with valid data`() {
