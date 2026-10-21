@@ -1,0 +1,45 @@
+package com.example.wrpregistration.presentation.organization
+
+import com.example.wrpregistration.application.organization.OrganizationService
+import jakarta.validation.Valid
+import java.net.URI
+import java.util.UUID
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping("/api/v1/organizations")
+class OrganizationController(
+    private val organizationService: OrganizationService,
+) {
+
+    @PostMapping(
+        consumes = [MediaType.APPLICATION_JSON_VALUE],
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun createOrganization(
+        @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody request: CreateOrganizationRequest,
+    ): ResponseEntity<OrganizationResponse> {
+        val organization = organizationService.create(
+            request.toCommand(
+                representativeKeycloakId = representativeKeycloakId(jwt),
+            ),
+        )
+
+        return ResponseEntity
+            .created(URI.create("/api/v1/organization"))
+            .body(OrganizationResponse.from(organization))
+    }
+
+    private fun representativeKeycloakId(
+        jwt: Jwt,
+    ): UUID =
+        UUID.fromString(jwt.subject)
+}
