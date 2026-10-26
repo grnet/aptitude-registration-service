@@ -1,0 +1,59 @@
+package com.example.wrpregistration.presentation.error
+
+import com.example.wrpregistration.application.organization.OrganizationAlreadyInUse
+import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+
+import java.net.URI
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    @ExceptionHandler(RepresentativeNotFound::class)
+    fun handleRepresentativeNotFound(
+        exception: RepresentativeNotFound,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.FORBIDDEN,
+            typeUri = "urn:problem:representative-not-registered",
+            title = "Representative is not registered",
+            detail = "The authenticated representative is not registered.",
+        )
+
+    @ExceptionHandler(OrganizationAlreadyInUse::class)
+    fun handleOrganizationAlreadyInUse(
+        exception: OrganizationAlreadyInUse
+    ) : ProblemDetail =
+        createProblem(
+            status = HttpStatus.CONFLICT,
+            typeUri = "urn:problem:organization-id-already-in-use",
+            title = "Organization ID is already in use",
+            detail = "Organization ID '${exception.orgId}' is already in use.",
+        )
+
+    @ExceptionHandler(RepresentativeAlreadyToOrganization::class)
+    fun handleRepresentativeAlreadyToOrganization(
+        exception: RepresentativeAlreadyToOrganization
+    ) : ProblemDetail =
+        createProblem(
+            status = HttpStatus.CONFLICT,
+            typeUri = "urn:problem:representative-already-in-organization",
+            title = "Representative already in an Organization",
+            detail = "The representative already belongs to an organization"
+        )
+
+    private fun createProblem(
+        status: HttpStatus,
+        typeUri: String,
+        title: String,
+        detail: String,
+    ) : ProblemDetail =
+        ProblemDetail.forStatusAndDetail(status, detail).apply {
+            type = URI.create(typeUri)
+            this.title = title
+        }
+}

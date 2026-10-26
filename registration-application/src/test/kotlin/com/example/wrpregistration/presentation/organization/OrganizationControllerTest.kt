@@ -5,6 +5,10 @@ import com.example.wrpregistration.application.organization.OrganizationService
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.organization.PostalAddress
+import com.example.wrpregistration.application.organization.OrganizationAlreadyInUse
+import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Test
@@ -20,9 +24,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 
 @WebMvcTest(OrganizationController::class)
-@Import(SecurityConfiguration::class)
+@Import(SecurityConfiguration::class, ApiExceptionHandler::class)
 class OrganizationControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
 ) {
@@ -164,6 +169,168 @@ class OrganizationControllerTest @Autowired constructor(
             .andExpect(status().isUnauthorized)
 
         Mockito.verifyNoInteractions(organizationService)
+    }
+
+    @Test
+    fun `returns conflict when organization id is already in use`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedCommand = OrganizationCommands(
+            representativeKeycloakId = representativeKeycloakId,
+            orgId = "org-acme",
+            name = "ACME Greece",
+        )
+
+        Mockito.`when`(
+            organizationService.create(expectedCommand),
+        ).thenThrow(
+            OrganizationAlreadyInUse("org-acme"),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organizations")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                {
+                  "id": "org-acme",
+                  "name": "ACME Greece"
+                }
+                """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+            )
+            .andExpect(
+                jsonPath("$.type")
+                    .value("urn:problem:organization-id-already-in-use"),
+            )
+            .andExpect(
+                jsonPath("$.title")
+                    .value("Organization ID is already in use"),
+            )
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(
+                jsonPath("$.detail")
+                    .value("Organization ID 'org-acme' is already in use."),
+            )
+    }
+
+    @Test
+    fun `returns forbidden when representative is not registered`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedCommand = OrganizationCommands(
+            representativeKeycloakId = representativeKeycloakId,
+            orgId = "org-acme",
+            name = "ACME Greece",
+        )
+
+        Mockito.`when`(
+            organizationService.create(expectedCommand),
+        ).thenThrow(
+            RepresentativeNotFound(representativeKeycloakId),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organizations")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                {
+                  "id": "org-acme",
+                  "name": "ACME Greece"
+                }
+                """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+            )
+            .andExpect(
+                jsonPath("$.type")
+                    .value("urn:problem:representative-not-registered"),
+            )
+            .andExpect(
+                jsonPath("$.title")
+                    .value("Representative is not registered"),
+            )
+            .andExpect(jsonPath("$.status").value(403))
+    }
+
+    @Test
+    fun `returns conflict when representative already belongs to organization`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val representativeInternalId = UUID.fromString(
+            "13b573d1-8577-4c37-b3d3-c434bd40a28d",
+        )
+        val expectedCommand = OrganizationCommands(
+            representativeKeycloakId = representativeKeycloakId,
+            orgId = "org-acme",
+            name = "ACME Greece",
+        )
+
+        Mockito.`when`(
+            organizationService.create(expectedCommand),
+        ).thenThrow(
+            RepresentativeAlreadyToOrganization(
+                representativeInternalId,
+            ),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organizations")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "id": "org-acme",
+                      "name": "ACME Greece"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:representative-already-in-organization",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title")
+                    .value("Representative already in an Organization"),
+            )
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(
+                jsonPath("$.detail").value(
+                    "The representative already belongs to an organization",
+                ),
+            )
     }
 
     private fun createOrganization(): Organization {
