@@ -148,6 +148,9 @@ private class FakeOrganizationRepository(
 
     override fun exists(orgId: String): Boolean = exists
 
+    override fun findByInternalId(internalId: UUID): Organization? =
+        savedOrganization?.takeIf { it.internalId == internalId }
+
     override fun save(organization: Organization) {
         savedOrganization = organization
     }

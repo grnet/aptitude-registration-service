@@ -2,10 +2,14 @@ package com.example.wrpregistration.infrastructure.persistence.organization
 
 import com.example.wrpregistration.application.organization.OrganizationRepository
 import com.example.wrpregistration.domain.organization.Organization
+import com.example.wrpregistration.domain.organization.PostalAddress
 import java.sql.Types
 import java.time.ZoneOffset
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import java.sql.ResultSet
+import java.time.OffsetDateTime
+import java.util.UUID
 
 @Repository
 class JdbcOrganizationRepository(
@@ -113,5 +117,76 @@ class JdbcOrganizationRepository(
         check(affectedRows == 1) {
             "Expected to insert one Organization, but inserted $affectedRows"
         }
+    }
+
+
+    override fun findByInternalId(internalId: UUID): Organization? =
+        jdbcClient.sql(
+            """
+                SELECT
+                    id,
+                    organization_id,
+                    name,
+                    legal_name,
+                    street,
+                    city,
+                    postal_code,
+                    country,
+                    website,
+                    contact_email,
+                    created_at,
+                    updated_at
+                FROM organizations
+                WHERE id = :internalId
+            """.trimIndent(),
+        ).param(
+            "internalId", internalId
+        ).query {
+            resultSet, _ ->
+            mapOrganization(resultSet)
+        }.optional().orElse(null)
+
+
+    private fun mapOrganization(
+        resultSet: ResultSet,
+    ) : Organization =
+        Organization(
+            internalId = resultSet.getObject(
+                "id",
+                UUID::class.java
+            ),
+            organizationId = resultSet.getString("organization_id"),
+            name = resultSet.getString("name"),
+            legalName = resultSet.getString("legal_name"),
+            address = mapAddress(resultSet),
+            website = resultSet.getString("website"),
+            contactEmail = resultSet.getString("contact_email"),
+            createdAt = resultSet.getObject("created_at", OffsetDateTime::class.java).toInstant(),
+            updatedAt = resultSet.getObject("updated_at", OffsetDateTime::class.java).toInstant()
+        )
+
+    private fun mapAddress(
+        resultSet: ResultSet
+    ): PostalAddress? {
+        val street = resultSet.getString("street")
+        val city = resultSet.getString("city")
+        val postalCode = resultSet.getString("postal_code")
+        val country = resultSet.getString("country")
+
+        if (
+            street == null &&
+            city == null &&
+            postalCode == null &&
+            country == null
+        ){
+            return null
+        }
+
+        return PostalAddress(
+            street = street,
+            city = city,
+            postalCode = postalCode,
+            country = country,
+        )
     }
 }

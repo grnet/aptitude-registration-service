@@ -27,6 +27,13 @@ data class PostalAddress(
     val postalCode: String? = null,
     val country: String? = null,
 ) {
+    constructor(street: String, city: String, postalCode: String, country: String, p4: Any) : this(
+        street,
+        city,
+        postalCode,
+        country
+    )
+
     init {
         require(country == null || COUNTRY_FORMAT.matches(country)) {
             "Country code must contain exactly two uppercase letters"

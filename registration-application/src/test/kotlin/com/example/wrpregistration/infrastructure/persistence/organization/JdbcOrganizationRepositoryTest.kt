@@ -121,6 +121,29 @@ class JdbcOrganizationRepositoryTest @Autowired constructor(
         )
     }
 
+    @Test
+    fun `findByInternalId returns stored organization`() {
+        val organization = createOrganization()
+        repository.save(organization)
+
+        val result = repository.findByInternalId(
+            organization.internalId,
+        )
+
+        assertEquals(organization, result)
+    }
+
+    @Test
+    fun `findByInternalId returns null when organization does not exist`() {
+        val result = repository.findByInternalId(
+            UUID.fromString(
+                "439b807f-6ec7-4221-af36-a58ec85fbf63",
+            ),
+        )
+
+        assertNull(result)
+    }
+
     private fun findOrganization(
         internalId: UUID,
     ): PersistedOrganization =
