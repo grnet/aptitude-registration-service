@@ -35,7 +35,7 @@ class OrganizationService(
 
     fun update(
         command: UpdateOrganizationCommand
-    ): Organization{
+    ): OrganizationDetails{
         val representative = findRepresentative(command.representativeKeycloakId)
         val orgInternalId = organizationIdFromRepresentative(representative)
         val organization = findOrganization(orgInternalId)
@@ -56,7 +56,7 @@ class OrganizationService(
 
         organizationRepository.save(updatedOrg)
 
-        return updatedOrg
+        return loadOrganizationDetails(updatedOrg)
     }
     @Transactional(readOnly = true)
     fun getOrgDetailsForRepresentative(
@@ -67,13 +67,7 @@ class OrganizationService(
 
         val organization = findOrganization(organizationInternalId)
 
-        val orgMembers = representativeRepository.findRepresentativesByOrganizationId(organizationInternalId)
-
-        return OrganizationDetails(
-            organization=organization,
-            members=orgMembers,
-        )
-
+        return loadOrganizationDetails(organization = organization)
     }
 
     private fun findRepresentative(keycloakId: UUID): Representative =
@@ -165,8 +159,15 @@ class OrganizationService(
                     postalCode = resolveOptionalField(update = update.value.postalCode, currentValue = currentValue?.postalCode),
                     country = resolveOptionalField(update = update.value.country, currentValue = currentValue?.country)
                 )
-
         }
+
+    private fun loadOrganizationDetails(
+        organization: Organization
+    ): OrganizationDetails =
+        OrganizationDetails(
+            organization = organization,
+            members = representativeRepository.findRepresentativesByOrganizationId(orgInternalId = organization.internalId)
+        )
 }
 
 class RepresentativeNotFound(

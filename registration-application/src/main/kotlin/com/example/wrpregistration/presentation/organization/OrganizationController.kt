@@ -10,6 +10,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import tools.jackson.databind.node.ObjectNode
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -56,5 +58,23 @@ class OrganizationController(
         val details = organizationService.getOrgDetailsForRepresentative(representativeKeycloakId(jwt))
 
         return OrganizationDetailsResponse.from(details = details)
+    }
+
+    @PatchMapping(
+        path = ["/organization"],
+        consumes = ["application/merge-patch+json"],
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun updateOrganization(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestBody patch: ObjectNode,
+    ): OrganizationDetailsResponse {
+        val command = patch.toUpdateOrganizationCommand(
+            representativeKeycloakId = representativeKeycloakId(jwt),
+        )
+
+        val details = organizationService.update(command)
+
+        return OrganizationDetailsResponse.from(details)
     }
 }

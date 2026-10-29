@@ -4,6 +4,8 @@ import com.example.wrpregistration.application.organization.OrganizationAlreadyI
 import com.example.wrpregistration.application.organization.RepresentativeNotFound
 import com.example.wrpregistration.application.organization.RepresentativeNotInOrganization
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+import com.example.wrpregistration.application.organization.InvalidOrganizationUpdate
+import com.example.wrpregistration.presentation.organization.InvalidOrganizationPatch
 
 import java.net.URI
 import org.springframework.http.HttpStatus
@@ -58,6 +60,22 @@ class ApiExceptionHandler {
             detail = "The representative does not belong to an organization."
         )
 
+    @ExceptionHandler(InvalidOrganizationPatch::class)
+    fun handleInvalidOrganizationPatch(
+        exception: InvalidOrganizationPatch,
+    ): ProblemDetail =
+        createInvalidOrganizationPatchProblem(
+            reason = exception.reason,
+        )
+
+    @ExceptionHandler(InvalidOrganizationUpdate::class)
+    fun handleInvalidOrganizationUpdate(
+        exception: InvalidOrganizationUpdate,
+    ): ProblemDetail =
+        createInvalidOrganizationPatchProblem(
+            reason = exception.reason,
+        )
+
     private fun createProblem(
         status: HttpStatus,
         typeUri: String,
@@ -68,4 +86,14 @@ class ApiExceptionHandler {
             type = URI.create(typeUri)
             this.title = title
         }
+
+    private fun createInvalidOrganizationPatchProblem(
+        reason: String,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-organization-patch",
+            title = "Invalid organization patch",
+            detail = reason,
+        )
 }

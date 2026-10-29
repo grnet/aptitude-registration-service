@@ -178,7 +178,7 @@ class OrganizationServiceTest {
             representativeRepository,
         )
 
-        val result = service.update(
+        val details = service.update(
             UpdateOrganizationCommand(
                 representativeKeycloakId =
                     representative.keycloakID,
@@ -198,6 +198,13 @@ class OrganizationServiceTest {
                     "new@example.com",
                 ),
             ),
+        )
+
+        val result = details.organization
+
+        assertEquals(
+            listOf(representative),
+            details.members,
         )
 
         assertEquals(

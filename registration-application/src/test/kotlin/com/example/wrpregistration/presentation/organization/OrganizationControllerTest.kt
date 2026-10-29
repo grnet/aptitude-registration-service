@@ -1,9 +1,13 @@
 package com.example.wrpregistration.presentation.organization
 
+import com.example.wrpregistration.application.organization.AddressUpdate
+import com.example.wrpregistration.application.organization.FieldUpdate
+import com.example.wrpregistration.application.organization.InvalidOrganizationUpdate
 import com.example.wrpregistration.application.organization.OrganizationCommands
 import com.example.wrpregistration.application.organization.OrganizationDetails
 import com.example.wrpregistration.application.organization.OrganizationService
 import com.example.wrpregistration.application.organization.RepresentativeNotInOrganization
+import com.example.wrpregistration.application.organization.UpdateOrganizationCommand
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.organization.PostalAddress
@@ -14,6 +18,7 @@ import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyT
 import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,6 +29,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -467,6 +473,277 @@ class OrganizationControllerTest @Autowired constructor(
             .andExpect(status().isUnauthorized)
 
         Mockito.verifyNoInteractions(organizationService)
+    }
+
+    @Test
+    fun `updates organization for authenticated representative`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val originalOrganization = createOrganization()
+        val updatedOrganization = originalOrganization.copy(
+            name = "ACME Greece Updated",
+            legalName = null,
+            address = originalOrganization.address?.copy(
+                city = "Thessaloniki",
+            ),
+        )
+        val representative = createRepresentative(
+            organizationInternalId = originalOrganization.internalId,
+            keycloakId = representativeKeycloakId,
+        )
+        val expectedCommand = UpdateOrganizationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            name = FieldUpdate.Set(
+                "ACME Greece Updated",
+            ),
+            legalName = FieldUpdate.Clear,
+            address = FieldUpdate.Set(
+                AddressUpdate(
+                    city = FieldUpdate.Set(
+                        "Thessaloniki",
+                    ),
+                ),
+            ),
+        )
+        val updatedDetails = OrganizationDetails(
+            organization = updatedOrganization,
+            members = listOf(representative),
+        )
+
+        Mockito.`when`(
+            organizationService.update(expectedCommand),
+        ).thenReturn(updatedDetails)
+
+        mockMvc.perform(
+            patch("/api/v1/organization")
+                .with(
+                    jwt().jwt {
+                        it.subject(
+                            representativeKeycloakId.toString(),
+                        )
+                    },
+                )
+                .contentType(
+                    MediaType.parseMediaType(
+                        "application/merge-patch+json",
+                    ),
+                )
+                .content(
+                    """
+                    {
+                      "name": "ACME Greece Updated",
+                      "legalName": null,
+                      "address": {
+                        "city": "Thessaloniki"
+                      }
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_JSON),
+            )
+            .andExpect(jsonPath("$.id").value("org-acme"))
+            .andExpect(
+                jsonPath("$.name")
+                    .value("ACME Greece Updated"),
+            )
+            .andExpect(
+                jsonPath("$.legalName")
+                    .value(nullValue()),
+            )
+            .andExpect(
+                jsonPath("$.address.street")
+                    .value("Example Street 10"),
+            )
+            .andExpect(
+                jsonPath("$.address.city")
+                    .value("Thessaloniki"),
+            )
+            .andExpect(
+                jsonPath("$.members.length()").value(1),
+            )
+            .andExpect(
+                jsonPath("$.members[0].email")
+                    .value("representative@example.com"),
+            )
+
+        Mockito.verify(organizationService)
+            .update(expectedCommand)
+    }
+
+    @Test
+    fun `rejects unauthenticated organization update`() {
+        mockMvc.perform(
+            patch("/api/v1/organization")
+                .contentType(
+                    MediaType.parseMediaType(
+                        "application/merge-patch+json",
+                    ),
+                )
+                .content(
+                    """
+                    {
+                      "name": "Updated organization"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isUnauthorized)
+
+        Mockito.verifyNoInteractions(organizationService)
+    }
+
+    @Test
+    fun `rejects organization update with regular json content type`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+
+        mockMvc.perform(
+            patch("/api/v1/organization")
+                .with(
+                    jwt().jwt {
+                        it.subject(
+                            representativeKeycloakId.toString(),
+                        )
+                    },
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "name": "Updated organization"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isUnsupportedMediaType)
+
+        Mockito.verifyNoInteractions(organizationService)
+    }
+
+    @Test
+    fun `returns bad request when patch field has wrong type`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+
+        mockMvc.perform(
+            patch("/api/v1/organization")
+                .with(
+                    jwt().jwt {
+                        it.subject(
+                            representativeKeycloakId.toString(),
+                        )
+                    },
+                )
+                .contentType(
+                    MediaType.parseMediaType(
+                        "application/merge-patch+json",
+                    ),
+                )
+                .content(
+                    """
+                    {
+                      "name": 42
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-organization-patch",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid organization patch",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(
+                jsonPath("$.detail").value(
+                    "Field 'name' must be a string or null",
+                ),
+            )
+
+        Mockito.verifyNoInteractions(organizationService)
+    }
+
+    @Test
+    fun `returns bad request when required field is cleared`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedCommand = UpdateOrganizationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            orgId = FieldUpdate.Clear,
+        )
+
+        Mockito.`when`(
+            organizationService.update(expectedCommand),
+        ).thenThrow(
+            InvalidOrganizationUpdate(
+                "id cannot be null",
+            ),
+        )
+
+        mockMvc.perform(
+            patch("/api/v1/organization")
+                .with(
+                    jwt().jwt {
+                        it.subject(
+                            representativeKeycloakId.toString(),
+                        )
+                    },
+                )
+                .contentType(
+                    MediaType.parseMediaType(
+                        "application/merge-patch+json",
+                    ),
+                )
+                .content(
+                    """
+                    {
+                      "id": null
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-organization-patch",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid organization patch",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(
+                jsonPath("$.detail").value(
+                    "id cannot be null",
+                ),
+            )
+
+        Mockito.verify(organizationService)
+            .update(expectedCommand)
     }
 
     private fun createOrganization(): Organization {
