@@ -2,6 +2,7 @@ package com.example.wrpregistration.presentation.error
 
 import com.example.wrpregistration.application.organization.OrganizationAlreadyInUse
 import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.application.organization.RepresentativeNotInOrganization
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 
 import java.net.URI
@@ -44,6 +45,17 @@ class ApiExceptionHandler {
             typeUri = "urn:problem:representative-already-in-organization",
             title = "Representative already in an Organization",
             detail = "The representative already belongs to an organization"
+        )
+
+    @ExceptionHandler(RepresentativeNotInOrganization::class)
+    fun handleRepresentativeNotInOrganization(
+        exception: RepresentativeNotInOrganization
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.NOT_FOUND,
+            typeUri = "urn:problem:representative-not-in-organization",
+            title = "Representative does not belong to an organization",
+            detail = "The representative does not belong to an organization."
         )
 
     private fun createProblem(

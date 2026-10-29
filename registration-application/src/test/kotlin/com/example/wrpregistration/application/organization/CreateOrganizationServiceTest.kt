@@ -112,6 +112,53 @@ class OrganizationServiceTest {
         assertNull(representativeRepository.savedRepresentative)
     }
 
+    @Test
+    fun `gets organization and members for representative`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative()
+            .joinOrganization(
+                orgInternalId = organization.internalId,
+                joinedAt = now,
+            )
+        val organizationRepository = FakeOrganizationRepository(
+            organization = organization,
+        )
+        val representativeRepository =
+            FakeRepresentativeRepository(representative)
+        val service = createService(
+            organizationRepository,
+            representativeRepository,
+        )
+
+        val result = service.getOrgDetailsForRepresentative(
+            representative.keycloakID,
+        )
+
+        assertSame(organization, result.organization)
+        assertEquals(
+            listOf(representative),
+            result.members,
+        )
+    }
+
+    @Test
+    fun `rejects organization lookup when representative has no organization`() {
+        val representative = createRepresentative()
+        val organizationRepository = FakeOrganizationRepository()
+        val representativeRepository =
+            FakeRepresentativeRepository(representative)
+        val service = createService(
+            organizationRepository,
+            representativeRepository,
+        )
+
+        assertFailsWith<RepresentativeNotInOrganization> {
+            service.getOrgDetailsForRepresentative(
+                representative.keycloakID,
+            )
+        }
+    }
+
     private fun createService(
         organizationRepository: OrganizationRepository,
         representativeRepository: RepresentativeRepository,
@@ -137,10 +184,20 @@ class OrganizationServiceTest {
             syncedAt = createdAt,
         )
     }
+
+    private fun existingOrganization(): Organization =
+        Organization(
+            internalId = organizationInternalId,
+            organizationId = "org-acme",
+            name = "ACME Greece",
+            createdAt = now,
+            updatedAt = now,
+        )
 }
 
 private class FakeOrganizationRepository(
     private val exists: Boolean = false,
+    private val organization: Organization? = null
 ) : OrganizationRepository {
 
     var savedOrganization: Organization? = null
@@ -149,7 +206,11 @@ private class FakeOrganizationRepository(
     override fun exists(orgId: String): Boolean = exists
 
     override fun findByInternalId(internalId: UUID): Organization? =
-        savedOrganization?.takeIf { it.internalId == internalId }
+        organization?.takeIf {
+            it.internalId == internalId
+        } ?: savedOrganization?.takeIf {
+            it.internalId == internalId
+        }
 
     override fun save(organization: Organization) {
         savedOrganization = organization

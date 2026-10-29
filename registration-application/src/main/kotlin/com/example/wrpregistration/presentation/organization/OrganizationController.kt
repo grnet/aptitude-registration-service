@@ -9,17 +9,19 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/v1/organizations")
+@RequestMapping("/api/v1")
 class OrganizationController(
     private val organizationService: OrganizationService,
 ) {
 
     @PostMapping(
+        path = ["/organizations"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
@@ -42,4 +44,17 @@ class OrganizationController(
         jwt: Jwt,
     ): UUID =
         UUID.fromString(jwt.subject)
+
+
+    @GetMapping(
+        path = ["/organization"],
+        produces = [MediaType.APPLICATION_JSON_VALUE]
+    )
+    fun getOrganization(
+        @AuthenticationPrincipal jwt: Jwt
+    ): OrganizationDetailsResponse {
+        val details = organizationService.getOrgDetailsForRepresentative(representativeKeycloakId(jwt))
+
+        return OrganizationDetailsResponse.from(details = details)
+    }
 }

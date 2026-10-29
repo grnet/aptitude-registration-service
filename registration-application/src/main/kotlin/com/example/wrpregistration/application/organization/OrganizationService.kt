@@ -32,9 +32,39 @@ class OrganizationService(
         return organization
     }
 
+    @Transactional(readOnly = true)
+    fun getOrgDetailsForRepresentative(
+        representativeKeycloakId: UUID,
+    ): OrganizationDetails {
+        val representative = findRepresentative(representativeKeycloakId)
+        val organizationInternalId = organizationIdFromRepresentative(representative)
+
+        val organization = findOrganization(organizationInternalId)
+
+        val orgMembers = representativeRepository.findRepresentativesByOrganizationId(organizationInternalId)
+
+        return OrganizationDetails(
+            organization=organization,
+            members=orgMembers,
+        )
+
+    }
+
     private fun findRepresentative(keycloakId: UUID): Representative =
         representativeRepository.findByKeycloakId(keycloakId)
             ?: throw RepresentativeNotFound(keycloakId)
+
+    private fun findOrganization(
+        internalId: UUID
+    ): Organization =
+        checkNotNull(organizationRepository.findByInternalId(internalId)) {
+            "Representative references missing Organization $internalId"
+        }
+    private fun organizationIdFromRepresentative(
+        representative: Representative,
+    ): UUID =
+        representative.orgInternalId ?: throw RepresentativeNotInOrganization(representative.keycloakID)
+
 
     private fun ensureOrganizationDoesNotExist(orgId: String) {
         if (organizationRepository.exists(orgId)) {
@@ -69,4 +99,10 @@ class OrganizationAlreadyInUse(
     val orgId: String,
 ) : RuntimeException(
     "Organization ID $orgId is already in use",
+)
+
+class RepresentativeNotInOrganization(
+    val representativeId: UUID,
+): RuntimeException(
+    "Representative $representativeId does not belong to any Organization"
 )
