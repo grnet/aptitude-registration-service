@@ -8,16 +8,23 @@ import tools.jackson.databind.node.ObjectNode
 
 internal fun ObjectNode.toUpdateOrganizationCommand(
     representativeKeycloakId: UUID,
-): UpdateOrganizationCommand =
-    UpdateOrganizationCommand(
+): UpdateOrganizationCommand {
+    if (isEmpty) {
+        throw InvalidOrganizationPatch(
+            "Patch must contain at least one field",
+        )
+    }
+
+    return UpdateOrganizationCommand(
         representativeKeycloakId = representativeKeycloakId,
-        orgId = stringUpdate("id"),
-        name = stringUpdate("name"),
+        orgId = nonEmptyStringUpdate("id"),
+        name = nonEmptyStringUpdate("name"),
         legalName = stringUpdate("legalName"),
         address = addressUpdate("address"),
         website = stringUpdate("website"),
         contactEmail = stringUpdate("contactEmail"),
     )
+}
 
 
 private fun ObjectNode.stringUpdate(
@@ -36,6 +43,7 @@ private fun ObjectNode.stringUpdate(
 
     return FieldUpdate.Set(value = value.stringValue())
 }
+
 
 private fun ObjectNode.addressUpdate(
     addressField: String
@@ -64,6 +72,22 @@ private fun ObjectNode.addressUpdate(
     )
 }
 
+private fun ObjectNode.nonEmptyStringUpdate(
+    fieldName: String,
+): FieldUpdate<String> {
+    val update = stringUpdate(fieldName)
+
+    if (
+        update is FieldUpdate.Set &&
+        update.value.isEmpty()
+    ) {
+        throw InvalidOrganizationPatch(
+            "Field '$fieldName' must not be empty",
+        )
+    }
+
+    return update
+}
 
 
 class InvalidOrganizationPatch(

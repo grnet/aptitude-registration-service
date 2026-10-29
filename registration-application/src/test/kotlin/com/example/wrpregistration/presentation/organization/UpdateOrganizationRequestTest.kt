@@ -138,6 +138,66 @@ class UpdateOrganizationRequestTest {
         )
     }
 
+    @Test
+    fun `rejects empty patch`() {
+        val patch = jsonObject("{}")
+
+        val exception = assertThrows<InvalidOrganizationPatch> {
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
+        }
+
+        assertEquals(
+            "Patch must contain at least one field",
+            exception.reason,
+        )
+    }
+
+    @Test
+    fun `rejects empty organization ID`() {
+        val patch = jsonObject(
+            """
+            {
+              "id": ""
+            }
+            """.trimIndent(),
+        )
+
+        val exception = assertThrows<InvalidOrganizationPatch> {
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
+        }
+
+        assertEquals(
+            "Field 'id' must not be empty",
+            exception.reason,
+        )
+    }
+
+    @Test
+    fun `rejects empty organization name`() {
+        val patch = jsonObject(
+            """
+            {
+              "name": ""
+            }
+            """.trimIndent(),
+        )
+
+        val exception = assertThrows<InvalidOrganizationPatch> {
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
+        }
+
+        assertEquals(
+            "Field 'name' must not be empty",
+            exception.reason,
+        )
+    }
+
     private fun jsonObject(json: String): ObjectNode =
         jsonMapper.readTree(json) as ObjectNode
 }
