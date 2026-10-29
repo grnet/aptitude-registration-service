@@ -2,6 +2,7 @@ package com.example.wrpregistration.application.organization
 
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
+import com.example.wrpregistration.domain.organization.PostalAddress
 import com.example.wrpregistration.domain.representatives.Representative
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import java.time.Clock
@@ -159,6 +160,152 @@ class OrganizationServiceTest {
         }
     }
 
+    @Test
+    fun `updates organization fields using merge semantics`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative()
+            .joinOrganization(
+                orgInternalId = organization.internalId,
+                joinedAt = now,
+            )
+        val organizationRepository = FakeOrganizationRepository(
+            organization = organization,
+        )
+        val representativeRepository =
+            FakeRepresentativeRepository(representative)
+        val service = createService(
+            organizationRepository,
+            representativeRepository,
+        )
+
+        val result = service.update(
+            UpdateOrganizationCommand(
+                representativeKeycloakId =
+                    representative.keycloakID,
+                name = FieldUpdate.Set(
+                    "ACME Greece Updated",
+                ),
+                legalName = FieldUpdate.Clear,
+                address = FieldUpdate.Set(
+                    AddressUpdate(
+                        street = FieldUpdate.Clear,
+                        city = FieldUpdate.Set(
+                            "Thessaloniki",
+                        ),
+                    ),
+                ),
+                contactEmail = FieldUpdate.Set(
+                    "new@example.com",
+                ),
+            ),
+        )
+
+        assertEquals(
+            organization.organizationId,
+            result.organizationId,
+        )
+        assertEquals(
+            organization.website,
+            result.website,
+        )
+        assertEquals(
+            organization.address?.postalCode,
+            result.address?.postalCode,
+        )
+        assertEquals(
+            organization.address?.country,
+            result.address?.country,
+        )
+        assertEquals(
+            "ACME Greece Updated",
+            result.name,
+        )
+        assertEquals(
+            "Thessaloniki",
+            result.address?.city,
+        )
+        assertEquals(
+            "new@example.com",
+            result.contactEmail,
+        )
+        assertNull(result.legalName)
+        assertNull(result.address?.street)
+        assertEquals(organization.internalId, result.internalId)
+        assertEquals(organization.createdAt, result.createdAt)
+        assertEquals(now, result.updatedAt)
+        assertSame(
+            result,
+            organizationRepository.savedOrganization,
+        )
+    }
+
+    @Test
+    fun `rejects clearing required organization ID`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative()
+            .joinOrganization(
+                orgInternalId = organization.internalId,
+                joinedAt = now,
+            )
+        val organizationRepository = FakeOrganizationRepository(
+            organization = organization,
+        )
+        val representativeRepository =
+            FakeRepresentativeRepository(representative)
+        val service = createService(
+            organizationRepository,
+            representativeRepository,
+        )
+
+        val exception =
+            assertFailsWith<InvalidOrganizationUpdate> {
+                service.update(
+                    UpdateOrganizationCommand(
+                        representativeKeycloakId =
+                            representative.keycloakID,
+                        orgId = FieldUpdate.Clear,
+                    ),
+                )
+            }
+
+        assertEquals("id cannot be null", exception.reason)
+        assertNull(organizationRepository.savedOrganization)
+    }
+
+    @Test
+    fun `rejects updated organization ID that is already in use`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative()
+            .joinOrganization(
+                orgInternalId = organization.internalId,
+                joinedAt = now,
+            )
+        val organizationRepository = FakeOrganizationRepository(
+            exists = true,
+            organization = organization,
+        )
+        val representativeRepository =
+            FakeRepresentativeRepository(representative)
+        val service = createService(
+            organizationRepository,
+            representativeRepository,
+        )
+
+        assertFailsWith<OrganizationAlreadyInUse> {
+            service.update(
+                UpdateOrganizationCommand(
+                    representativeKeycloakId =
+                        representative.keycloakID,
+                    orgId = FieldUpdate.Set(
+                        "another-organization",
+                    ),
+                ),
+            )
+        }
+
+        assertNull(organizationRepository.savedOrganization)
+    }
+
     private fun createService(
         organizationRepository: OrganizationRepository,
         representativeRepository: RepresentativeRepository,
@@ -185,14 +332,28 @@ class OrganizationServiceTest {
         )
     }
 
-    private fun existingOrganization(): Organization =
-        Organization(
+    private fun existingOrganization(): Organization {
+        val createdAt = Instant.parse(
+            "2026-10-18T10:00:00Z",
+        )
+
+        return Organization(
             internalId = organizationInternalId,
             organizationId = "org-acme",
             name = "ACME Greece",
-            createdAt = now,
-            updatedAt = now,
+            legalName = "ACME Greece S.A.",
+            address = PostalAddress(
+                street = "Old Street 10",
+                city = "Athens",
+                postalCode = "10558",
+                country = "GR",
+            ),
+            website = "https://example.com",
+            contactEmail = "contact@example.com",
+            createdAt = createdAt,
+            updatedAt = createdAt,
         )
+    }
 }
 
 private class FakeOrganizationRepository(

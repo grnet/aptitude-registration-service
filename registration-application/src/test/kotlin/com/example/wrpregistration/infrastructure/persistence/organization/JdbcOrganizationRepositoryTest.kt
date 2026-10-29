@@ -144,6 +144,33 @@ class JdbcOrganizationRepositoryTest @Autowired constructor(
         assertNull(result)
     }
 
+    @Test
+    fun `save updates existing organization`() {
+        val organization = createOrganization()
+        repository.save(organization)
+
+        val updatedAt = Instant.parse(
+            "2026-10-29T18:00:00Z",
+        )
+        val updatedOrganization = organization.updateDetails(
+            organizationId = "org-acme-updated",
+            name = "ACME Greece Updated",
+            legalName = null,
+            address = null,
+            website = null,
+            contactEmail = null,
+            updatedAt = updatedAt,
+        )
+
+        repository.save(updatedOrganization)
+
+        val result = repository.findByInternalId(
+            organization.internalId,
+        )
+
+        assertEquals(updatedOrganization, result)
+    }
+
     private fun findOrganization(
         internalId: UUID,
     ): PersistedOrganization =

@@ -57,6 +57,17 @@ class JdbcOrganizationRepository(
                 :createdAt,
                 :updatedAt
             )
+            ON CONFLICT (id) DO UPDATE SET
+                organization_id = EXCLUDED.organization_id,
+                name = EXCLUDED.name,
+                legal_name = EXCLUDED.legal_name,
+                street = EXCLUDED.street,
+                city = EXCLUDED.city,
+                postal_code = EXCLUDED.postal_code,
+                country = EXCLUDED.country,
+                website = EXCLUDED.website,
+                contact_email = EXCLUDED.contact_email,
+                updated_at = EXCLUDED.updated_at
             """.trimIndent(),
         )
             .param("id", organization.internalId)

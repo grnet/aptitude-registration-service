@@ -18,6 +18,25 @@ data class Organization(
         require(organizationId.isNotEmpty()) { "Organization id must not be empty" }
         require(name.isNotEmpty()) { "Name must not be empty" }
     }
+
+    fun updateDetails(
+        organizationId: String,
+        name: String,
+        legalName: String?,
+        address: PostalAddress?,
+        website: String?,
+        contactEmail: String?,
+        updatedAt: Instant,
+    ): Organization =
+        copy(
+            organizationId = organizationId,
+            name = name,
+            legalName = legalName,
+            address = address,
+            website = website,
+            contactEmail = contactEmail,
+            updatedAt = updatedAt,
+        )
 }
 
 
@@ -27,12 +46,6 @@ data class PostalAddress(
     val postalCode: String? = null,
     val country: String? = null,
 ) {
-    constructor(street: String, city: String, postalCode: String, country: String, p4: Any) : this(
-        street,
-        city,
-        postalCode,
-        country
-    )
 
     init {
         require(country == null || COUNTRY_FORMAT.matches(country)) {

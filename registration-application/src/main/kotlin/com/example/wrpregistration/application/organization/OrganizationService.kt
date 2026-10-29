@@ -3,6 +3,7 @@ package com.example.wrpregistration.application.organization
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.representatives.Representative
+import com.example.wrpregistration.domain.organization.PostalAddress
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
@@ -32,6 +33,31 @@ class OrganizationService(
         return organization
     }
 
+    fun update(
+        command: UpdateOrganizationCommand
+    ): Organization{
+        val representative = findRepresentative(command.representativeKeycloakId)
+        val orgInternalId = organizationIdFromRepresentative(representative)
+        val organization = findOrganization(orgInternalId)
+
+        val updatedOrg = organization.updateDetails(
+            organizationId = resolveRequiredField(update = command.orgId, currentValue = organization.organizationId, fieldName = "id"),
+            name = resolveRequiredField(update= command.name, currentValue = organization.name, fieldName = "name"),
+            legalName = resolveOptionalField(update=command.legalName, currentValue = organization.legalName),
+            address = resolveAddress(update = command.address, currentValue = organization.address),
+            website = resolveOptionalField(update = command.website, currentValue = organization.website),
+            contactEmail = resolveOptionalField(update = command.contactEmail, currentValue = organization.contactEmail),
+            updatedAt = clock.instant()
+        )
+
+        if (updatedOrg.organizationId != organization.organizationId){
+            ensureOrganizationDoesNotExist(updatedOrg.organizationId)
+        }
+
+        organizationRepository.save(updatedOrg)
+
+        return updatedOrg
+    }
     @Transactional(readOnly = true)
     fun getOrgDetailsForRepresentative(
         representativeKeycloakId: UUID,
@@ -87,6 +113,60 @@ class OrganizationService(
             createdAt = now,
             updatedAt = now,
         )
+
+    private fun resolveRequiredField(
+        update: FieldUpdate<String>,
+        currentValue: String,
+        fieldName: String,
+    ): String =
+        when (update) {
+            FieldUpdate.Unchanged ->
+                currentValue
+
+            is FieldUpdate.Set ->
+                update.value
+
+            FieldUpdate.Clear ->
+                throw InvalidOrganizationUpdate(
+                    "$fieldName cannot be null",
+                )
+        }
+
+    private fun <T> resolveOptionalField(
+        update: FieldUpdate<T>,
+        currentValue: T?,
+    ): T? =
+        when (update) {
+            FieldUpdate.Unchanged ->
+                currentValue
+
+            is FieldUpdate.Set ->
+                update.value
+
+            FieldUpdate.Clear ->
+                null
+        }
+
+    private fun resolveAddress(
+        update: FieldUpdate<AddressUpdate>,
+        currentValue: PostalAddress?,
+    ): PostalAddress? =
+        when (update){
+            FieldUpdate.Unchanged ->
+                currentValue
+
+            FieldUpdate.Clear ->
+                null
+
+            is FieldUpdate.Set ->
+                PostalAddress(
+                    street = resolveOptionalField(update = update.value.street, currentValue = currentValue?.street),
+                    city = resolveOptionalField(update = update.value.city, currentValue = currentValue?.city),
+                    postalCode = resolveOptionalField(update = update.value.postalCode, currentValue = currentValue?.postalCode),
+                    country = resolveOptionalField(update = update.value.country, currentValue = currentValue?.country)
+                )
+
+        }
 }
 
 class RepresentativeNotFound(
@@ -106,3 +186,7 @@ class RepresentativeNotInOrganization(
 ): RuntimeException(
     "Representative $representativeId does not belong to any Organization"
 )
+
+class InvalidOrganizationUpdate(
+    val reason: String,
+) : RuntimeException(reason)
