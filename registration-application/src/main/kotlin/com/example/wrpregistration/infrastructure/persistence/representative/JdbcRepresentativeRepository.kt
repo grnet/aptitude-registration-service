@@ -44,6 +44,35 @@ class JdbcRepresentativeRepository(
             .optional()
             .orElse(null)
 
+
+    override fun findRepresentativesByOrganizationId(
+        orgInternalId: UUID
+    ): List<Representative> =
+        jdbcClient.sql(
+            """
+                SELECT
+                    Id,
+                    keycloak_id,
+                    email,
+                    first_name,
+                    last_name,
+                    email_verified,
+                    active,
+                    organization,
+                    joined_at,
+                    created_at,
+                    updated_at,
+                    synced_at
+                FROM representatives
+                WHERE organization = :orgInternalId
+                ORDER BY joined_at, id
+            """.trimIndent(),
+        )
+            .param("orgInternalId", orgInternalId)
+            .query{ resultSet, _ -> mapRepresentative(resultSet)}
+            .list()
+
+
     override fun save(
         representative: Representative,
     ) {

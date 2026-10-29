@@ -77,6 +77,73 @@ class JdbcRepresentativeRepositoryTest @Autowired constructor(
         assertEquals(joinedRepresentative, persistedRepresentative)
     }
 
+    @Test
+    fun `findRepresentativesByOrganizationId returns organization members`() {
+        val organizationInternalId = UUID.fromString(
+            "17eb05d0-0527-4e9e-a942-a0c9fe6ce5ec",
+        )
+        val firstJoinedAt = Instant.parse(
+            "2026-10-21T13:00:00Z",
+        )
+        val secondJoinedAt = Instant.parse(
+            "2026-10-21T14:00:00Z",
+        )
+
+        insertOrganization(organizationInternalId)
+
+        val firstRepresentative = createRepresentative()
+            .joinOrganization(
+                orgInternalId = organizationInternalId,
+                joinedAt = firstJoinedAt,
+            )
+        val secondRepresentative = createRepresentative()
+            .copy(
+                internalID = UUID.fromString(
+                    "cfbb4ec4-df0f-4a95-9199-56ca897af305",
+                ),
+                keycloakID = UUID.fromString(
+                    "037dcb88-78e9-4e39-b31d-826a6ee9a93a",
+                ),
+                email = "second@example.com",
+            )
+            .joinOrganization(
+                orgInternalId = organizationInternalId,
+                joinedAt = secondJoinedAt,
+            )
+
+        repository.save(secondRepresentative)
+        repository.save(firstRepresentative)
+
+        val result = repository.findRepresentativesByOrganizationId(
+            organizationInternalId,
+        )
+
+        assertEquals(
+            listOf(
+                firstRepresentative,
+                secondRepresentative,
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun `findRepresentativesByOrganizationId returns empty list when organization has no members`() {
+        val organizationInternalId = UUID.fromString(
+            "17eb05d0-0527-4e9e-a942-a0c9fe6ce5ec",
+        )
+        insertOrganization(organizationInternalId)
+
+        val result = repository.findRepresentativesByOrganizationId(
+            organizationInternalId,
+        )
+
+        assertEquals(
+            emptyList<Representative>(),
+            result,
+        )
+    }
+
     private fun createRepresentative(): Representative {
         val createdAt = Instant.parse("2026-10-21T12:00:00Z")
 

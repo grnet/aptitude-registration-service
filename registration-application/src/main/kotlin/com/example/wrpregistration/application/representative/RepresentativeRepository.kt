@@ -9,6 +9,9 @@ interface RepresentativeRepository {
         keycloakId: UUID,
     ): Representative?
 
+    fun findRepresentativesByOrganizationId(
+        orgInternalId: UUID,
+    ): List<Representative>
     fun save(
         representative: Representative,
     )

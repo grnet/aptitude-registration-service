@@ -166,6 +166,9 @@ private class FakeRepresentativeRepository(
     override fun findByKeycloakId(keycloakId: UUID): Representative? =
         representative?.takeIf { it.keycloakID == keycloakId }
 
+    override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> =
+        listOfNotNull(representative).filter { it.orgInternalId == orgInternalId }
+
     override fun save(representative: Representative) {
         savedRepresentative = representative
     }

@@ -126,6 +126,9 @@ private class FailingRepresentativeRepository(
     ): Representative? =
         delegate.findByKeycloakId(keycloakId)
 
+    override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> =
+        delegate.findRepresentativesByOrganizationId(orgInternalId)
+    
     override fun save(
         representative: Representative,
     ): Nothing {
