@@ -4,6 +4,9 @@ import com.example.wrpregistration.application.registration.RegistrationApplicat
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import java.util.UUID
 import org.springframework.http.MediaType
+import java.net.URI
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,7 +24,37 @@ import org.springframework.web.bind.annotation.RequestParam
 @RequestMapping("/api/v1/organization/applications")
 class RegistrationApplicationController(
     private val registrationApplicationService: RegistrationApplicationService,
+    private val jsonCanonicalizer: JcsRegistrationApplicationJsonCanonicalizer,
 ) {
+    @PostMapping(
+        consumes = [MediaType.APPLICATION_JSON_VALUE],
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun submit(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestBody request: SubmitRegistrationApplicationRequest,
+    ): ResponseEntity<RegistrationApplicationResponse> {
+        val command = request.toCommand(
+            representativeKeycloakId =
+                representativeKeycloakId(jwt),
+            canonicalizer = jsonCanonicalizer,
+        )
+
+        val application =
+            registrationApplicationService.submit(command)
+
+        val location = URI.create(
+            "/api/v1/organization/applications/${application.id}",
+        )
+
+        return ResponseEntity
+            .created(location)
+            .body(
+                RegistrationApplicationResponse.from(application),
+            )
+    }
+
+
     @PostMapping(
         path = ["/{applicationId}/withdraw"],
         produces = [MediaType.APPLICATION_JSON_VALUE],
