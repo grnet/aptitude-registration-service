@@ -26,6 +26,11 @@ data class ListRegistrationApplicationsQuery(
     val offset: Int = 0,
 )
 
+data class GetRegistrationApplicationQuery(
+    val representativeKeycloakId: UUID,
+    val applicationId: UUID,
+)
+
 @Transactional
 class RegistrationApplicationService (
     private val applicationRepository: RegistrationApplicationRepository,
@@ -40,11 +45,10 @@ class RegistrationApplicationService (
 
         val organizationInternalId = organizationInternalId(representative)
 
-        val application = applicationRepository.findByIdForOrganization(
+        val application = findApplication(
             applicationId = command.applicationId,
-            organizationInternalId = organizationInternalId
+            organizationInternalId = organizationInternalId,
         )
-            ?: throw RegistrationApplicationNotFound(applicationId = command.applicationId)
 
         val applicationChange = withdrawApplication(application, representative)
 
@@ -76,6 +80,22 @@ class RegistrationApplicationService (
         )
     }
 
+    @Transactional(readOnly = true)
+    fun get(
+        query: GetRegistrationApplicationQuery,
+    ): RegistrationApplication {
+        val representative = findRepresentative(
+            query.representativeKeycloakId,
+        )
+        val organizationInternalId =
+            organizationInternalId(representative)
+
+        return findApplication(
+            applicationId = query.applicationId,
+            organizationInternalId = organizationInternalId,
+        )
+    }
+
     private fun findRepresentative(
         keycloakId: UUID,
         ): Representative =
@@ -104,6 +124,17 @@ class RegistrationApplicationService (
             ?: throw ApplicationAccessDenied(
                 representative.keycloakID,
             )
+
+    private fun findApplication(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): RegistrationApplication =
+        applicationRepository.findByIdForOrganization(
+            applicationId = applicationId,
+            organizationInternalId = organizationInternalId,
+        ) ?: throw RegistrationApplicationNotFound(
+            applicationId = applicationId,
+        )
 }
 
 class ApplicationAccessDenied(

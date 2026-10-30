@@ -277,6 +277,99 @@ class RegistrationApplicationServiceTest {
         assertNull(applicationRepository.requestedQuery)
     }
 
+    @Test
+    fun `gets application of representative organization`() {
+        val expectedApplication = application()
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = expectedApplication,
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+        )
+
+        val result = service.get(
+            GetRegistrationApplicationQuery(
+                representativeKeycloakId =
+                    representativeKeycloakId,
+                applicationId = applicationId,
+            ),
+        )
+
+        assertEquals(expectedApplication, result)
+        assertEquals(
+            applicationId,
+            applicationRepository.requestedApplicationId,
+        )
+        assertEquals(
+            organizationInternalId,
+            applicationRepository.requestedOrganizationId,
+        )
+    }
+
+    @Test
+    fun `does not get application outside representative organization`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = null,
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+        )
+
+        assertFailsWith<RegistrationApplicationNotFound> {
+            service.get(
+                GetRegistrationApplicationQuery(
+                    representativeKeycloakId =
+                        representativeKeycloakId,
+                    applicationId = applicationId,
+                ),
+            )
+        }
+
+        assertEquals(
+            applicationId,
+            applicationRepository.requestedApplicationId,
+        )
+        assertEquals(
+            organizationInternalId,
+            applicationRepository.requestedOrganizationId,
+        )
+    }
+
+    @Test
+    fun `denies getting application without organization`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = application(),
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId = null),
+            ),
+        )
+
+        assertFailsWith<ApplicationAccessDenied> {
+            service.get(
+                GetRegistrationApplicationQuery(
+                    representativeKeycloakId =
+                        representativeKeycloakId,
+                    applicationId = applicationId,
+                ),
+            )
+        }
+
+        assertNull(applicationRepository.requestedApplicationId)
+        assertNull(applicationRepository.requestedOrganizationId)
+    }
+
     private fun command() =
         WithdrawRegistrationApplicationCommand(
             representativeKeycloakId =
