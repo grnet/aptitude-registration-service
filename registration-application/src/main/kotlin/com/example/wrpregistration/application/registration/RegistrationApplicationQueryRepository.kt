@@ -3,6 +3,7 @@ package com.example.wrpregistration.application.registration
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
 import com.example.wrpregistration.domain.registration.RegistrationApplication
+import com.example.wrpregistration.domain.registration.ApplicationTransition
 import java.util.UUID
 
 data class RegistrationApplicationQuery (
@@ -33,4 +34,9 @@ interface RegistrationApplicationQueryRepository {
     fun findAll(
         query: RegistrationApplicationQuery,
     ): RegistrationApplicationPage
+
+    fun findApplicationHistory(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): List<ApplicationTransition>
 }

@@ -4,6 +4,7 @@ import com.example.wrpregistration.application.representative.RepresentativeRepo
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
 import com.example.wrpregistration.domain.registration.ApplicationStateChange
+import com.example.wrpregistration.domain.registration.ApplicationTransition
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.example.wrpregistration.domain.representatives.Representative
@@ -485,6 +486,11 @@ private class FakeRegistrationApplicationRepository(
                 offset = query.offset,
             )
     }
+
+    override fun findApplicationHistory(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): List<ApplicationTransition> = emptyList()
 }
 
 private class FakeRepresentativeRepository(

@@ -9,6 +9,7 @@ import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.example.wrpregistration.application.registration.RegistrationApplicationPage
 import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.application.registration.RegistrationApplicationQueryRepository
+import com.example.wrpregistration.domain.registration.ApplicationTransition
 import java.sql.ResultSet
 import java.sql.Types
 import java.time.OffsetDateTime
@@ -135,6 +136,76 @@ class JdbcRegistrationApplicationRepository(
             offset = query.offset,
         )
     }
+
+    @Transactional(readOnly = true)
+    override fun findApplicationHistory(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): List<ApplicationTransition> =
+        jdbcClient.sql(
+            """
+        SELECT
+            transition.from_state,
+            transition.to_state,
+            transition.at,
+            transition.actor_type,
+            transition.actor,
+            transition.registrar
+        FROM application_transitions transition
+        INNER JOIN applications application
+            ON application.id = transition.application
+        WHERE transition.application = :applicationId
+          AND application.organization = :organizationInternalId
+        ORDER BY transition.at ASC, transition.id ASC
+        """.trimIndent(),
+        )
+            .param("applicationId", applicationId)
+            .param(
+                "organizationInternalId",
+                organizationInternalId,
+            )
+            .query { resultSet, _ ->
+                val actor = when (
+                    val actorType =
+                        resultSet.getString("actor_type")
+                ) {
+                    "representative" ->
+                        ApplicationTransitionActor.Representative(
+                            internalId = resultSet.getObject(
+                                "actor",
+                                UUID::class.java,
+                            ),
+                        )
+
+                    "registrar" ->
+                        ApplicationTransitionActor.Registrar(
+                            name = resultSet.getString("registrar"),
+                        )
+
+                    else -> error(
+                        "Unsupported application transition actor " +
+                                "'$actorType'",
+                    )
+                }
+
+                ApplicationTransition(
+                    from = resultSet.getString("from_state")
+                        ?.let { state ->
+                            ApplicationState.valueOf(
+                                state.uppercase(),
+                            )
+                        },
+                    to = ApplicationState.valueOf(
+                        resultSet.getString("to_state").uppercase(),
+                    ),
+                    at = resultSet.getObject(
+                        "at",
+                        OffsetDateTime::class.java,
+                    ).toInstant(),
+                    actor = actor,
+                )
+            }
+            .list()
     @Transactional
     override fun applyStateChange(
         change: ApplicationStateChange,

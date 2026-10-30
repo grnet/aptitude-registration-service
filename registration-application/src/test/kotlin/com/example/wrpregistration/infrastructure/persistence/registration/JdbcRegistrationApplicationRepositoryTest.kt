@@ -3,6 +3,7 @@ package com.example.wrpregistration.infrastructure.persistence.registration
 import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
+import com.example.wrpregistration.domain.registration.ApplicationTransition
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import java.time.Instant
@@ -218,6 +219,102 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             listOf(applicationId),
             page.items.map { it.id },
         )
+    }
+
+    @Test
+    fun `findApplicationHistory returns transitions in chronological order`() {
+        val initialTransitionAt = createdAt
+        val withdrawnAt =
+            Instant.parse("2026-10-30T12:00:00Z")
+        insertRepresentativeTransition(
+            from = null,
+            to = ApplicationState.PENDING,
+            at = initialTransitionAt,
+        )
+
+        val application = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            ),
+        )
+        val withdrawal = application.withdraw(
+            withdrawnAt = withdrawnAt,
+            actor = ApplicationTransitionActor.Representative(
+                representativeInternalId,
+            ),
+        )
+        assertTrue(repository.applyStateChange(withdrawal))
+
+        val history = repository.findApplicationHistory(
+            applicationId = applicationId,
+            organizationInternalId = organizationInternalId,
+        )
+
+        assertEquals(
+            listOf(
+                ApplicationTransition(
+                    from = null,
+                    to = ApplicationState.PENDING,
+                    at = initialTransitionAt,
+                    actor = ApplicationTransitionActor.Representative(
+                        representativeInternalId,
+                    ),
+                ),
+                withdrawal.transition,
+            ),
+            history,
+        )
+    }
+
+    @Test
+    fun `findApplicationHistory maps registrar actor`() {
+        val rejectedAt =
+            Instant.parse("2026-10-30T12:00:00Z")
+        insertRegistrarTransition(
+            from = ApplicationState.PENDING,
+            to = ApplicationState.REJECTED,
+            at = rejectedAt,
+            registrar = "Registry Officer",
+        )
+
+        val history = repository.findApplicationHistory(
+            applicationId = applicationId,
+            organizationInternalId = organizationInternalId,
+        )
+
+        assertEquals(
+            listOf(
+                ApplicationTransition(
+                    from = ApplicationState.PENDING,
+                    to = ApplicationState.REJECTED,
+                    at = rejectedAt,
+                    actor = ApplicationTransitionActor.Registrar(
+                        "Registry Officer",
+                    ),
+                ),
+            ),
+            history,
+        )
+    }
+
+    @Test
+    fun `findApplicationHistory returns empty for different organization`() {
+        insertRepresentativeTransition(
+            from = null,
+            to = ApplicationState.PENDING,
+            at = createdAt,
+        )
+
+        val history = repository.findApplicationHistory(
+            applicationId = applicationId,
+            organizationInternalId = UUID.fromString(
+                "07512c1c-18db-43bc-9418-25cd73ef5712",
+            ),
+        )
+
+        assertTrue(history.isEmpty())
     }
 
     @Test
@@ -489,6 +586,77 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             "Maria Example",
             applicationCreatedAt.atOffset(ZoneOffset.UTC),
             applicationUpdatedAt.atOffset(ZoneOffset.UTC),
+        )
+    }
+
+    private fun insertRepresentativeTransition(
+        from: ApplicationState?,
+        to: ApplicationState,
+        at: Instant,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO application_transitions (
+                application,
+                from_state,
+                to_state,
+                at,
+                actor_type,
+                actor,
+                registrar
+            )
+            VALUES (
+                ?,
+                CAST(? AS application_state),
+                CAST(? AS application_state),
+                ?,
+                CAST(? AS actor_type),
+                ?,
+                NULL
+            )
+            """.trimIndent(),
+            applicationId,
+            from?.name?.lowercase(),
+            to.name.lowercase(),
+            at.atOffset(ZoneOffset.UTC),
+            "representative",
+            representativeInternalId,
+        )
+    }
+
+    private fun insertRegistrarTransition(
+        from: ApplicationState,
+        to: ApplicationState,
+        at: Instant,
+        registrar: String,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO application_transitions (
+                application,
+                from_state,
+                to_state,
+                at,
+                actor_type,
+                actor,
+                registrar
+            )
+            VALUES (
+                ?,
+                CAST(? AS application_state),
+                CAST(? AS application_state),
+                ?,
+                CAST(? AS actor_type),
+                NULL,
+                ?
+            )
+            """.trimIndent(),
+            applicationId,
+            from.name.lowercase(),
+            to.name.lowercase(),
+            at.atOffset(ZoneOffset.UTC),
+            "registrar",
+            registrar,
         )
     }
 
