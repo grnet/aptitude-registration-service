@@ -484,6 +484,10 @@ private class FakeRegistrationApplicationRepository(
     var requestedHistoryOrganizationId: UUID? = null
         private set
 
+    override fun create(
+        newApplication: NewRegistrationApplication,
+    ) = Unit
+
     override fun findByIdForOrganization(
         applicationId: UUID,
         organizationInternalId: UUID,

@@ -1,5 +1,6 @@
 package com.example.wrpregistration.infrastructure.persistence.registration
 
+import com.example.wrpregistration.application.registration.NewRegistrationApplication
 import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
@@ -219,6 +220,158 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             listOf(applicationId),
             page.items.map { it.id },
         )
+    }
+
+    @Test
+    fun `create atomically persists application data hash and initial transition`() {
+        val newApplicationId = UUID.fromString(
+            "ed35cfa7-7500-4f61-ad09-636fa35947ae",
+        )
+        val canonicalData =
+            "{\"identifier\":[{\"identifier\":\"wrp-new\"}]}"
+        val change = RegistrationApplication.create(
+            id = newApplicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            wrpId = "wrp-new",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+        )
+
+        repository.create(
+            NewRegistrationApplication(
+                stateChange = change,
+                targetRecordId = null,
+                canonicalDataJson = canonicalData,
+            ),
+        )
+
+        val persisted = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = newApplicationId,
+                organizationInternalId = organizationInternalId,
+            ),
+        )
+        assertEquals(change.application, persisted)
+
+        val persistedIdentifier = jdbcTemplate.queryForObject(
+            """
+            SELECT data->'identifier'->0->>'identifier'
+            FROM applications
+            WHERE id = ?
+            """.trimIndent(),
+            String::class.java,
+            newApplicationId,
+        )
+        assertEquals("wrp-new", persistedIdentifier)
+
+        val persistedHash = jdbcTemplate.queryForObject(
+            """
+            SELECT encode(data_sha256, 'hex')
+            FROM applications
+            WHERE id = ?
+            """.trimIndent(),
+            String::class.java,
+            newApplicationId,
+        )
+        assertEquals(
+            sha256Hex(canonicalData),
+            persistedHash,
+        )
+
+        assertEquals(
+            listOf(change.transition),
+            repository.findApplicationHistory(
+                applicationId = newApplicationId,
+                organizationInternalId = organizationInternalId,
+            ),
+        )
+    }
+
+    @Test
+    fun `create persists revoke target without submitted data`() {
+        val newApplicationId = UUID.fromString(
+            "f160ee12-6c77-4a58-8478-1004c1521485",
+        )
+        val change = RegistrationApplication.create(
+            id = newApplicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.REVOKE,
+            wrpId = "wrp-existing",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+        )
+
+        repository.create(
+            NewRegistrationApplication(
+                stateChange = change,
+                targetRecordId = targetRecordId,
+                canonicalDataJson = null,
+            ),
+        )
+
+        val row = jdbcTemplate.queryForMap(
+            """
+            SELECT target_record, data, data_sha256
+            FROM applications
+            WHERE id = ?
+            """.trimIndent(),
+            newApplicationId,
+        )
+        assertEquals(targetRecordId, row["target_record"])
+        assertNull(row["data"])
+        assertNull(row["data_sha256"])
+    }
+
+    @Test
+    fun `create rolls back application when initial transition fails`() {
+        val newApplicationId = UUID.fromString(
+            "40c04f62-2e54-42cb-a05f-c8ff61dc3408",
+        )
+        val unknownRepresentativeId = UUID.fromString(
+            "c89954ed-777d-4e4d-95f8-058af08de901",
+        )
+        val application = RegistrationApplication(
+            id = newApplicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            state = ApplicationState.PENDING,
+            wrpId = "wrp-rollback",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+            updatedAt = createdAt,
+        )
+        val change = com.example.wrpregistration.domain.registration.ApplicationStateChange(
+            application = application,
+            transition = ApplicationTransition(
+                from = null,
+                to = ApplicationState.PENDING,
+                at = createdAt,
+                actor = ApplicationTransitionActor.Representative(
+                    unknownRepresentativeId,
+                ),
+            ),
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            repository.create(
+                NewRegistrationApplication(
+                    stateChange = change,
+                    targetRecordId = null,
+                    canonicalDataJson = "{}",
+                ),
+            )
+        }
+
+        val applicationCount = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM applications WHERE id = ?",
+            Int::class.javaObjectType,
+            newApplicationId,
+        )
+        assertEquals(0, applicationCount)
     }
 
     @Test
@@ -659,6 +812,15 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             registrar,
         )
     }
+
+    private fun sha256Hex(
+        value: String,
+    ): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte ->
+                "%02x".format(byte.toInt() and 0xff)
+            }
 
     companion object {
 

@@ -10,6 +10,9 @@ import com.example.wrpregistration.application.registration.RegistrationApplicat
 import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import com.example.wrpregistration.domain.registration.ApplicationTransition
+import com.example.wrpregistration.application.registration.NewRegistrationApplication
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.sql.ResultSet
 import java.sql.Types
 import java.time.OffsetDateTime
@@ -206,6 +209,100 @@ class JdbcRegistrationApplicationRepository(
                 )
             }
             .list()
+
+    @Transactional
+    override fun create(
+        newApplication: NewRegistrationApplication,
+    ) {
+        val change = newApplication.stateChange
+        val application = change.application
+
+        val dataSha256 = newApplication.canonicalDataJson
+            ?.let(::sha256)
+
+        val insertedRows = jdbcClient.sql(
+            """
+        INSERT INTO applications (
+            id,
+            organization,
+            intent,
+            state,
+            wrp_id,
+            target_record,
+            data,
+            data_sha256,
+            submitted_by,
+            submitted_by_name,
+            rejection_reason,
+            created_at,
+            updated_at,
+            decided_at
+        )
+        VALUES (
+            :applicationId,
+            :organizationInternalId,
+            CAST(:intent AS application_intent),
+            CAST(:state AS application_state),
+            :wrpId,
+            :targetRecordId,
+            CAST(:data AS jsonb),
+            :dataSha256,
+            :submittedBy,
+            :submittedByName,
+            NULL,
+            :createdAt,
+            :updatedAt,
+            NULL
+        )
+        """.trimIndent(),
+        )
+            .param("applicationId", application.id)
+            .param(
+                "organizationInternalId",
+                application.organizationInternalId,
+            )
+            .param("intent", application.intent.name.lowercase())
+            .param("state", application.state.name.lowercase())
+            .param("wrpId", application.wrpId)
+            .param(
+                "targetRecordId",
+                newApplication.targetRecordId,
+                Types.OTHER,
+            )
+            .param(
+                "data",
+                newApplication.canonicalDataJson,
+                Types.VARCHAR,
+            )
+            .param(
+                "dataSha256",
+                dataSha256,
+                Types.BINARY,
+            )
+            .param(
+                "submittedBy",
+                application.submittedByInternalId,
+            )
+            .param(
+                "submittedByName",
+                application.submittedByName,
+            )
+            .param(
+                "createdAt",
+                application.createdAt.atOffset(ZoneOffset.UTC),
+            )
+            .param(
+                "updatedAt",
+                application.updatedAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
+        check(insertedRows == 1) {
+            "Expected to insert one application, but inserted $insertedRows"
+        }
+
+        insertTransition(change)
+    }
     @Transactional
     override fun applyStateChange(
         change: ApplicationStateChange,
@@ -402,4 +499,11 @@ class JdbcRegistrationApplicationRepository(
                 OffsetDateTime::class.java,
             ).toInstant(),
         )
+    private fun sha256(
+        value: String,
+    ): ByteArray =
+        MessageDigest.getInstance("SHA-256")
+            .digest(
+                value.toByteArray(StandardCharsets.UTF_8),
+            )
 }
