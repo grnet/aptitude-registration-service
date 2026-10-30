@@ -6,6 +6,7 @@ import com.example.wrpregistration.application.registration.ListRegistrationAppl
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
 import com.example.wrpregistration.application.registration.RegistrationApplicationPage
+import com.example.wrpregistration.application.registration.RegistrationApplicationDetails
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import com.example.wrpregistration.configuration.SecurityConfiguration
@@ -240,7 +241,12 @@ class RegistrationApplicationControllerTest @Autowired constructor(
 
         Mockito.`when`(
             registrationApplicationService.get(expectedQuery),
-        ).thenReturn(application)
+        ).thenReturn(
+            RegistrationApplicationDetails(
+                application = application,
+                history = emptyList(),
+            ),
+        )
 
         mockMvc.perform(
             get(

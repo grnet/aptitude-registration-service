@@ -281,9 +281,20 @@ class RegistrationApplicationServiceTest {
     @Test
     fun `gets application of representative organization`() {
         val expectedApplication = application()
+        val expectedHistory = listOf(
+            ApplicationTransition(
+                from = null,
+                to = ApplicationState.PENDING,
+                at = expectedApplication.createdAt,
+                actor = ApplicationTransitionActor.Representative(
+                    representativeInternalId,
+                ),
+            ),
+        )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = expectedApplication,
+                history = expectedHistory,
             )
         val service = service(
             applicationRepository,
@@ -300,7 +311,13 @@ class RegistrationApplicationServiceTest {
             ),
         )
 
-        assertEquals(expectedApplication, result)
+        assertEquals(
+            RegistrationApplicationDetails(
+                application = expectedApplication,
+                history = expectedHistory,
+            ),
+            result,
+        )
         assertEquals(
             applicationId,
             applicationRepository.requestedApplicationId,
@@ -308,6 +325,14 @@ class RegistrationApplicationServiceTest {
         assertEquals(
             organizationInternalId,
             applicationRepository.requestedOrganizationId,
+        )
+        assertEquals(
+            applicationId,
+            applicationRepository.requestedHistoryApplicationId,
+        )
+        assertEquals(
+            organizationInternalId,
+            applicationRepository.requestedHistoryOrganizationId,
         )
     }
 
@@ -437,6 +462,7 @@ private class FakeRegistrationApplicationRepository(
     private val application: RegistrationApplication?,
     private val applyResult: Boolean = true,
     private val queryResult: RegistrationApplicationPage? = null,
+    private val history: List<ApplicationTransition> = emptyList(),
 ) : RegistrationApplicationRepository,
     RegistrationApplicationQueryRepository {
 
@@ -450,6 +476,12 @@ private class FakeRegistrationApplicationRepository(
         private set
 
     var requestedQuery: RegistrationApplicationQuery? = null
+        private set
+
+    var requestedHistoryApplicationId: UUID? = null
+        private set
+
+    var requestedHistoryOrganizationId: UUID? = null
         private set
 
     override fun findByIdForOrganization(
@@ -490,7 +522,11 @@ private class FakeRegistrationApplicationRepository(
     override fun findApplicationHistory(
         applicationId: UUID,
         organizationInternalId: UUID,
-    ): List<ApplicationTransition> = emptyList()
+    ): List<ApplicationTransition> {
+        requestedHistoryApplicationId = applicationId
+        requestedHistoryOrganizationId = organizationInternalId
+        return history
+    }
 }
 
 private class FakeRepresentativeRepository(

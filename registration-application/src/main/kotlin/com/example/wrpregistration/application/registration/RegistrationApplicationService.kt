@@ -3,6 +3,7 @@ package com.example.wrpregistration.application.registration
 
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.registration.ApplicationStateChange
+import com.example.wrpregistration.domain.registration.ApplicationTransition
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.InvalidApplicationStateTransition
 import com.example.wrpregistration.domain.registration.RegistrationApplication
@@ -29,6 +30,11 @@ data class ListRegistrationApplicationsQuery(
 data class GetRegistrationApplicationQuery(
     val representativeKeycloakId: UUID,
     val applicationId: UUID,
+)
+
+data class RegistrationApplicationDetails(
+    val application: RegistrationApplication,
+    val history: List<ApplicationTransition>,
 )
 
 @Transactional
@@ -83,16 +89,27 @@ class RegistrationApplicationService (
     @Transactional(readOnly = true)
     fun get(
         query: GetRegistrationApplicationQuery,
-    ): RegistrationApplication {
+    ): RegistrationApplicationDetails {
         val representative = findRepresentative(
             query.representativeKeycloakId,
         )
         val organizationInternalId =
             organizationInternalId(representative)
 
-        return findApplication(
+        val application = findApplication(
             applicationId = query.applicationId,
             organizationInternalId = organizationInternalId,
+        )
+
+        val history =
+            applicationQueryRepository.findApplicationHistory(
+                applicationId = application.id,
+                organizationInternalId = organizationInternalId,
+            )
+
+        return RegistrationApplicationDetails(
+            application = application,
+            history = history,
         )
     }
 

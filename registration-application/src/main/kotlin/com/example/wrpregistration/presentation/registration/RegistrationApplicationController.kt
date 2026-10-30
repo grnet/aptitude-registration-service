@@ -81,7 +81,7 @@ class RegistrationApplicationController(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable applicationId: UUID,
     ): RegistrationApplicationResponse {
-        val application = registrationApplicationService.get(
+        val details = registrationApplicationService.get(
             GetRegistrationApplicationQuery(
                 representativeKeycloakId =
                     representativeKeycloakId(jwt),
@@ -89,7 +89,9 @@ class RegistrationApplicationController(
             ),
         )
 
-        return RegistrationApplicationResponse.from(application)
+        return RegistrationApplicationResponse.from(
+            details.application,
+        )
     }
 
     private fun representativeKeycloakId(
