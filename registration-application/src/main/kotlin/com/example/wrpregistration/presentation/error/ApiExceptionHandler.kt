@@ -10,6 +10,10 @@ import com.example.wrpregistration.application.registration.ApplicationAccessDen
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
 import com.example.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
+import com.example.wrpregistration.application.registration.PublishedRegistrationRecordNotFound
+import com.example.wrpregistration.application.registration.RegistrationApplicationIdentifierMismatch
+import com.example.wrpregistration.application.registration.RegistrationRecordAlreadyPublished
+import com.example.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -130,6 +134,53 @@ class ApiExceptionHandler {
             detail = exception.reason,
         )
 
+    @ExceptionHandler(InvalidRegistrationApplicationRequest::class)
+    fun handleInvalidRegistrationApplicationRequest(
+        exception: InvalidRegistrationApplicationRequest,
+    ): ProblemDetail =
+        createInvalidApplicationRequestProblem(
+            reason = exception.message
+                ?: "The application request is invalid.",
+        )
+
+    @ExceptionHandler(RegistrationApplicationIdentifierMismatch::class)
+    fun handleRegistrationApplicationIdentifierMismatch(
+        exception: RegistrationApplicationIdentifierMismatch,
+    ): ProblemDetail =
+        createInvalidApplicationRequestProblem(
+            reason =
+                "Application data does not contain WRP ID " +
+                        "'${exception.wrpId}'.",
+        )
+
+    @ExceptionHandler(PublishedRegistrationRecordNotFound::class)
+    fun handlePublishedRegistrationRecordNotFound(
+        exception: PublishedRegistrationRecordNotFound,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.NOT_FOUND,
+            typeUri =
+                "urn:problem:published-registration-record-not-found",
+            title = "Published registration record not found",
+            detail =
+                "Published registration record " +
+                        "'${exception.wrpId}' was not found.",
+        )
+
+    @ExceptionHandler(RegistrationRecordAlreadyPublished::class)
+    fun handleRegistrationRecordAlreadyPublished(
+        exception: RegistrationRecordAlreadyPublished,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.CONFLICT,
+            typeUri =
+                "urn:problem:registration-record-already-published",
+            title = "Registration record already published",
+            detail =
+                "A published registration record already exists " +
+                        "for WRP ID '${exception.wrpId}'.",
+        )
+
     private fun createProblem(
         status: HttpStatus,
         typeUri: String,
@@ -148,6 +199,16 @@ class ApiExceptionHandler {
             status = HttpStatus.BAD_REQUEST,
             typeUri = "urn:problem:invalid-organization-patch",
             title = "Invalid organization patch",
+            detail = reason,
+        )
+
+    private fun createInvalidApplicationRequestProblem(
+        reason: String,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-application-request",
+            title = "Invalid application request",
             detail = reason,
         )
 }

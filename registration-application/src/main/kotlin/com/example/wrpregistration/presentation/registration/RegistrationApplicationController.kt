@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam
 @RequestMapping("/api/v1/organization/applications")
 class RegistrationApplicationController(
     private val registrationApplicationService: RegistrationApplicationService,
-    private val jsonCanonicalizer: JcsRegistrationApplicationJsonCanonicalizer,
+    private val jsonCanonicalizer: RegistrationApplicationJsonCanonicalizer,
 ) {
     @PostMapping(
         consumes = [MediaType.APPLICATION_JSON_VALUE],

@@ -3,11 +3,16 @@ package com.example.wrpregistration.presentation.registration
 import com.example.wrpregistration.application.registration.ApplicationAccessDenied
 import com.example.wrpregistration.application.registration.GetRegistrationApplicationQuery
 import com.example.wrpregistration.application.registration.ListRegistrationApplicationsQuery
+import com.example.wrpregistration.application.registration.PublishedRegistrationRecordNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
 import com.example.wrpregistration.application.registration.RegistrationApplicationPage
 import com.example.wrpregistration.application.registration.RegistrationApplicationDetails
+import com.example.wrpregistration.application.registration.RegistrationApplicationData
+import com.example.wrpregistration.application.registration.RegistrationApplicationIdentifierMismatch
+import com.example.wrpregistration.application.registration.RegistrationRecordAlreadyPublished
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
+import com.example.wrpregistration.application.registration.SubmitRegistrationApplicationCommand
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.registration.ApplicationIntent
@@ -32,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -39,12 +45,366 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @Import(
     SecurityConfiguration::class,
     ApiExceptionHandler::class,
+    JcsRegistrationApplicationJsonCanonicalizer::class,
 )
 class RegistrationApplicationControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
 ) {
     @MockitoBean
     lateinit var registrationApplicationService: RegistrationApplicationService
+
+    @Test
+    fun `submits create application for authenticated representative`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val representativeInternalId = UUID.fromString(
+            "25fb5a53-9db8-4d30-a970-6242b78bf417",
+        )
+        val organizationInternalId = UUID.fromString(
+            "bfb13784-cab7-4de8-8298-558ee6880400",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedCommand =
+            SubmitRegistrationApplicationCommand.Create(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+                data = RegistrationApplicationData(
+                    canonicalJson =
+                        "{\"identifier\":[{\"identifier\":\"wrp-acme\"}]}",
+                    identifiers = setOf("wrp-acme"),
+                ),
+            )
+        val application = RegistrationApplication(
+            id = applicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            state = ApplicationState.PENDING,
+            wrpId = "wrp-acme",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Example Representative",
+            createdAt = Instant.parse("2026-10-30T10:00:00Z"),
+            updatedAt = Instant.parse("2026-10-30T10:00:00Z"),
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.submit(expectedCommand),
+        ).thenReturn(application)
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "create",
+                      "wrpId": "wrp-acme",
+                      "data": {
+                        "identifier": [
+                          {"identifier": "wrp-acme"}
+                        ]
+                      }
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isCreated)
+            .andExpect(
+                header().string(
+                    "Location",
+                    "/api/v1/organization/applications/$applicationId",
+                ),
+            )
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_JSON),
+            )
+            .andExpect(
+                jsonPath("$.id").value(applicationId.toString()),
+            )
+            .andExpect(jsonPath("$.intent").value("create"))
+            .andExpect(jsonPath("$.state").value("pending"))
+            .andExpect(jsonPath("$.wrpId").value("wrp-acme"))
+            .andExpect(
+                jsonPath("$.organizationInternalId").doesNotExist(),
+            )
+
+        Mockito.verify(registrationApplicationService)
+            .submit(expectedCommand)
+    }
+
+    @Test
+    fun `rejects unauthenticated application submission`() {
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "revoke",
+                      "wrpId": "wrp-acme"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isUnauthorized)
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `rejects blank WRP ID in application submission`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "create",
+                      "wrpId": " ",
+                      "data": {
+                        "identifier": [
+                          {"identifier": "wrp-acme"}
+                        ]
+                      }
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-application-request",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid application request",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `rejects data in revoke application submission`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "revoke",
+                      "wrpId": "wrp-acme",
+                      "data": {}
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-application-request",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid application request",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `rejects application data without requested WRP ID`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedCommand =
+            SubmitRegistrationApplicationCommand.Create(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+                data = RegistrationApplicationData(
+                    canonicalJson =
+                        "{\"identifier\":[{\"identifier\":\"wrp-other\"}]}",
+                    identifiers = setOf("wrp-other"),
+                ),
+            )
+        Mockito.`when`(
+            registrationApplicationService.submit(expectedCommand),
+        ).thenThrow(
+            RegistrationApplicationIdentifierMismatch("wrp-acme"),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "create",
+                      "wrpId": "wrp-acme",
+                      "data": {
+                        "identifier": [
+                          {"identifier": "wrp-other"}
+                        ]
+                      }
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-application-request",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid application request",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `returns not found for unavailable published record`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val command = SubmitRegistrationApplicationCommand.Revoke(
+            representativeKeycloakId = representativeKeycloakId,
+            wrpId = "wrp-missing",
+        )
+        Mockito.`when`(
+            registrationApplicationService.submit(command),
+        ).thenThrow(
+            PublishedRegistrationRecordNotFound("wrp-missing"),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "revoke",
+                      "wrpId": "wrp-missing"
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:published-registration-record-not-found",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Published registration record not found",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(404))
+    }
+
+    @Test
+    fun `returns conflict when registration record is already published`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val command = SubmitRegistrationApplicationCommand.Create(
+            representativeKeycloakId = representativeKeycloakId,
+            wrpId = "wrp-acme",
+            data = RegistrationApplicationData(
+                canonicalJson =
+                    "{\"identifier\":[{\"identifier\":\"wrp-acme\"}]}",
+                identifiers = setOf("wrp-acme"),
+            ),
+        )
+        Mockito.`when`(
+            registrationApplicationService.submit(command),
+        ).thenThrow(
+            RegistrationRecordAlreadyPublished("wrp-acme"),
+        )
+
+        mockMvc.perform(
+            post("/api/v1/organization/applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "intent": "create",
+                      "wrpId": "wrp-acme",
+                      "data": {
+                        "identifier": [
+                          {"identifier": "wrp-acme"}
+                        ]
+                      }
+                    }
+                    """.trimIndent(),
+                )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:registration-record-already-published",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Registration record already published",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(409))
+    }
 
     @Test
     fun `lists filtered applications for authenticated representative`() {
