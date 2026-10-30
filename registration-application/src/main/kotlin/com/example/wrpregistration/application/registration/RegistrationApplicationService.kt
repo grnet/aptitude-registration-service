@@ -32,6 +32,45 @@ data class GetRegistrationApplicationQuery(
     val applicationId: UUID,
 )
 
+data class RegistrationApplicationData(
+    val canonicalJson: String,
+    val identifiers: Set<String>,
+) {
+    init {
+        require(canonicalJson.isNotBlank()) {
+            "Canonical application data must not be blank"
+        }
+        require(identifiers.isNotEmpty()) {
+            "Application data must contain an identifier"
+        }
+        require(identifiers.none(String::isBlank)) {
+            "Application identifiers must not be blank"
+        }
+    }
+}
+
+sealed interface SubmitRegistrationApplicationCommand {
+    val representativeKeycloakId: UUID
+    val wrpId: String
+
+    data class Create(
+        override val representativeKeycloakId: UUID,
+        override val wrpId: String,
+        val data: RegistrationApplicationData,
+    ) : SubmitRegistrationApplicationCommand
+
+    data class Edit(
+        override val representativeKeycloakId: UUID,
+        override val wrpId: String,
+        val data: RegistrationApplicationData,
+    ) : SubmitRegistrationApplicationCommand
+
+    data class Revoke(
+        override val representativeKeycloakId: UUID,
+        override val wrpId: String,
+    ) : SubmitRegistrationApplicationCommand
+}
+
 data class RegistrationApplicationDetails(
     val application: RegistrationApplication,
     val history: List<ApplicationTransition>,
@@ -42,8 +81,10 @@ class RegistrationApplicationService (
     private val applicationRepository: RegistrationApplicationRepository,
     private val applicationQueryRepository: RegistrationApplicationQueryRepository,
     private val representativeRepository: RepresentativeRepository,
+    private val publishedRegistrationRecordRepository: PublishedRegistrationRecordRepository,
     private val clock : Clock = Clock.systemUTC(),
-){
+    private val idGenerator: () -> UUID = UUID::randomUUID,
+    ){
     fun withdraw(
         command: WithdrawRegistrationApplicationCommand
     ): RegistrationApplication {
@@ -63,6 +104,42 @@ class RegistrationApplicationService (
         }
 
         return applicationChange.application
+    }
+
+    fun submit(
+        command: SubmitRegistrationApplicationCommand,
+    ): RegistrationApplication {
+        val representative = findRepresentative(
+            command.representativeKeycloakId,
+        )
+        val organizationInternalId =
+            organizationInternalId(representative)
+
+        val submission = resolveSubmission(
+            command = command,
+            organizationInternalId = organizationInternalId,
+        )
+
+        val stateChange = RegistrationApplication.create(
+            id = idGenerator(),
+            organizationInternalId = organizationInternalId,
+            intent = submission.intent,
+            wrpId = command.wrpId,
+            submittedByInternalId = representative.internalID,
+            submittedByName =
+                "${representative.firstName} ${representative.lastName}",
+            createdAt = clock.instant(),
+        )
+
+        applicationRepository.create(
+            NewRegistrationApplication(
+                stateChange = stateChange,
+                targetRecordId = submission.targetRecordId,
+                canonicalDataJson = submission.canonicalDataJson,
+            ),
+        )
+
+        return stateChange.application
     }
 
     @Transactional(readOnly = true)
@@ -152,6 +229,98 @@ class RegistrationApplicationService (
         ) ?: throw RegistrationApplicationNotFound(
             applicationId = applicationId,
         )
+
+    private data class ResolvedSubmission(
+        val intent: ApplicationIntent,
+        val targetRecordId: UUID?,
+        val canonicalDataJson: String?,
+    )
+
+    private fun resolveSubmission(
+        command: SubmitRegistrationApplicationCommand,
+        organizationInternalId: UUID,
+    ): ResolvedSubmission =
+        when (command) {
+            is SubmitRegistrationApplicationCommand.Create -> {
+                validateWrpIdentifier(
+                    wrpId = command.wrpId,
+                    data = command.data,
+                )
+
+                if (
+                    publishedRegistrationRecordRepository.findByWrpId(
+                        command.wrpId,
+                    ) != null
+                ) {
+                    throw RegistrationRecordAlreadyPublished(
+                        command.wrpId,
+                    )
+                }
+
+                ResolvedSubmission(
+                    intent = ApplicationIntent.CREATE,
+                    targetRecordId = null,
+                    canonicalDataJson = command.data.canonicalJson,
+                )
+            }
+
+            is SubmitRegistrationApplicationCommand.Edit -> {
+                validateWrpIdentifier(
+                    wrpId = command.wrpId,
+                    data = command.data,
+                )
+
+                val record = findOwnedPublishedRecord(
+                    wrpId = command.wrpId,
+                    organizationInternalId = organizationInternalId,
+                )
+
+                ResolvedSubmission(
+                    intent = ApplicationIntent.EDIT,
+                    targetRecordId = record.id,
+                    canonicalDataJson = command.data.canonicalJson,
+                )
+            }
+
+            is SubmitRegistrationApplicationCommand.Revoke -> {
+                val record = findOwnedPublishedRecord(
+                    wrpId = command.wrpId,
+                    organizationInternalId = organizationInternalId,
+                )
+
+                ResolvedSubmission(
+                    intent = ApplicationIntent.REVOKE,
+                    targetRecordId = record.id,
+                    canonicalDataJson = null,
+                )
+            }
+        }
+
+    private fun validateWrpIdentifier(
+        wrpId: String,
+        data: RegistrationApplicationData,
+    ) {
+        if (wrpId !in data.identifiers) {
+            throw RegistrationApplicationIdentifierMismatch(wrpId)
+        }
+    }
+
+    private fun findOwnedPublishedRecord(
+        wrpId: String,
+        organizationInternalId: UUID,
+    ): PublishedRegistrationRecord {
+        val record =
+            publishedRegistrationRecordRepository.findByWrpId(wrpId)
+
+        if (
+            record == null ||
+            record.organizationInternalId != organizationInternalId
+        ) {
+            throw PublishedRegistrationRecordNotFound(wrpId)
+        }
+
+        return record
+    }
 }
 
 class ApplicationAccessDenied(
@@ -172,4 +341,22 @@ class RegistrationApplicationNotPending(
 ) : RuntimeException(
     "Registration application $applicationId is not pending",
     cause,
+)
+
+class RegistrationRecordAlreadyPublished(
+    val wrpId: String,
+) : RuntimeException(
+    "A published registration record already exists for WRP ID $wrpId",
+)
+
+class PublishedRegistrationRecordNotFound(
+    val wrpId: String,
+) : RuntimeException(
+    "Published registration record $wrpId was not found",
+)
+
+class RegistrationApplicationIdentifierMismatch(
+    val wrpId: String,
+) : RuntimeException(
+    "Application data does not contain WRP ID $wrpId",
 )

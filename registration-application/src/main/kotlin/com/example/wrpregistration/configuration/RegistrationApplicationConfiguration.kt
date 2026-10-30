@@ -1,5 +1,6 @@
 package com.example.wrpregistration.configuration
 
+import com.example.wrpregistration.application.registration.PublishedRegistrationRecordRepository
 import com.example.wrpregistration.application.registration.RegistrationApplicationRepository
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.representative.RepresentativeRepository
@@ -14,10 +15,12 @@ class RegistrationApplicationConfiguration {
         applicationRepository: RegistrationApplicationRepository,
         registrationApplicationQueryRepository: RegistrationApplicationQueryRepository,
         representativeRepository: RepresentativeRepository,
+        publishedRegistrationRecordRepository: PublishedRegistrationRecordRepository,
     ): RegistrationApplicationService =
         RegistrationApplicationService(
             applicationRepository = applicationRepository,
             applicationQueryRepository = registrationApplicationQueryRepository,
             representativeRepository = representativeRepository,
+            publishedRegistrationRecordRepository = publishedRegistrationRecordRepository,
         )
 }

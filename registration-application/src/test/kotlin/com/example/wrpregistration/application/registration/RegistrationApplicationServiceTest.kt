@@ -42,6 +42,10 @@ class RegistrationApplicationServiceTest {
         "b86f2680-6b7c-4830-9025-0358724ab12f",
     )
 
+    private val recordId = UUID.fromString(
+        "37641dd0-83b0-4aa0-878f-9cafcb558791",
+    )
+
     @Test
     fun `withdraws pending application`() {
         val representative = representative(
@@ -396,6 +400,219 @@ class RegistrationApplicationServiceTest {
         assertNull(applicationRepository.requestedOrganizationId)
     }
 
+    @Test
+    fun `submits create application with fixed identity and time`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val recordRepository =
+            FakePublishedRegistrationRecordRepository(record = null)
+        val service = service(
+            applicationRepository = applicationRepository,
+            representativeRepository = FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            publishedRecordRepository = recordRepository,
+        )
+
+        val result = service.submit(
+            SubmitRegistrationApplicationCommand.Create(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+                data = submissionData(),
+            ),
+        )
+
+        assertEquals(applicationId, result.id)
+        assertEquals(ApplicationIntent.CREATE, result.intent)
+        assertEquals(ApplicationState.PENDING, result.state)
+        assertEquals(organizationInternalId, result.organizationInternalId)
+        assertEquals(representativeInternalId, result.submittedByInternalId)
+        assertEquals("Maria Example", result.submittedByName)
+        assertEquals(now, result.createdAt)
+        assertEquals(now, result.updatedAt)
+        assertEquals("wrp-acme", recordRepository.requestedWrpId)
+
+        val persisted = assertNotNull(
+            applicationRepository.createdApplication,
+        )
+        assertEquals(result, persisted.stateChange.application)
+        assertEquals(null, persisted.targetRecordId)
+        assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
+        assertEquals(null, persisted.stateChange.transition.from)
+        assertEquals(ApplicationState.PENDING, persisted.stateChange.transition.to)
+        assertEquals(now, persisted.stateChange.transition.at)
+    }
+
+    @Test
+    fun `submits edit application for organization record`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val recordRepository =
+            FakePublishedRegistrationRecordRepository(
+                record = publishedRecord(organizationInternalId),
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            recordRepository,
+        )
+
+        val result = service.submit(
+            SubmitRegistrationApplicationCommand.Edit(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+                data = submissionData(),
+            ),
+        )
+
+        assertEquals(ApplicationIntent.EDIT, result.intent)
+        val persisted = assertNotNull(
+            applicationRepository.createdApplication,
+        )
+        assertEquals(recordId, persisted.targetRecordId)
+        assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
+    }
+
+    @Test
+    fun `submits revoke application without data`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            FakePublishedRegistrationRecordRepository(
+                publishedRecord(organizationInternalId),
+            ),
+        )
+
+        val result = service.submit(
+            SubmitRegistrationApplicationCommand.Revoke(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+            ),
+        )
+
+        assertEquals(ApplicationIntent.REVOKE, result.intent)
+        val persisted = assertNotNull(
+            applicationRepository.createdApplication,
+        )
+        assertEquals(recordId, persisted.targetRecordId)
+        assertNull(persisted.canonicalDataJson)
+    }
+
+    @Test
+    fun `rejects create when published record already exists`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            FakePublishedRegistrationRecordRepository(
+                publishedRecord(organizationInternalId),
+            ),
+        )
+
+        assertFailsWith<RegistrationRecordAlreadyPublished> {
+            service.submit(
+                SubmitRegistrationApplicationCommand.Create(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                    data = submissionData(),
+                ),
+            )
+        }
+
+        assertNull(applicationRepository.createdApplication)
+    }
+
+    @Test
+    fun `hides record belonging to another organization`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            FakePublishedRegistrationRecordRepository(
+                publishedRecord(UUID.randomUUID()),
+            ),
+        )
+
+        assertFailsWith<PublishedRegistrationRecordNotFound> {
+            service.submit(
+                SubmitRegistrationApplicationCommand.Edit(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                    data = submissionData(),
+                ),
+            )
+        }
+
+        assertNull(applicationRepository.createdApplication)
+    }
+
+    @Test
+    fun `rejects revoke when published record does not exist`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            FakePublishedRegistrationRecordRepository(record = null),
+        )
+
+        assertFailsWith<PublishedRegistrationRecordNotFound> {
+            service.submit(
+                SubmitRegistrationApplicationCommand.Revoke(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                ),
+            )
+        }
+
+        assertNull(applicationRepository.createdApplication)
+    }
+
+    @Test
+    fun `rejects submitted data without requested WRP ID`() {
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null)
+        val recordRepository =
+            FakePublishedRegistrationRecordRepository(record = null)
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(
+                representative(organizationInternalId),
+            ),
+            recordRepository,
+        )
+
+        assertFailsWith<RegistrationApplicationIdentifierMismatch> {
+            service.submit(
+                SubmitRegistrationApplicationCommand.Create(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                    data = RegistrationApplicationData(
+                        canonicalJson = "{}",
+                        identifiers = setOf("wrp-other"),
+                    ),
+                ),
+            )
+        }
+
+        assertNull(recordRepository.requestedWrpId)
+        assertNull(applicationRepository.createdApplication)
+    }
+
     private fun command() =
         WithdrawRegistrationApplicationCommand(
             representativeKeycloakId =
@@ -407,12 +624,34 @@ class RegistrationApplicationServiceTest {
         applicationRepository:
             FakeRegistrationApplicationRepository,
         representativeRepository: RepresentativeRepository,
+        publishedRecordRepository:
+            PublishedRegistrationRecordRepository =
+                FakePublishedRegistrationRecordRepository(null),
     ) =
         RegistrationApplicationService(
             applicationRepository = applicationRepository,
             applicationQueryRepository = applicationRepository,
             representativeRepository = representativeRepository,
+            publishedRegistrationRecordRepository =
+                publishedRecordRepository,
             clock = clock,
+            idGenerator = { applicationId },
+        )
+
+    private fun submissionData() =
+        RegistrationApplicationData(
+            canonicalJson =
+                "{\"identifier\":[{\"identifier\":\"wrp-acme\"}]}",
+            identifiers = setOf("wrp-acme"),
+        )
+
+    private fun publishedRecord(
+        ownerOrganizationInternalId: UUID,
+    ) =
+        PublishedRegistrationRecord(
+            id = recordId,
+            wrpId = "wrp-acme",
+            organizationInternalId = ownerOrganizationInternalId,
         )
 
     private fun application(
@@ -484,9 +723,14 @@ private class FakeRegistrationApplicationRepository(
     var requestedHistoryOrganizationId: UUID? = null
         private set
 
+    var createdApplication: NewRegistrationApplication? = null
+        private set
+
     override fun create(
         newApplication: NewRegistrationApplication,
-    ) = Unit
+    ) {
+        createdApplication = newApplication
+    }
 
     override fun findByIdForOrganization(
         applicationId: UUID,
@@ -530,6 +774,21 @@ private class FakeRegistrationApplicationRepository(
         requestedHistoryApplicationId = applicationId
         requestedHistoryOrganizationId = organizationInternalId
         return history
+    }
+}
+
+private class FakePublishedRegistrationRecordRepository(
+    private val record: PublishedRegistrationRecord?,
+) : PublishedRegistrationRecordRepository {
+
+    var requestedWrpId: String? = null
+        private set
+
+    override fun findByWrpId(
+        wrpId: String,
+    ): PublishedRegistrationRecord? {
+        requestedWrpId = wrpId
+        return record?.takeIf { it.wrpId == wrpId }
     }
 }
 
