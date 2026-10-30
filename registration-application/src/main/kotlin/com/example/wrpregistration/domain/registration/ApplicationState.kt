@@ -28,3 +28,10 @@ enum class ApplicationState {
         )
     }
 }
+
+
+enum class ApplicationIntent {
+    CREATE,
+    EDIT,
+    REVOKE
+}
