@@ -7,6 +7,8 @@ import com.example.wrpregistration.domain.registration.ApplicationTransitionActo
 import com.example.wrpregistration.domain.registration.InvalidApplicationStateTransition
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.example.wrpregistration.domain.representatives.Representative
+import com.example.wrpregistration.domain.registration.ApplicationIntent
+import com.example.wrpregistration.domain.registration.ApplicationState
 import java.time.Clock
 import java.util.UUID
 import org.springframework.transaction.annotation.Transactional
@@ -16,9 +18,18 @@ data class WithdrawRegistrationApplicationCommand(
     val applicationId: UUID,
 )
 
+data class ListRegistrationApplicationsQuery(
+    val representativeKeycloakId: UUID,
+    val state: ApplicationState? = null,
+    val intent: ApplicationIntent? = null,
+    val limit: Int = 50,
+    val offset: Int = 0,
+)
+
 @Transactional
 class RegistrationApplicationService (
     private val applicationRepository: RegistrationApplicationRepository,
+    private val applicationQueryRepository: RegistrationApplicationQueryRepository,
     private val representativeRepository: RepresentativeRepository,
     private val clock : Clock = Clock.systemUTC(),
 ){
@@ -27,9 +38,7 @@ class RegistrationApplicationService (
     ): RegistrationApplication {
         val representative = findRepresentative(command.representativeKeycloakId)
 
-        val organizationInternalId = representative.orgInternalId ?: throw ApplicationAccessDenied(
-            command.representativeKeycloakId
-        )
+        val organizationInternalId = organizationInternalId(representative)
 
         val application = applicationRepository.findByIdForOrganization(
             applicationId = command.applicationId,
@@ -44,6 +53,27 @@ class RegistrationApplicationService (
         }
 
         return applicationChange.application
+    }
+
+    @Transactional(readOnly = true)
+    fun list(
+        query: ListRegistrationApplicationsQuery,
+    ): RegistrationApplicationPage {
+        val representative = findRepresentative(
+            query.representativeKeycloakId,
+        )
+        val organizationInternalId =
+            organizationInternalId(representative)
+
+        return applicationQueryRepository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+                state = query.state,
+                intent = query.intent,
+                limit = query.limit,
+                offset = query.offset,
+            ),
+        )
     }
 
     private fun findRepresentative(
@@ -66,6 +96,14 @@ class RegistrationApplicationService (
         ){
             throw RegistrationApplicationNotPending(applicationId = application.id, cause = exception)
         }
+
+    private fun organizationInternalId(
+        representative: Representative,
+    ): UUID =
+        representative.orgInternalId
+            ?: throw ApplicationAccessDenied(
+                representative.keycloakID,
+            )
 }
 
 class ApplicationAccessDenied(

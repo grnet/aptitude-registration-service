@@ -205,6 +205,78 @@ class RegistrationApplicationServiceTest {
         assertNotNull(applicationRepository.appliedChange)
     }
 
+    @Test
+    fun `lists applications of representative organization`() {
+        val representative = representative(
+            organizationInternalId,
+        )
+        val expectedPage = RegistrationApplicationPage(
+            items = listOf(application()),
+            total = 1,
+            limit = 20,
+            offset = 5,
+        )
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = application(),
+                queryResult = expectedPage,
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(representative),
+        )
+
+        val result = service.list(
+            ListRegistrationApplicationsQuery(
+                representativeKeycloakId =
+                    representativeKeycloakId,
+                state = ApplicationState.PENDING,
+                intent = ApplicationIntent.CREATE,
+                limit = 20,
+                offset = 5,
+            ),
+        )
+
+        assertEquals(expectedPage, result)
+        assertEquals(
+            RegistrationApplicationQuery(
+                organizationInternalId =
+                    organizationInternalId,
+                state = ApplicationState.PENDING,
+                intent = ApplicationIntent.CREATE,
+                limit = 20,
+                offset = 5,
+            ),
+            applicationRepository.requestedQuery,
+        )
+    }
+
+    @Test
+    fun `denies application listing without organization`() {
+        val representative = representative(
+            organizationInternalId = null,
+        )
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = application(),
+            )
+        val service = service(
+            applicationRepository,
+            FakeRepresentativeRepository(representative),
+        )
+
+        assertFailsWith<ApplicationAccessDenied> {
+            service.list(
+                ListRegistrationApplicationsQuery(
+                    representativeKeycloakId =
+                        representativeKeycloakId,
+                ),
+            )
+        }
+
+        assertNull(applicationRepository.requestedQuery)
+    }
+
     private fun command() =
         WithdrawRegistrationApplicationCommand(
             representativeKeycloakId =
@@ -214,11 +286,12 @@ class RegistrationApplicationServiceTest {
 
     private fun service(
         applicationRepository:
-            RegistrationApplicationRepository,
+            FakeRegistrationApplicationRepository,
         representativeRepository: RepresentativeRepository,
     ) =
         RegistrationApplicationService(
             applicationRepository = applicationRepository,
+            applicationQueryRepository = applicationRepository,
             representativeRepository = representativeRepository,
             clock = clock,
         )
@@ -269,7 +342,9 @@ class RegistrationApplicationServiceTest {
 private class FakeRegistrationApplicationRepository(
     private val application: RegistrationApplication?,
     private val applyResult: Boolean = true,
-) : RegistrationApplicationRepository {
+    private val queryResult: RegistrationApplicationPage? = null,
+) : RegistrationApplicationRepository,
+    RegistrationApplicationQueryRepository {
 
     var requestedApplicationId: UUID? = null
         private set
@@ -278,6 +353,9 @@ private class FakeRegistrationApplicationRepository(
         private set
 
     var appliedChange: ApplicationStateChange? = null
+        private set
+
+    var requestedQuery: RegistrationApplicationQuery? = null
         private set
 
     override fun findByIdForOrganization(
@@ -299,6 +377,20 @@ private class FakeRegistrationApplicationRepository(
     ): Boolean {
         appliedChange = change
         return applyResult
+    }
+
+    override fun findAll(
+        query: RegistrationApplicationQuery,
+    ): RegistrationApplicationPage {
+        requestedQuery = query
+
+        return queryResult
+            ?: RegistrationApplicationPage(
+                items = emptyList(),
+                total = 0,
+                limit = query.limit,
+                offset = query.offset,
+            )
     }
 }
 

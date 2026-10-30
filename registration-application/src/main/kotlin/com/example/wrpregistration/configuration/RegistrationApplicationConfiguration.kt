@@ -3,6 +3,7 @@ package com.example.wrpregistration.configuration
 import com.example.wrpregistration.application.registration.RegistrationApplicationRepository
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.representative.RepresentativeRepository
+import com.example.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -11,10 +12,12 @@ class RegistrationApplicationConfiguration {
     @Bean
     fun registrationApplicationService(
         applicationRepository: RegistrationApplicationRepository,
+        registrationApplicationQueryRepository: RegistrationApplicationQueryRepository,
         representativeRepository: RepresentativeRepository,
     ): RegistrationApplicationService =
         RegistrationApplicationService(
             applicationRepository = applicationRepository,
+            applicationQueryRepository = registrationApplicationQueryRepository,
             representativeRepository = representativeRepository,
         )
 }
