@@ -12,6 +12,8 @@ import com.example.wrpregistration.application.registration.WithdrawRegistration
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
+import com.example.wrpregistration.domain.registration.ApplicationTransition
+import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
@@ -119,6 +121,9 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             .andExpect(
                 jsonPath("$.items[0].organizationInternalId")
                     .doesNotExist(),
+            )
+            .andExpect(
+                jsonPath("$.items[0].history").doesNotExist(),
             )
 
         Mockito.verify(registrationApplicationService).list(expectedQuery)
@@ -231,7 +236,7 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             id = applicationId,
             organizationInternalId = organizationInternalId,
             intent = ApplicationIntent.EDIT,
-            state = ApplicationState.PENDING,
+            state = ApplicationState.WITHDRAWN,
             wrpId = "example-wrp",
             submittedByInternalId = representativeInternalId,
             submittedByName = "Example Representative",
@@ -244,7 +249,25 @@ class RegistrationApplicationControllerTest @Autowired constructor(
         ).thenReturn(
             RegistrationApplicationDetails(
                 application = application,
-                history = emptyList(),
+                history = listOf(
+                    ApplicationTransition(
+                        from = null,
+                        to = ApplicationState.PENDING,
+                        at = application.createdAt,
+                        actor =
+                            ApplicationTransitionActor.Representative(
+                                representativeInternalId,
+                            ),
+                    ),
+                    ApplicationTransition(
+                        from = ApplicationState.PENDING,
+                        to = ApplicationState.WITHDRAWN,
+                        at = application.updatedAt,
+                        actor = ApplicationTransitionActor.Registrar(
+                            "Registry Officer",
+                        ),
+                    ),
+                ),
             ),
         )
 
@@ -266,8 +289,36 @@ class RegistrationApplicationControllerTest @Autowired constructor(
                 jsonPath("$.id").value(applicationId.toString()),
             )
             .andExpect(jsonPath("$.intent").value("edit"))
-            .andExpect(jsonPath("$.state").value("pending"))
+            .andExpect(jsonPath("$.state").value("withdrawn"))
             .andExpect(jsonPath("$.wrpId").value("example-wrp"))
+            .andExpect(jsonPath("$.history.length()").value(2))
+            .andExpect(
+                jsonPath("$.history[0].from").value(null),
+            )
+            .andExpect(
+                jsonPath("$.history[0].to").value("pending"),
+            )
+            .andExpect(
+                jsonPath("$.history[0].at")
+                    .value("2026-10-29T10:00:00Z"),
+            )
+            .andExpect(
+                jsonPath("$.history[0].by")
+                    .value("representative"),
+            )
+            .andExpect(
+                jsonPath("$.history[1].from").value("pending"),
+            )
+            .andExpect(
+                jsonPath("$.history[1].to").value("withdrawn"),
+            )
+            .andExpect(
+                jsonPath("$.history[1].at")
+                    .value("2026-10-30T10:00:00Z"),
+            )
+            .andExpect(
+                jsonPath("$.history[1].by").value("registrar"),
+            )
             .andExpect(
                 jsonPath("$.organizationInternalId").doesNotExist(),
             )

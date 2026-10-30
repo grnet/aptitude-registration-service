@@ -89,9 +89,7 @@ class RegistrationApplicationController(
             ),
         )
 
-        return RegistrationApplicationResponse.from(
-            details.application,
-        )
+        return RegistrationApplicationResponse.from(details)
     }
 
     private fun representativeKeycloakId(
