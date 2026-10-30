@@ -1,0 +1,89 @@
+package com.example.wrpregistration.application.registration
+
+
+import com.example.wrpregistration.application.representative.RepresentativeRepository
+import com.example.wrpregistration.domain.registration.ApplicationStateChange
+import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
+import com.example.wrpregistration.domain.registration.InvalidApplicationStateTransition
+import com.example.wrpregistration.domain.registration.RegistrationApplication
+import com.example.wrpregistration.domain.representatives.Representative
+import java.time.Clock
+import java.util.UUID
+import org.springframework.transaction.annotation.Transactional
+
+data class WithdrawRegistrationApplicationCommand(
+    val representativeKeycloakId: UUID,
+    val applicationId: UUID,
+)
+
+@Transactional
+class RegistrationApplicationService (
+    private val applicationRepository: RegistrationApplicationRepository,
+    private val representativeRepository: RepresentativeRepository,
+    private val clock : Clock = Clock.systemUTC(),
+){
+    fun withdraw(
+        command: WithdrawRegistrationApplicationCommand
+    ): RegistrationApplication {
+        val representative = findRepresentative(command.representativeKeycloakId)
+
+        val organizationInternalId = representative.orgInternalId ?: throw ApplicationAccessDenied(
+            command.representativeKeycloakId
+        )
+
+        val application = applicationRepository.findByIdForOrganization(
+            applicationId = command.applicationId,
+            organizationInternalId = organizationInternalId
+        )
+            ?: throw RegistrationApplicationNotFound(applicationId = command.applicationId)
+
+        val applicationChange = withdrawApplication(application, representative)
+
+        if (!applicationRepository.applyStateChange(applicationChange)){
+            throw RegistrationApplicationNotPending(applicationId = application.id)
+        }
+
+        return applicationChange.application
+    }
+
+    private fun findRepresentative(
+        keycloakId: UUID,
+        ): Representative =
+        representativeRepository.findByKeycloakId(keycloakId)?: throw ApplicationAccessDenied(keycloakId)
+
+    private fun withdrawApplication(
+        application: RegistrationApplication,
+        representative: Representative,
+    ): ApplicationStateChange =
+        try {
+            application.withdraw(
+                withdrawnAt = clock.instant(),
+                actor = ApplicationTransitionActor.Representative(internalId = representative.internalID),
+                )
+        }
+        catch (
+            exception: InvalidApplicationStateTransition
+        ){
+            throw RegistrationApplicationNotPending(applicationId = application.id, cause = exception)
+        }
+}
+
+class ApplicationAccessDenied(
+    val representativeKeycloakId: UUID,
+) : RuntimeException(
+    "Representative cannot access registration applications",
+)
+
+class RegistrationApplicationNotFound(
+    val applicationId: UUID,
+) : RuntimeException(
+    "Registration application $applicationId was not found",
+)
+
+class RegistrationApplicationNotPending(
+    val applicationId: UUID,
+    cause: Throwable? = null,
+) : RuntimeException(
+    "Registration application $applicationId is not pending",
+    cause,
+)
