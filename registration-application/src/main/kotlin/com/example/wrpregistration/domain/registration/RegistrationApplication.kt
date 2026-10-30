@@ -44,3 +44,39 @@ data class RegistrationApplication (
         )
     }
 }
+
+
+sealed interface ApplicationTransitionActor{
+    data class Representative(
+        val internalId: UUID,
+    ): ApplicationTransitionActor
+
+    data class Registrar(
+        val name: String
+    ): ApplicationTransitionActor {
+        init {
+            require(name.isNotEmpty()){
+                "Registrar name must not be empty"
+            }
+        }
+    }
+}
+
+
+data class ApplicationTransition (
+    val from: ApplicationState?,
+    val to: ApplicationState,
+    val at: Instant,
+    val actor: ApplicationTransitionActor,
+){
+    init {
+        if (from == null) {
+            require(to == ApplicationState.PENDING){
+                "Initial transition must create a pending application"
+            }
+        }
+        else{
+            from.transitionTo(to)
+        }
+    }
+}
