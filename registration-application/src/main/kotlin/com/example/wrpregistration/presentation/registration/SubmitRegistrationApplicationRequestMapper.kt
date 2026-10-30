@@ -101,4 +101,5 @@ private fun JsonNode.toApplicationData(
 
 class InvalidRegistrationApplicationRequest(
     message: String,
-) : RuntimeException(message)
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
