@@ -63,11 +63,13 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             "DELETE FROM application_transitions",
         )
         jdbcTemplate.update("DELETE FROM applications")
+        jdbcTemplate.update("DELETE FROM registration_records")
         jdbcTemplate.update("DELETE FROM representatives")
         jdbcTemplate.update("DELETE FROM organizations")
 
         insertOrganization()
         insertRepresentative()
+        insertRegistrationRecord()
         insertApplication()
     }
 
@@ -323,6 +325,42 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         assertEquals(targetRecordId, row["target_record"])
         assertNull(row["data"])
         assertNull(row["data_sha256"])
+    }
+
+    @Test
+    fun `create rejects unknown target record`() {
+        val newApplicationId = UUID.fromString(
+            "37491f55-981d-4d51-a38b-c8362bbf30dd",
+        )
+        val unknownTargetRecordId = UUID.fromString(
+            "a74a7c61-f055-48d9-a279-adf639202bfd",
+        )
+        val change = RegistrationApplication.create(
+            id = newApplicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.REVOKE,
+            wrpId = "wrp-unknown",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            repository.create(
+                NewRegistrationApplication(
+                    stateChange = change,
+                    targetRecordId = unknownTargetRecordId,
+                    canonicalDataJson = null,
+                ),
+            )
+        }
+
+        val applicationCount = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM applications WHERE id = ?",
+            Int::class.javaObjectType,
+            newApplicationId,
+        )
+        assertEquals(0, applicationCount)
     }
 
     @Test
@@ -693,6 +731,35 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
             ),
             joinedAt.atOffset(ZoneOffset.UTC),
             joinedAt.atOffset(ZoneOffset.UTC),
+        )
+    }
+
+    private fun insertRegistrationRecord() {
+        jdbcTemplate.update(
+            """
+            INSERT INTO registration_records (
+                id,
+                wrp_id,
+                organization,
+                state,
+                published_at,
+                updated_at
+            )
+            VALUES (
+                ?,
+                ?,
+                ?,
+                CAST(? AS record_state),
+                ?,
+                ?
+            )
+            """.trimIndent(),
+            targetRecordId,
+            "wrp-acme",
+            organizationInternalId,
+            "published",
+            createdAt.atOffset(ZoneOffset.UTC),
+            updatedAt.atOffset(ZoneOffset.UTC),
         )
     }
 
