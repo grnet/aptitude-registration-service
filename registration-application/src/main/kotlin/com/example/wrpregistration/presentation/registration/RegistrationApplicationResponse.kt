@@ -1,6 +1,7 @@
 package com.example.wrpregistration.presentation.registration
 
 import com.example.wrpregistration.domain.registration.RegistrationApplication
+import com.example.wrpregistration.application.registration.RegistrationApplicationPage
 import java.time.Instant
 import java.util.UUID
 
@@ -30,6 +31,27 @@ data class RegistrationApplicationResponse (
                 rejectionReason = application.rejectionReason,
                 createdAt = application.createdAt,
                 updatedAt = application.updatedAt,
+            )
+    }
+}
+
+data class RegistrationApplicationPageResponse(
+    val items: List<RegistrationApplicationResponse>,
+    val total: Long,
+    val limit: Int,
+    val offset: Int,
+) {
+    companion object {
+        fun from(
+            page: RegistrationApplicationPage,
+        ): RegistrationApplicationPageResponse =
+            RegistrationApplicationPageResponse(
+                items = page.items.map {
+                    RegistrationApplicationResponse.from(it)
+                },
+                total = page.total,
+                limit = page.limit,
+                offset = page.offset,
             )
     }
 }
