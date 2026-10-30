@@ -33,14 +33,30 @@ data class RegistrationApplication (
         }
     }
 
-    fun withdraw(withdrawnAt: Instant): RegistrationApplication {
-        require(!withdrawnAt.isBefore(updatedAt)){
+    fun withdraw(
+        withdrawnAt: Instant,
+        actor: ApplicationTransitionActor,
+    ): ApplicationStateChange {
+        val targetState = state.transitionTo(ApplicationState.WITHDRAWN)
+
+        require(!withdrawnAt.isBefore(updatedAt)) {
             "Withdrawal time cannot be before the last update"
         }
 
-        return copy(
-            state = state.transitionTo(ApplicationState.WITHDRAWN),
-            updatedAt = withdrawnAt
+        val withdrawnApplication = copy(
+            state = targetState,
+            updatedAt = withdrawnAt,
+        )
+
+        val transition = ApplicationTransition(
+            from = state,
+            to = targetState,
+            at = withdrawnAt,
+            actor = actor,
+        )
+        return ApplicationStateChange(
+            application = withdrawnApplication,
+            transition = transition,
         )
     }
 }
@@ -80,3 +96,8 @@ data class ApplicationTransition (
         }
     }
 }
+
+data class ApplicationStateChange(
+    val application: RegistrationApplication,
+    val transition: ApplicationTransition,
+)

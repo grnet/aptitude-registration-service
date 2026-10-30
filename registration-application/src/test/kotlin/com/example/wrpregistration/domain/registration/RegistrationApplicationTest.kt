@@ -14,13 +14,24 @@ class RegistrationApplicationTest {
     private val updatedAt =
         Instant.parse("2026-10-30T09:00:00Z")
 
+    private val representativeActor =
+        ApplicationTransitionActor.Representative(
+            internalId = UUID.fromString(
+                "461d58bc-830d-45ad-b81d-e060fb545135",
+            ),
+        )
+
     @Test
     fun `pending application can be withdrawn`() {
         val application = application()
         val withdrawnAt =
             Instant.parse("2026-10-30T10:00:00Z")
 
-        val result = application.withdraw(withdrawnAt)
+        val change = application.withdraw(
+            withdrawnAt = withdrawnAt,
+            actor = representativeActor,
+        )
+        val result = change.application
 
         assertEquals(
             ApplicationState.WITHDRAWN,
@@ -32,6 +43,19 @@ class RegistrationApplicationTest {
             application.state,
         )
         assertEquals(updatedAt, application.updatedAt)
+        assertEquals(
+            ApplicationState.PENDING,
+            change.transition.from,
+        )
+        assertEquals(
+            ApplicationState.WITHDRAWN,
+            change.transition.to,
+        )
+        assertEquals(withdrawnAt, change.transition.at)
+        assertEquals(
+            representativeActor,
+            change.transition.actor,
+        )
     }
 
     @Test
@@ -42,7 +66,10 @@ class RegistrationApplicationTest {
 
         assertFailsWith<InvalidApplicationStateTransition> {
             application.withdraw(
-                Instant.parse("2026-10-30T10:00:00Z"),
+                withdrawnAt = Instant.parse(
+                    "2026-10-30T10:00:00Z",
+                ),
+                actor = representativeActor,
             )
         }
     }
@@ -53,7 +80,10 @@ class RegistrationApplicationTest {
 
         val exception = assertFailsWith<IllegalArgumentException> {
             application.withdraw(
-                Instant.parse("2026-10-30T08:30:00Z"),
+                withdrawnAt = Instant.parse(
+                    "2026-10-30T08:30:00Z",
+                ),
+                actor = representativeActor,
             )
         }
 
