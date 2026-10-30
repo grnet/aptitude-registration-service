@@ -75,6 +75,40 @@ class RegistrationApplicationTests @Autowired constructor(
 		assertEquals(true, tableExists)
 	}
 
+	@Test
+	fun `flyway creates applications table`() {
+		val tableExists = jdbcTemplate.queryForObject(
+			"""
+			SELECT EXISTS (
+			    SELECT 1
+			    FROM information_schema.tables
+			    WHERE table_schema = 'public'
+			      AND table_name = 'applications'
+			)
+			""".trimIndent(),
+			Boolean::class.javaObjectType,
+		)
+
+		assertEquals(true, tableExists)
+	}
+
+	@Test
+	fun `flyway creates application transitions table`() {
+		val tableExists = jdbcTemplate.queryForObject(
+			"""
+			SELECT EXISTS (
+			    SELECT 1
+			    FROM information_schema.tables
+			    WHERE table_schema = 'public'
+			      AND table_name = 'application_transitions'
+			)
+			""".trimIndent(),
+			Boolean::class.javaObjectType,
+		)
+
+		assertEquals(true, tableExists)
+	}
+
 	companion object {
 
 		@Container
