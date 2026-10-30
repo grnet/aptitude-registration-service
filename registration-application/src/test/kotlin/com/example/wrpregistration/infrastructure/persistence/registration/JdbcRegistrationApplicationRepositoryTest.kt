@@ -1,5 +1,6 @@
 package com.example.wrpregistration.infrastructure.persistence.registration
 
+import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
@@ -107,6 +108,116 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         )
 
         assertNull(result)
+    }
+
+    @Test
+    fun `findAll returns only applications of requested organization`() {
+        val page = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+            ),
+        )
+
+        assertEquals(1L, page.total)
+        assertEquals(50, page.limit)
+        assertEquals(0, page.offset)
+        assertEquals(
+            listOf(applicationId),
+            page.items.map { application ->
+                application.id
+            },
+        )
+
+        val differentOrganizationPage = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = UUID.fromString(
+                    "07512c1c-18db-43bc-9418-25cd73ef5712",
+                ),
+            ),
+        )
+
+        assertEquals(0L, differentOrganizationPage.total)
+        assertTrue(differentOrganizationPage.items.isEmpty())
+    }
+
+    @Test
+    fun `findAll filters applications by state and intent`() {
+        val matchingPage = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+                state = ApplicationState.PENDING,
+                intent = ApplicationIntent.REVOKE,
+            ),
+        )
+
+        assertEquals(1L, matchingPage.total)
+        assertEquals(
+            listOf(applicationId),
+            matchingPage.items.map { it.id },
+        )
+
+        val differentStatePage = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+                state = ApplicationState.WITHDRAWN,
+            ),
+        )
+
+        assertEquals(0L, differentStatePage.total)
+        assertTrue(differentStatePage.items.isEmpty())
+
+        val differentIntentPage = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+                intent = ApplicationIntent.CREATE,
+            ),
+        )
+
+        assertEquals(0L, differentIntentPage.total)
+        assertTrue(differentIntentPage.items.isEmpty())
+    }
+
+    @Test
+    fun `findAll orders and paginates applications`() {
+        val olderApplicationId = UUID.fromString(
+            "6414332a-8da6-4312-b3d3-a320525ef302",
+        )
+        val newerApplicationId = UUID.fromString(
+            "a29a68c2-bae4-4428-845b-59909f2ca621",
+        )
+
+        insertApplication(
+            newApplicationId = olderApplicationId,
+            wrpId = "wrp-older",
+            applicationCreatedAt =
+                Instant.parse("2026-10-30T09:00:00Z"),
+            applicationUpdatedAt =
+                Instant.parse("2026-10-30T09:00:00Z"),
+        )
+        insertApplication(
+            newApplicationId = newerApplicationId,
+            wrpId = "wrp-newer",
+            applicationCreatedAt =
+                Instant.parse("2026-10-30T12:00:00Z"),
+            applicationUpdatedAt =
+                Instant.parse("2026-10-30T12:00:00Z"),
+        )
+
+        val page = repository.findAll(
+            RegistrationApplicationQuery(
+                organizationInternalId = organizationInternalId,
+                limit = 1,
+                offset = 1,
+            ),
+        )
+
+        assertEquals(3L, page.total)
+        assertEquals(1, page.limit)
+        assertEquals(1, page.offset)
+        assertEquals(
+            listOf(applicationId),
+            page.items.map { it.id },
+        )
     }
 
     @Test
@@ -335,7 +446,12 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         )
     }
 
-    private fun insertApplication() {
+    private fun insertApplication(
+        newApplicationId: UUID = applicationId,
+        wrpId: String = "wrp-acme",
+        applicationCreatedAt: Instant = createdAt,
+        applicationUpdatedAt: Instant = updatedAt,
+    ) {
         jdbcTemplate.update(
             """
             INSERT INTO applications (
@@ -363,16 +479,16 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
                 ?
             )
             """.trimIndent(),
-            applicationId,
+            newApplicationId,
             organizationInternalId,
             "revoke",
             "pending",
-            "wrp-acme",
+            wrpId,
             targetRecordId,
             representativeInternalId,
             "Maria Example",
-            createdAt.atOffset(ZoneOffset.UTC),
-            updatedAt.atOffset(ZoneOffset.UTC),
+            applicationCreatedAt.atOffset(ZoneOffset.UTC),
+            applicationUpdatedAt.atOffset(ZoneOffset.UTC),
         )
     }
 

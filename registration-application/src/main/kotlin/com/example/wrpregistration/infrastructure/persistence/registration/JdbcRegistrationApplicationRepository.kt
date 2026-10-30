@@ -6,6 +6,9 @@ import com.example.wrpregistration.domain.registration.ApplicationState
 import com.example.wrpregistration.domain.registration.ApplicationStateChange
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
+import com.example.wrpregistration.application.registration.RegistrationApplicationPage
+import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
+import com.example.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import java.sql.ResultSet
 import java.sql.Types
 import java.time.OffsetDateTime
@@ -18,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional
 @Repository
 class JdbcRegistrationApplicationRepository(
     private val jdbcClient: JdbcClient,
-) : RegistrationApplicationRepository {
+) : RegistrationApplicationRepository, RegistrationApplicationQueryRepository {
 
     override fun findByIdForOrganization(
         applicationId: UUID,
@@ -53,6 +56,85 @@ class JdbcRegistrationApplicationRepository(
             .optional()
             .orElse(null)
 
+    @Transactional(readOnly = true)
+    override fun findAll(
+        query: RegistrationApplicationQuery,
+    ): RegistrationApplicationPage {
+        val state = query.state?.name?.lowercase()
+        val intent = query.intent?.name?.lowercase()
+
+        val total = jdbcClient.sql(
+            """
+        SELECT COUNT(*)
+        FROM applications
+        WHERE organization = :organizationInternalId
+          AND (
+              CAST(:state AS application_state) IS NULL
+              OR state = CAST(:state AS application_state)
+          )
+          AND (
+              CAST(:intent AS application_intent) IS NULL
+              OR intent = CAST(:intent AS application_intent)
+          )
+        """.trimIndent(),
+        )
+            .param(
+                "organizationInternalId",
+                query.organizationInternalId,
+            )
+            .param("state", state, Types.VARCHAR)
+            .param("intent", intent, Types.VARCHAR)
+            .query(Long::class.javaObjectType)
+            .single()
+
+        val items = jdbcClient.sql(
+            """
+        SELECT
+            id,
+            organization,
+            intent,
+            state,
+            wrp_id,
+            submitted_by,
+            submitted_by_name,
+            rejection_reason,
+            created_at,
+            updated_at
+        FROM applications
+        WHERE organization = :organizationInternalId
+          AND (
+              CAST(:state AS application_state) IS NULL
+              OR state = CAST(:state AS application_state)
+          )
+          AND (
+              CAST(:intent AS application_intent) IS NULL
+              OR intent = CAST(:intent AS application_intent)
+          )
+        ORDER BY created_at DESC, id DESC
+        LIMIT :limit
+        OFFSET :offset
+        """.trimIndent(),
+        )
+            .param(
+                "organizationInternalId",
+                query.organizationInternalId,
+            )
+            .param("state", state, Types.VARCHAR)
+            .param("intent", intent, Types.VARCHAR)
+            .param("limit", query.limit)
+            .param("offset", query.offset)
+            .query { resultSet, _ ->
+                mapApplication(resultSet)
+            }
+            .list()
+
+        return RegistrationApplicationPage(
+            items = items,
+            total = total,
+            limit = query.limit,
+            offset = query.offset,
+        )
+    }
     @Transactional
     override fun applyStateChange(
         change: ApplicationStateChange,
