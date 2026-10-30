@@ -1,6 +1,7 @@
 package com.example.wrpregistration.presentation.registration
 
 import com.example.wrpregistration.application.registration.ApplicationAccessDenied
+import com.example.wrpregistration.application.registration.GetRegistrationApplicationQuery
 import com.example.wrpregistration.application.registration.ListRegistrationApplicationsQuery
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
@@ -201,6 +202,164 @@ class RegistrationApplicationControllerTest @Autowired constructor(
     fun `rejects unauthenticated application listing`() {
         mockMvc.perform(
             get("/api/v1/organization/applications"),
+        )
+            .andExpect(status().isUnauthorized)
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `gets application for authenticated representative`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val representativeInternalId = UUID.fromString(
+            "25fb5a53-9db8-4d30-a970-6242b78bf417",
+        )
+        val organizationInternalId = UUID.fromString(
+            "bfb13784-cab7-4de8-8298-558ee6880400",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedQuery = GetRegistrationApplicationQuery(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+        val application = RegistrationApplication(
+            id = applicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.EDIT,
+            state = ApplicationState.PENDING,
+            wrpId = "example-wrp",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Example Representative",
+            createdAt = Instant.parse("2026-10-29T10:00:00Z"),
+            updatedAt = Instant.parse("2026-10-30T10:00:00Z"),
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.get(expectedQuery),
+        ).thenReturn(application)
+
+        mockMvc.perform(
+            get(
+                "/api/v1/organization/applications/$applicationId",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_JSON),
+            )
+            .andExpect(
+                jsonPath("$.id").value(applicationId.toString()),
+            )
+            .andExpect(jsonPath("$.intent").value("edit"))
+            .andExpect(jsonPath("$.state").value("pending"))
+            .andExpect(jsonPath("$.wrpId").value("example-wrp"))
+            .andExpect(
+                jsonPath("$.organizationInternalId").doesNotExist(),
+            )
+
+        Mockito.verify(registrationApplicationService).get(expectedQuery)
+    }
+
+    @Test
+    fun `returns not found when requested application is unavailable`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedQuery = GetRegistrationApplicationQuery(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.get(expectedQuery),
+        ).thenThrow(RegistrationApplicationNotFound(applicationId))
+
+        mockMvc.perform(
+            get(
+                "/api/v1/organization/applications/$applicationId",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:registration-application-not-found",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(404))
+    }
+
+    @Test
+    fun `returns forbidden when application access is denied`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedQuery = GetRegistrationApplicationQuery(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.get(expectedQuery),
+        ).thenThrow(ApplicationAccessDenied(representativeKeycloakId))
+
+        mockMvc.perform(
+            get(
+                "/api/v1/organization/applications/$applicationId",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type")
+                    .value("urn:problem:application-access-denied"),
+            )
+            .andExpect(jsonPath("$.status").value(403))
+    }
+
+    @Test
+    fun `rejects unauthenticated application retrieval`() {
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+
+        mockMvc.perform(
+            get(
+                "/api/v1/organization/applications/$applicationId",
+            ),
         )
             .andExpect(status().isUnauthorized)
 

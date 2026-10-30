@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import com.example.wrpregistration.application.registration.ListRegistrationApplicationsQuery
+import com.example.wrpregistration.application.registration.GetRegistrationApplicationQuery
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
 import org.springframework.web.bind.annotation.GetMapping
@@ -70,6 +71,25 @@ class RegistrationApplicationController(
         )
 
         return RegistrationApplicationPageResponse.from(page)
+    }
+
+    @GetMapping(
+        path = ["/{applicationId}"],
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun get(
+        @AuthenticationPrincipal jwt: Jwt,
+        @PathVariable applicationId: UUID,
+    ): RegistrationApplicationResponse {
+        val application = registrationApplicationService.get(
+            GetRegistrationApplicationQuery(
+                representativeKeycloakId =
+                    representativeKeycloakId(jwt),
+                applicationId = applicationId,
+            ),
+        )
+
+        return RegistrationApplicationResponse.from(application)
     }
 
     private fun representativeKeycloakId(
