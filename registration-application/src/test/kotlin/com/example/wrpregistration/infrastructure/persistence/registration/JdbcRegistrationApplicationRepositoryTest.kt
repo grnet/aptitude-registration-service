@@ -2,17 +2,23 @@ package com.example.wrpregistration.infrastructure.persistence.registration
 
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
+import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -101,6 +107,173 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         )
 
         assertNull(result)
+    }
+
+    @Test
+    fun `applyStateChange updates application and inserts transition`() {
+        val application = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            ),
+        )
+        val withdrawnAt =
+            Instant.parse("2026-10-30T12:00:00Z")
+        val change = application.withdraw(
+            withdrawnAt = withdrawnAt,
+            actor = ApplicationTransitionActor.Representative(
+                representativeInternalId,
+            ),
+        )
+
+        val applied = repository.applyStateChange(change)
+
+        assertTrue(applied)
+
+        val persistedApplication =
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            )
+
+        assertEquals(
+            change.application,
+            persistedApplication,
+        )
+
+        val transition = jdbcTemplate.queryForMap(
+            """
+            SELECT
+                from_state,
+                to_state,
+                at,
+                actor_type,
+                actor,
+                registrar
+            FROM application_transitions
+            WHERE application = ?
+            """.trimIndent(),
+            applicationId,
+        )
+
+        assertEquals(
+            "pending",
+            transition["from_state"].toString(),
+        )
+        assertEquals(
+            "withdrawn",
+            transition["to_state"].toString(),
+        )
+
+        val persistedTransitionAt = jdbcTemplate.queryForObject(
+            """
+            SELECT at
+            FROM application_transitions
+            WHERE application = ?
+            """.trimIndent(),
+            OffsetDateTime::class.java,
+            applicationId,
+        )
+
+        assertEquals(
+            withdrawnAt,
+            persistedTransitionAt?.toInstant(),
+        )
+        assertEquals(
+            "representative",
+            transition["actor_type"].toString(),
+        )
+        assertEquals(
+            representativeInternalId,
+            transition["actor"],
+        )
+        assertNull(transition["registrar"])
+    }
+
+    @Test
+    fun `applyStateChange returns false for stale state`() {
+        val application = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            ),
+        )
+        val change = application.withdraw(
+            withdrawnAt =
+                Instant.parse("2026-10-30T12:00:00Z"),
+            actor = ApplicationTransitionActor.Representative(
+                representativeInternalId,
+            ),
+        )
+
+        assertTrue(repository.applyStateChange(change))
+        assertFalse(repository.applyStateChange(change))
+
+        val transitionCount = jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM application_transitions
+            WHERE application = ?
+            """.trimIndent(),
+            Int::class.javaObjectType,
+            applicationId,
+        )
+
+        assertEquals(1, transitionCount)
+    }
+
+    @Test
+    fun `applyStateChange rolls back update when transition insert fails`() {
+        val application = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            ),
+        )
+        val unknownRepresentativeId = UUID.fromString(
+            "c89954ed-777d-4e4d-95f8-058af08de901",
+        )
+        val change = application.withdraw(
+            withdrawnAt =
+                Instant.parse("2026-10-30T12:00:00Z"),
+            actor = ApplicationTransitionActor.Representative(
+                unknownRepresentativeId,
+            ),
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            repository.applyStateChange(change)
+        }
+
+        val persistedApplication = checkNotNull(
+            repository.findByIdForOrganization(
+                applicationId = applicationId,
+                organizationInternalId =
+                    organizationInternalId,
+            ),
+        )
+
+        assertEquals(
+            ApplicationState.PENDING,
+            persistedApplication.state,
+        )
+        assertEquals(updatedAt, persistedApplication.updatedAt)
+
+        val transitionCount = jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM application_transitions
+            WHERE application = ?
+            """.trimIndent(),
+            Int::class.javaObjectType,
+            applicationId,
+        )
+
+        assertEquals(0, transitionCount)
     }
 
     private fun insertOrganization() {
