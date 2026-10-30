@@ -1,0 +1,129 @@
+package com.example.wrpregistration.presentation.registration
+
+import com.example.wrpregistration.application.registration.RegistrationApplicationService
+import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
+import com.example.wrpregistration.configuration.SecurityConfiguration
+import com.example.wrpregistration.domain.registration.ApplicationIntent
+import com.example.wrpregistration.domain.registration.ApplicationState
+import com.example.wrpregistration.domain.registration.RegistrationApplication
+import java.time.Instant
+import java.util.UUID
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@WebMvcTest(RegistrationApplicationController::class)
+@Import(SecurityConfiguration::class)
+class RegistrationApplicationControllerTest @Autowired constructor(
+    private val mockMvc: MockMvc,
+) {
+    @MockitoBean
+    lateinit var registrationApplicationService: RegistrationApplicationService
+
+    @Test
+    fun `withdraws application for authenticated representative`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val representativeInternalId = UUID.fromString(
+            "25fb5a53-9db8-4d30-a970-6242b78bf417",
+        )
+        val organizationInternalId = UUID.fromString(
+            "bfb13784-cab7-4de8-8298-558ee6880400",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedCommand = WithdrawRegistrationApplicationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+        val application = RegistrationApplication(
+            id = applicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            state = ApplicationState.WITHDRAWN,
+            wrpId = "example-wrp",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Example Representative",
+            createdAt = Instant.parse("2026-10-29T10:00:00Z"),
+            updatedAt = Instant.parse("2026-10-30T10:00:00Z"),
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.withdraw(expectedCommand),
+        ).thenReturn(application)
+
+        mockMvc.perform(
+            post(
+                "/api/v1/organization/applications/" +
+                    "$applicationId/withdraw",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_JSON),
+            )
+            .andExpect(
+                jsonPath("$.id").value(applicationId.toString()),
+            )
+            .andExpect(jsonPath("$.intent").value("create"))
+            .andExpect(jsonPath("$.state").value("withdrawn"))
+            .andExpect(jsonPath("$.wrpId").value("example-wrp"))
+            .andExpect(
+                jsonPath("$.submittedBy")
+                    .value(representativeInternalId.toString()),
+            )
+            .andExpect(
+                jsonPath("$.submittedByName")
+                    .value("Example Representative"),
+            )
+            .andExpect(
+                jsonPath("$.createdAt")
+                    .value("2026-10-29T10:00:00Z"),
+            )
+            .andExpect(
+                jsonPath("$.updatedAt")
+                    .value("2026-10-30T10:00:00Z"),
+            )
+            .andExpect(
+                jsonPath("$.organizationInternalId").doesNotExist(),
+            )
+
+        Mockito.verify(
+            registrationApplicationService,
+        ).withdraw(expectedCommand)
+    }
+
+    @Test
+    fun `rejects unauthenticated withdrawal`() {
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+
+        mockMvc.perform(
+            post(
+                "/api/v1/organization/applications/" +
+                    "$applicationId/withdraw",
+            ),
+        )
+            .andExpect(status().isUnauthorized)
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+}
