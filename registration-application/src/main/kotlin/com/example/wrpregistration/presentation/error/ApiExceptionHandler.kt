@@ -6,6 +6,9 @@ import com.example.wrpregistration.application.organization.RepresentativeNotInO
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import com.example.wrpregistration.application.organization.InvalidOrganizationUpdate
 import com.example.wrpregistration.presentation.organization.InvalidOrganizationPatch
+import com.example.wrpregistration.application.registration.ApplicationAccessDenied
+import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
+import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
 
 import java.net.URI
 import org.springframework.http.HttpStatus
@@ -76,6 +79,45 @@ class ApiExceptionHandler {
             reason = exception.reason,
         )
 
+    @ExceptionHandler(ApplicationAccessDenied::class)
+    fun handleApplicationAccessDenied(
+        exception: ApplicationAccessDenied,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.FORBIDDEN,
+            typeUri = "urn:problem:application-access-denied",
+            title = "Application access denied",
+            detail =
+                "The authenticated representative cannot access " +
+                        "registration applications.",
+        )
+
+    @ExceptionHandler(RegistrationApplicationNotFound::class)
+    fun handleRegistrationApplicationNotFound(
+        exception: RegistrationApplicationNotFound,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.NOT_FOUND,
+            typeUri = "urn:problem:registration-application-not-found",
+            title = "Registration application not found",
+            detail =
+                "Registration application " +
+                        "'${exception.applicationId}' was not found.",
+        )
+
+    @ExceptionHandler(RegistrationApplicationNotPending::class)
+    fun handleRegistrationApplicationNotPending(
+        exception: RegistrationApplicationNotPending,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.CONFLICT,
+            typeUri = "urn:problem:registration-application-not-pending",
+            title = "Registration application is not pending",
+            detail =
+                "Registration application " +
+                        "'${exception.applicationId}' is not pending " +
+                        "and cannot be withdrawn.",
+        )
     private fun createProblem(
         status: HttpStatus,
         typeUri: String,

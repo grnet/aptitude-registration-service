@@ -1,11 +1,15 @@
 package com.example.wrpregistration.presentation.registration
 
+import com.example.wrpregistration.application.registration.ApplicationAccessDenied
+import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
+import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.registration.ApplicationIntent
 import com.example.wrpregistration.domain.registration.ApplicationState
 import com.example.wrpregistration.domain.registration.RegistrationApplication
+import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Test
@@ -23,7 +27,10 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @WebMvcTest(RegistrationApplicationController::class)
-@Import(SecurityConfiguration::class)
+@Import(
+    SecurityConfiguration::class,
+    ApiExceptionHandler::class,
+)
 class RegistrationApplicationControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
 ) {
@@ -125,5 +132,149 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             .andExpect(status().isUnauthorized)
 
         Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `returns forbidden when representative cannot access applications`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val command = WithdrawRegistrationApplicationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.withdraw(command),
+        ).thenThrow(
+            ApplicationAccessDenied(representativeKeycloakId),
+        )
+
+        mockMvc.perform(
+            post(
+                "/api/v1/organization/applications/" +
+                    "$applicationId/withdraw",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type")
+                    .value("urn:problem:application-access-denied"),
+            )
+            .andExpect(
+                jsonPath("$.title")
+                    .value("Application access denied"),
+            )
+            .andExpect(jsonPath("$.status").value(403))
+    }
+
+    @Test
+    fun `returns not found when application is unavailable`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val command = WithdrawRegistrationApplicationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.withdraw(command),
+        ).thenThrow(
+            RegistrationApplicationNotFound(applicationId),
+        )
+
+        mockMvc.perform(
+            post(
+                "/api/v1/organization/applications/" +
+                    "$applicationId/withdraw",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:registration-application-not-found",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title")
+                    .value("Registration application not found"),
+            )
+            .andExpect(jsonPath("$.status").value(404))
+    }
+
+    @Test
+    fun `returns conflict when application is not pending`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val command = WithdrawRegistrationApplicationCommand(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.withdraw(command),
+        ).thenThrow(
+            RegistrationApplicationNotPending(applicationId),
+        )
+
+        mockMvc.perform(
+            post(
+                "/api/v1/organization/applications/" +
+                    "$applicationId/withdraw",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:registration-application-not-pending",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Registration application is not pending",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(409))
     }
 }
