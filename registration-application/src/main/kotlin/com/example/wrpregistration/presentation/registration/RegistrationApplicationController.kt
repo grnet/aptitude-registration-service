@@ -10,6 +10,11 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import com.example.wrpregistration.application.registration.ListRegistrationApplicationsQuery
+import com.example.wrpregistration.domain.registration.ApplicationIntent
+import com.example.wrpregistration.domain.registration.ApplicationState
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestParam
 
 @RestController
 @RequestMapping("/api/v1/organization/applications")
@@ -34,8 +39,89 @@ class RegistrationApplicationController(
         return RegistrationApplicationResponse.from(application)
     }
 
+    @GetMapping(
+        produces = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun list(
+        @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(required = false)
+        state: String?,
+        @RequestParam(required = false)
+        intent: String?,
+        @RequestParam(defaultValue = "50")
+        limit: Int,
+        @RequestParam(defaultValue = "0")
+        offset: Int,
+    ): RegistrationApplicationPageResponse {
+        validatePagination(
+            limit = limit,
+            offset = offset,
+        )
+
+        val page = registrationApplicationService.list(
+            ListRegistrationApplicationsQuery(
+                representativeKeycloakId =
+                    representativeKeycloakId(jwt),
+                state = parseState(state),
+                intent = parseIntent(intent),
+                limit = limit,
+                offset = offset,
+            ),
+        )
+
+        return RegistrationApplicationPageResponse.from(page)
+    }
+
     private fun representativeKeycloakId(
         jwt: Jwt,
     ): UUID =
         UUID.fromString(jwt.subject)
+
+    private fun parseState(
+        value: String?,
+    ): ApplicationState? =
+        when (value) {
+            null -> null
+            "pending" -> ApplicationState.PENDING
+            "accepted" -> ApplicationState.ACCEPTED
+            "rejected" -> ApplicationState.REJECTED
+            "withdrawn" -> ApplicationState.WITHDRAWN
+            else -> throw InvalidRegistrationApplicationQuery(
+                "Unsupported application state '$value'",
+            )
+        }
+
+    private fun parseIntent(
+        value: String?,
+    ): ApplicationIntent? =
+        when (value) {
+            null -> null
+            "create" -> ApplicationIntent.CREATE
+            "edit" -> ApplicationIntent.EDIT
+            "revoke" -> ApplicationIntent.REVOKE
+            else -> throw InvalidRegistrationApplicationQuery(
+                "Unsupported application intent '$value'",
+            )
+        }
+
+    private fun validatePagination(
+        limit: Int,
+        offset: Int,
+    ) {
+        if (limit !in 1..200) {
+            throw InvalidRegistrationApplicationQuery(
+                "Limit must be between 1 and 200",
+            )
+        }
+
+        if (offset < 0) {
+            throw InvalidRegistrationApplicationQuery(
+                "Offset must not be negative",
+            )
+        }
+    }
 }
+
+class InvalidRegistrationApplicationQuery(
+    val reason: String,
+) : RuntimeException(reason)

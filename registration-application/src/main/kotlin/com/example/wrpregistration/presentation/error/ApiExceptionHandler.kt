@@ -9,7 +9,7 @@ import com.example.wrpregistration.presentation.organization.InvalidOrganization
 import com.example.wrpregistration.application.registration.ApplicationAccessDenied
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
-
+import com.example.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -118,6 +118,18 @@ class ApiExceptionHandler {
                         "'${exception.applicationId}' is not pending " +
                         "and cannot be withdrawn.",
         )
+
+    @ExceptionHandler(InvalidRegistrationApplicationQuery::class)
+    fun handleInvalidRegistrationApplicationQuery(
+        exception: InvalidRegistrationApplicationQuery,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-application-query",
+            title = "Invalid application query",
+            detail = exception.reason,
+        )
+
     private fun createProblem(
         status: HttpStatus,
         typeUri: String,

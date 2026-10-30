@@ -1,8 +1,10 @@
 package com.example.wrpregistration.presentation.registration
 
 import com.example.wrpregistration.application.registration.ApplicationAccessDenied
+import com.example.wrpregistration.application.registration.ListRegistrationApplicationsQuery
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotFound
 import com.example.wrpregistration.application.registration.RegistrationApplicationNotPending
+import com.example.wrpregistration.application.registration.RegistrationApplicationPage
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import com.example.wrpregistration.configuration.SecurityConfiguration
@@ -13,6 +15,8 @@ import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -21,6 +25,7 @@ import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -36,6 +41,171 @@ class RegistrationApplicationControllerTest @Autowired constructor(
 ) {
     @MockitoBean
     lateinit var registrationApplicationService: RegistrationApplicationService
+
+    @Test
+    fun `lists filtered applications for authenticated representative`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val representativeInternalId = UUID.fromString(
+            "25fb5a53-9db8-4d30-a970-6242b78bf417",
+        )
+        val organizationInternalId = UUID.fromString(
+            "bfb13784-cab7-4de8-8298-558ee6880400",
+        )
+        val applicationId = UUID.fromString(
+            "49c62e8c-ad0d-4ef8-924e-30453a3c080f",
+        )
+        val expectedQuery = ListRegistrationApplicationsQuery(
+            representativeKeycloakId = representativeKeycloakId,
+            state = ApplicationState.PENDING,
+            intent = ApplicationIntent.CREATE,
+            limit = 20,
+            offset = 5,
+        )
+        val application = RegistrationApplication(
+            id = applicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            state = ApplicationState.PENDING,
+            wrpId = "example-wrp",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Example Representative",
+            createdAt = Instant.parse("2026-10-29T10:00:00Z"),
+            updatedAt = Instant.parse("2026-10-29T10:00:00Z"),
+        )
+        val page = RegistrationApplicationPage(
+            items = listOf(application),
+            total = 1,
+            limit = 20,
+            offset = 5,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.list(expectedQuery),
+        ).thenReturn(page)
+
+        mockMvc.perform(
+            get("/api/v1/organization/applications")
+                .param("state", "pending")
+                .param("intent", "create")
+                .param("limit", "20")
+                .param("offset", "5")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_JSON),
+            )
+            .andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.limit").value(20))
+            .andExpect(jsonPath("$.offset").value(5))
+            .andExpect(
+                jsonPath("$.items[0].id")
+                    .value(applicationId.toString()),
+            )
+            .andExpect(
+                jsonPath("$.items[0].intent").value("create"),
+            )
+            .andExpect(
+                jsonPath("$.items[0].state").value("pending"),
+            )
+            .andExpect(
+                jsonPath("$.items[0].organizationInternalId")
+                    .doesNotExist(),
+            )
+
+        Mockito.verify(registrationApplicationService).list(expectedQuery)
+    }
+
+    @Test
+    fun `uses default application list parameters`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedQuery = ListRegistrationApplicationsQuery(
+            representativeKeycloakId = representativeKeycloakId,
+        )
+        val page = RegistrationApplicationPage(
+            items = emptyList(),
+            total = 0,
+            limit = 50,
+            offset = 0,
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.list(expectedQuery),
+        ).thenReturn(page)
+
+        mockMvc.perform(
+            get("/api/v1/organization/applications")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items.length()").value(0))
+            .andExpect(jsonPath("$.total").value(0))
+            .andExpect(jsonPath("$.limit").value(50))
+            .andExpect(jsonPath("$.offset").value(0))
+
+        Mockito.verify(registrationApplicationService).list(expectedQuery)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "state=unknown",
+            "intent=unknown",
+            "limit=0",
+            "limit=201",
+            "offset=-1",
+        ],
+    )
+    fun `rejects invalid application list parameters`(
+        parameter: String,
+    ) {
+        val parts = parameter.split("=", limit = 2)
+
+        mockMvc.perform(
+            get("/api/v1/organization/applications")
+                .param(parts[0], parts[1])
+                .with(
+                    jwt().jwt {
+                        it.subject(UUID.randomUUID().toString())
+                    },
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type")
+                    .value("urn:problem:invalid-application-query"),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
+
+    @Test
+    fun `rejects unauthenticated application listing`() {
+        mockMvc.perform(
+            get("/api/v1/organization/applications"),
+        )
+            .andExpect(status().isUnauthorized)
+
+        Mockito.verifyNoInteractions(registrationApplicationService)
+    }
 
     @Test
     fun `withdraws application for authenticated representative`() {
