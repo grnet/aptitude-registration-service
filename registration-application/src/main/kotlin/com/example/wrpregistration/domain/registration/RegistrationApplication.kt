@@ -59,6 +59,43 @@ data class RegistrationApplication (
             transition = transition,
         )
     }
+
+    companion object {
+        fun create(
+            id: UUID,
+            organizationInternalId: UUID,
+            intent: ApplicationIntent,
+            wrpId: String,
+            submittedByInternalId: UUID,
+            submittedByName: String,
+            createdAt: Instant,
+        ): ApplicationStateChange {
+            val application = RegistrationApplication(
+                id = id,
+                organizationInternalId = organizationInternalId,
+                intent = intent,
+                state = ApplicationState.PENDING,
+                wrpId = wrpId,
+                submittedByInternalId = submittedByInternalId,
+                submittedByName = submittedByName,
+                rejectionReason = null,
+                createdAt = createdAt,
+                updatedAt = createdAt,
+            )
+
+            val transition = ApplicationTransition(
+                from = null,
+                to = ApplicationState.PENDING,
+                at = createdAt,
+                actor = ApplicationTransitionActor.Representative(internalId = submittedByInternalId)
+            )
+
+            return ApplicationStateChange(
+                application = application,
+                transition = transition,
+            )
+        }
+    }
 }
 
 

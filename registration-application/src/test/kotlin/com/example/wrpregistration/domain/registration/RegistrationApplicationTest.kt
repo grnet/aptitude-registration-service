@@ -162,6 +162,92 @@ class RegistrationApplicationTest {
         )
     }
 
+    @Test
+    fun `create produces pending application and initial transition`() {
+        val applicationId = UUID.fromString(
+            "5f789f81-0066-43ef-b753-eb872a97f165",
+        )
+        val organizationInternalId = UUID.fromString(
+            "13b573d1-8577-4c37-b3d3-c434bd40a28d",
+        )
+        val submittedByInternalId = UUID.fromString(
+            "461d58bc-830d-45ad-b81d-e060fb545135",
+        )
+
+        val change = RegistrationApplication.create(
+            id = applicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            wrpId = "wrp-acme",
+            submittedByInternalId = submittedByInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+        )
+
+        val application = change.application
+        val transition = change.transition
+
+        assertEquals(applicationId, application.id)
+        assertEquals(
+            organizationInternalId,
+            application.organizationInternalId,
+        )
+        assertEquals(
+            ApplicationIntent.CREATE,
+            application.intent,
+        )
+        assertEquals(
+            ApplicationState.PENDING,
+            application.state,
+        )
+        assertEquals(createdAt, application.createdAt)
+        assertEquals(createdAt, application.updatedAt)
+        assertEquals(null, application.rejectionReason)
+        assertEquals(null, transition.from)
+        assertEquals(
+            ApplicationState.PENDING,
+            transition.to,
+        )
+        assertEquals(createdAt, transition.at)
+        assertEquals(
+            ApplicationTransitionActor.Representative(
+                submittedByInternalId,
+            ),
+            transition.actor,
+        )
+    }
+
+    @Test
+    fun `initial transition must target pending state`() {
+        val exception = assertFailsWith<IllegalArgumentException> {
+            ApplicationTransition(
+                from = null,
+                to = ApplicationState.ACCEPTED,
+                at = createdAt,
+                actor = representativeActor,
+            )
+        }
+
+        assertEquals(
+            "Initial transition must create a pending application",
+            exception.message,
+        )
+    }
+
+    @Test
+    fun `registrar actor requires name`() {
+        val exception = assertFailsWith<IllegalArgumentException> {
+            ApplicationTransitionActor.Registrar(
+                name = "",
+            )
+        }
+
+        assertEquals(
+            "Registrar name must not be empty",
+            exception.message,
+        )
+    }
+
     private fun application(
         state: ApplicationState = ApplicationState.PENDING,
         rejectionReason: String? = null,
