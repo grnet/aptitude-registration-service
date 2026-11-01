@@ -1,6 +1,7 @@
 package com.example.wrpregistration.infrastructure.persistence.code
 
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.NewEmailChangeValidationCode
 import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
@@ -63,6 +64,78 @@ class JdbcValidationCodeRepository(
 
         check(insertedRows == 1) {
             "Expected to create one registration code, but created $insertedRows"
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun replaceEmailChange(
+        code: NewEmailChangeValidationCode,
+    ) {
+        jdbcClient.sql(
+            """
+            UPDATE codes
+            SET superseded_at = :createdAt
+            WHERE representative = :representativeInternalId
+              AND kind = CAST('email_change' AS code_kind)
+              AND used_at IS NULL
+              AND superseded_at IS NULL
+            """.trimIndent(),
+        )
+            .param(
+                "representativeInternalId",
+                code.representativeInternalId,
+            )
+            .param(
+                "createdAt",
+                code.createdAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
+        val insertedRows = jdbcClient.sql(
+            """
+            INSERT INTO codes (
+                id,
+                kind,
+                code_hash,
+                representative,
+                new_email,
+                created_by_type,
+                created_by,
+                created_at,
+                expires_at
+            )
+            VALUES (
+                :id,
+                CAST('email_change' AS code_kind),
+                decode(:codeHashHex, 'hex'),
+                :representativeInternalId,
+                :newEmail,
+                CAST('representative' AS actor_type),
+                :representativeInternalId,
+                :createdAt,
+                :expiresAt
+            )
+            """.trimIndent(),
+        )
+            .param("id", code.id)
+            .param("codeHashHex", code.codeHashHex)
+            .param(
+                "representativeInternalId",
+                code.representativeInternalId,
+            )
+            .param("newEmail", code.newEmail)
+            .param(
+                "createdAt",
+                code.createdAt.atOffset(ZoneOffset.UTC),
+            )
+            .param(
+                "expiresAt",
+                code.expiresAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
+        check(insertedRows == 1) {
+            "Expected to create one email-change code, but created $insertedRows"
         }
     }
 

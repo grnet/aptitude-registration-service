@@ -1,5 +1,6 @@
 package com.example.wrpregistration.application.organization
 
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.representatives.Representative
@@ -169,12 +170,6 @@ class OrganizationService(
             members = representativeRepository.findRepresentativesByOrganizationId(orgInternalId = organization.internalId)
         )
 }
-
-class RepresentativeNotFound(
-    val keycloakId: UUID,
-) : RuntimeException(
-    "Representative with Keycloak ID $keycloakId was not found",
-)
 
 class OrganizationAlreadyInUse(
     val orgId: String,

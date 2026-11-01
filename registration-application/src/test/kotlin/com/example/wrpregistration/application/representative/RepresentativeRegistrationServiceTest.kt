@@ -2,6 +2,7 @@ package com.example.wrpregistration.application.representative
 
 import com.example.wrpregistration.application.code.GeneratedValidationCode
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.NewEmailChangeValidationCode
 import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeDelivery
@@ -285,6 +286,12 @@ private class FakeRepresentativeIdentityProvider(
         representativeKeycloakId: UUID,
     ): Unit = error("Not used by registration")
 
+    override fun changeNames(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+    ): Unit = error("Not used by registration")
+
     override fun changeVerifiedEmail(
         representativeKeycloakId: UUID,
         newEmail: String,
@@ -315,6 +322,10 @@ private class FakeValidationCodeRepository(
         events += "code.save"
         created = code
     }
+
+    override fun replaceEmailChange(
+        code: NewEmailChangeValidationCode,
+    ): Unit = error("Not used by registration")
 
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
@@ -349,4 +360,9 @@ private class FakeValidationCodeDelivery(
         this.email = email
         this.rawCode = rawCode
     }
+
+    override fun sendEmailChangeCode(
+        email: String,
+        rawCode: String,
+    ): Unit = error("Not used by registration")
 }

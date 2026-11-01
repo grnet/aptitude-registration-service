@@ -19,6 +19,32 @@ class MailValidationCodeDelivery(
         email: String,
         rawCode: String,
     ) {
+        sendCode(
+            email = email,
+            rawCode = rawCode,
+            subject = REGISTRATION_SUBJECT,
+            purpose = "validate your registration",
+        )
+    }
+
+    override fun sendEmailChangeCode(
+        email: String,
+        rawCode: String,
+    ) {
+        sendCode(
+            email = email,
+            rawCode = rawCode,
+            subject = EMAIL_CHANGE_SUBJECT,
+            purpose = "validate your new email address",
+        )
+    }
+
+    private fun sendCode(
+        email: String,
+        rawCode: String,
+        subject: String,
+        purpose: String,
+    ) {
         require(email.isNotBlank()) {
             "Registration-code recipient must not be blank"
         }
@@ -29,10 +55,10 @@ class MailValidationCodeDelivery(
         val message = SimpleMailMessage().apply {
             from = fromAddress
             setTo(email)
-            subject = REGISTRATION_SUBJECT
+            this.subject = subject
             text =
                 """
-                Use the following code to validate your registration:
+                Use the following code to $purpose:
 
                 $rawCode
 
@@ -46,5 +72,7 @@ class MailValidationCodeDelivery(
     private companion object {
         const val REGISTRATION_SUBJECT =
             "Validate your WRP registration"
+        const val EMAIL_CHANGE_SUBJECT =
+            "Validate your new WRP email address"
     }
 }

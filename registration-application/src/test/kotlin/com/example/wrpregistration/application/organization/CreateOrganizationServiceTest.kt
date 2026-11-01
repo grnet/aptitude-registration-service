@@ -1,5 +1,6 @@
 package com.example.wrpregistration.application.organization
 
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.organization.PostalAddress

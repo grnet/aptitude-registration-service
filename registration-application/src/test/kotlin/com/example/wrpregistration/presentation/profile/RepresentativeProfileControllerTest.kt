@@ -2,12 +2,14 @@ package com.example.wrpregistration.presentation.profile
 
 import com.example.wrpregistration.application.profile.RepresentativeProfile
 import com.example.wrpregistration.application.profile.RepresentativeProfileService
-import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.application.representative.RepresentativeUpdateService
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.representatives.Representative
 import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
+import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
@@ -33,6 +35,9 @@ class RepresentativeProfileControllerTest @Autowired constructor(
 
     @MockitoBean
     lateinit var profileService: RepresentativeProfileService
+
+    @MockitoBean
+    lateinit var updateService: RepresentativeUpdateService
 
     @Test
     fun `returns authenticated representative profile`() {
@@ -98,7 +103,74 @@ class RepresentativeProfileControllerTest @Autowired constructor(
             )
     }
 
+    @Test
+    fun `updates authenticated representative through merge patch`() {
+        val profile = profile()
+        Mockito.`when`(profileService.getProfile(keycloakId)).thenReturn(profile)
+
+        mockMvc.perform(
+            org.springframework.test.web.servlet.request
+                .MockMvcRequestBuilders.patch("/api/v1/me")
+                .contentType("application/merge-patch+json")
+                .content("{\"firstName\":\"Maria Updated\"}")
+                .with(jwt().jwt { it.subject(keycloakId.toString()) }),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.firstName").value("Maria"))
+
+        val command = Mockito.mockingDetails(updateService)
+            .invocations
+            .single()
+            .arguments
+            .single() as com.example.wrpregistration.application.representative.UpdateRepresentativeCommand
+        assertEquals(keycloakId, command.representativeKeycloakId)
+        assertEquals(
+            com.example.wrpregistration.application.representative
+                .RepresentativeFieldUpdate.Set("Maria Updated"),
+            command.firstName,
+        )
+    }
+
+    @Test
+    fun `rejects empty representative merge patch before services`() {
+        mockMvc.perform(
+            org.springframework.test.web.servlet.request
+                .MockMvcRequestBuilders.patch("/api/v1/me")
+                .contentType("application/merge-patch+json")
+                .content("{}")
+                .with(jwt().jwt { it.subject(keycloakId.toString()) }),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-representative-update",
+                ),
+            )
+
+        Mockito.verifyNoInteractions(updateService, profileService)
+    }
+
+    private fun profile(): RepresentativeProfile =
+        RepresentativeProfile(
+            representative = Representative(
+                internalID = representativeId,
+                keycloakID = keycloakId,
+                email = "maria@example.com",
+                firstName = "Maria",
+                lastName = "Example",
+                createdAt = NOW,
+                updatedAt = NOW,
+                syncedAt = NOW,
+            ),
+            pendingEmail = null,
+            organization = null,
+            applications = emptyList(),
+            controlledRecords = emptyList(),
+        )
+
     private companion object {
         val NOW = Instant.parse("2026-11-02T10:00:00Z")
+        val keycloakId = UUID.fromString("719b3e37-8700-4af6-862b-972281099b2b")
+        val representativeId = UUID.fromString("5db513bd-ecc8-44fc-9135-86409331dcaa")
     }
 }

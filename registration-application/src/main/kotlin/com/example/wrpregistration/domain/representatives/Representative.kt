@@ -54,6 +54,27 @@ data class Representative (
         )
     }
 
+    fun changeNames(
+        firstName: String,
+        lastName: String,
+        changedAt: Instant,
+    ): Representative {
+        require(firstName.isNotBlank()) {
+            "First name must not be blank"
+        }
+        require(lastName.isNotBlank()) {
+            "Last name must not be blank"
+        }
+        requireValidChangeTime(changedAt)
+
+        return copy(
+            firstName = firstName,
+            lastName = lastName,
+            updatedAt = changedAt,
+            syncedAt = changedAt,
+        )
+    }
+
     fun joinOrganization(
         orgInternalId: UUID,
         joinedAt: Instant,

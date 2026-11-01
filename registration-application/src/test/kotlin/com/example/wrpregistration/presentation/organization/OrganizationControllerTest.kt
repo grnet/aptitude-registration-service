@@ -12,7 +12,7 @@ import com.example.wrpregistration.configuration.SecurityConfiguration
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.organization.PostalAddress
 import com.example.wrpregistration.application.organization.OrganizationAlreadyInUse
-import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.domain.representatives.Representative
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import com.example.wrpregistration.presentation.error.ApiExceptionHandler

@@ -338,6 +338,10 @@ private class FakeValidationCodeRepository(
         code: NewRegistrationValidationCode,
     ): Unit = error("Not used by code validation")
 
+    override fun replaceEmailChange(
+        code: NewEmailChangeValidationCode,
+    ): Unit = error("Not used by code validation")
+
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
         queriedAt: Instant,
@@ -418,6 +422,12 @@ private class FakeRepresentativeIdentityProvider(
         events += "identity.verify"
         verifiedKeycloakId = representativeKeycloakId
     }
+
+    override fun changeNames(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+    ): Unit = error("Not used by code validation")
 
     override fun changeVerifiedEmail(
         representativeKeycloakId: UUID,

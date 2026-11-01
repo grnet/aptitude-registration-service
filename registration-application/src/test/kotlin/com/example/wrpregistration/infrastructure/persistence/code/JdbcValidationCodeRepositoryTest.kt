@@ -1,6 +1,7 @@
 package com.example.wrpregistration.infrastructure.persistence.code
 
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.NewEmailChangeValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
 import com.example.wrpregistration.application.code.ValidationCodeRepository
 import java.time.OffsetDateTime
@@ -80,7 +81,7 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
                 kind::text AS kind,
                 encode(code_hash, 'hex') AS code_hash_hex,
                 representative,
-                new_email,
+                new_email::text AS new_email,
                 organization,
                 created_by_type::text AS created_by_type,
                 created_by,
@@ -256,6 +257,79 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
     }
 
     @Test
+    fun `replaces a representative pending email change atomically`() {
+        val fixture = insertFixture()
+        val previousCodeId = insertCode(
+            fixture = fixture,
+            kind = "email_change",
+            hashHex = "21".repeat(32),
+            newEmail = "previous@example.com",
+        )
+        val replacementCodeId = UUID.randomUUID()
+        val replacementCreatedAt = createdAt.plusHours(2)
+
+        transactionTemplate.executeWithoutResult {
+            repository.replaceEmailChange(
+                NewEmailChangeValidationCode(
+                    id = replacementCodeId,
+                    representativeInternalId = fixture.representativeId,
+                    newEmail = "replacement@example.com",
+                    codeHashHex = "22".repeat(32),
+                    createdAt = replacementCreatedAt.toInstant(),
+                    expiresAt = replacementCreatedAt.plusDays(2).toInstant(),
+                ),
+            )
+        }
+
+        assertEquals(
+            replacementCreatedAt,
+            jdbcTemplate.queryForObject(
+                "SELECT superseded_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                previousCodeId,
+            ),
+        )
+        val replacement = jdbcTemplate.queryForMap(
+            """
+            SELECT
+                kind::text AS kind,
+                encode(code_hash, 'hex') AS code_hash_hex,
+                representative,
+                new_email::text AS new_email,
+                created_by_type::text AS created_by_type,
+                created_by,
+                superseded_at
+            FROM codes
+            WHERE id = ?
+            """.trimIndent(),
+            replacementCodeId,
+        )
+        assertEquals("email_change", replacement["kind"])
+        assertEquals("22".repeat(32), replacement["code_hash_hex"])
+        assertEquals(fixture.representativeId, replacement["representative"])
+        assertEquals("replacement@example.com", replacement["new_email"])
+        assertEquals("representative", replacement["created_by_type"])
+        assertEquals(fixture.representativeId, replacement["created_by"])
+        assertEquals(
+            replacementCreatedAt,
+            jdbcTemplate.queryForObject(
+                "SELECT created_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                replacementCodeId,
+            ),
+        )
+        assertEquals(
+            replacementCreatedAt.plusDays(2),
+            jdbcTemplate.queryForObject(
+                "SELECT expires_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                replacementCodeId,
+            ),
+        )
+        assertNull(replacement["superseded_at"])
+    }
+
+    @Test
     fun `does not return used superseded expired or unknown codes`() {
         val fixture = insertFixture()
         insertCode(
@@ -359,6 +433,18 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
                 NewRegistrationValidationCode(
                     id = UUID.randomUUID(),
                     representativeInternalId = UUID.randomUUID(),
+                    codeHashHex = "ab".repeat(32),
+                    createdAt = createdAt.toInstant(),
+                    expiresAt = createdAt.plusDays(2).toInstant(),
+                ),
+            )
+        }
+        assertFailsWith<IllegalTransactionStateException> {
+            repository.replaceEmailChange(
+                NewEmailChangeValidationCode(
+                    id = UUID.randomUUID(),
+                    representativeInternalId = UUID.randomUUID(),
+                    newEmail = "new@example.com",
                     codeHashHex = "ab".repeat(32),
                     createdAt = createdAt.toInstant(),
                     expiresAt = createdAt.plusDays(2).toInstant(),

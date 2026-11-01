@@ -1,7 +1,6 @@
 package com.example.wrpregistration.presentation.error
 
 import com.example.wrpregistration.application.organization.OrganizationAlreadyInUse
-import com.example.wrpregistration.application.organization.RepresentativeNotFound
 import com.example.wrpregistration.application.organization.RepresentativeNotInOrganization
 import com.example.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import com.example.wrpregistration.application.organization.InvalidOrganizationUpdate
@@ -18,6 +17,9 @@ import com.example.wrpregistration.application.record.ControlledRegistrationReco
 import com.example.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import com.example.wrpregistration.application.code.InvalidValidationCode
 import com.example.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
+import com.example.wrpregistration.application.representative.InvalidRepresentativeUpdate
+import com.example.wrpregistration.presentation.profile.InvalidRepresentativePatch
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -26,6 +28,21 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class ApiExceptionHandler {
+
+    @ExceptionHandler(
+        InvalidRepresentativePatch::class,
+        InvalidRepresentativeUpdate::class,
+    )
+    fun handleInvalidRepresentativeUpdate(
+        exception: RuntimeException,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-representative-update",
+            title = "Invalid representative update",
+            detail = exception.message
+                ?: "The representative update is invalid.",
+        )
 
     @ExceptionHandler(RepresentativeEmailAlreadyExists::class)
     fun handleRepresentativeEmailAlreadyExists(

@@ -46,6 +46,41 @@ class MailValidationCodeDeliveryTest {
     }
 
     @Test
+    fun `sends the email change code in the expected email`() {
+        val mailSender = CapturingMailSender()
+        val delivery = MailValidationCodeDelivery(
+            mailSender = mailSender,
+            fromAddress = "registration@example.com",
+        )
+
+        delivery.sendEmailChangeCode(
+            email = "new-maria@example.com",
+            rawCode = "raw-email-change-code",
+        )
+
+        val message = requireNotNull(mailSender.sentMessage)
+        assertContentEquals(
+            arrayOf("new-maria@example.com"),
+            message.to,
+        )
+        assertEquals(
+            "Validate your new WRP email address",
+            message.subject,
+        )
+        assertEquals(
+            """
+            Use the following code to validate your new email address:
+
+            raw-email-change-code
+
+            This code expires in 2 days.
+            """.trimIndent(),
+            message.text,
+        )
+        assertEquals(1, mailSender.sendCount)
+    }
+
+    @Test
     fun `rejects a blank sender address`() {
         assertFailsWith<IllegalArgumentException> {
             MailValidationCodeDelivery(

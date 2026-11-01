@@ -41,6 +41,12 @@ interface RepresentativeIdentityProvider {
         representativeKeycloakId: UUID,
     )
 
+    fun changeNames(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+    )
+
     fun changeVerifiedEmail(
         representativeKeycloakId: UUID,
         newEmail: String,

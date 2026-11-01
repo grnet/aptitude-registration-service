@@ -1,11 +1,12 @@
 package com.example.wrpregistration.application.profile
 
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.NewEmailChangeValidationCode
 import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeRepository
 import com.example.wrpregistration.application.organization.OrganizationRepository
-import com.example.wrpregistration.application.organization.RepresentativeNotFound
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.application.record.ControlledRegistrationRecord
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordPage
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordQuery
@@ -226,6 +227,7 @@ private class FakeValidationCodeRepository(
 ) : ValidationCodeRepository {
     var requests = 0
     override fun createRegistration(code: NewRegistrationValidationCode) = error("Not used")
+    override fun replaceEmailChange(code: NewEmailChangeValidationCode) = error("Not used")
     override fun findPendingEmailChange(representativeInternalId: UUID, queriedAt: Instant): PendingEmailChange? {
         requests += 1
         return pendingEmail?.let(::PendingEmailChange)

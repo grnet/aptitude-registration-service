@@ -2,13 +2,13 @@ package com.example.wrpregistration.application.profile
 
 import com.example.wrpregistration.application.code.ValidationCodeRepository
 import com.example.wrpregistration.application.organization.OrganizationRepository
-import com.example.wrpregistration.application.organization.RepresentativeNotFound
 import com.example.wrpregistration.application.record.ControlledRegistrationRecord
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordQuery
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordQueryRepository
 import com.example.wrpregistration.application.registration.RegistrationApplicationQuery
 import com.example.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import com.example.wrpregistration.application.representative.RepresentativeRepository
+import com.example.wrpregistration.application.representative.RepresentativeNotFound
 import com.example.wrpregistration.domain.organization.Organization
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.example.wrpregistration.domain.representatives.Representative

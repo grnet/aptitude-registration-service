@@ -85,6 +85,27 @@ class KeycloakRepresentativeIdentityProvider(
         )
     }
 
+    override fun changeNames(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+    ) {
+        require(firstName.isNotBlank()) {
+            "New Keycloak first name must not be blank"
+        }
+        require(lastName.isNotBlank()) {
+            "New Keycloak last name must not be blank"
+        }
+
+        updateUser(
+            representativeKeycloakId = representativeKeycloakId,
+            request = NameUpdate(
+                firstName = firstName,
+                lastName = lastName,
+            ),
+        )
+    }
+
     override fun changeVerifiedEmail(
         representativeKeycloakId: UUID,
         newEmail: String,
@@ -124,6 +145,11 @@ class KeycloakRepresentativeIdentityProvider(
 
 private data class EmailVerificationUpdate(
     val emailVerified: Boolean = true,
+)
+
+private data class NameUpdate(
+    val firstName: String,
+    val lastName: String,
 )
 
 private data class VerifiedEmailUpdate(
