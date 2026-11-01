@@ -2,6 +2,8 @@ package com.example.wrpregistration.infrastructure.persistence.representative
 
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.representatives.Representative
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
 import java.sql.Types
 import java.time.OffsetDateTime
@@ -72,6 +74,36 @@ class JdbcRepresentativeRepository(
             .query{ resultSet, _ -> mapRepresentative(resultSet)}
             .list()
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun findByInternalIdForUpdate(
+        internalId: UUID,
+    ): Representative? =
+        jdbcClient.sql(
+            """
+        SELECT
+            id,
+            keycloak_id,
+            email,
+            first_name,
+            last_name,
+            email_verified,
+            active,
+            organization,
+            joined_at,
+            created_at,
+            updated_at,
+            synced_at
+        FROM representatives
+        WHERE id = :internalId
+        FOR UPDATE
+        """.trimIndent(),
+        )
+            .param("internalId", internalId)
+            .query { resultSet, _ ->
+                mapRepresentative(resultSet)
+            }
+            .optional()
+            .orElse(null)
 
     override fun save(
         representative: Representative,

@@ -851,6 +851,11 @@ private class FakeRepresentativeRepository(
         orgInternalId: UUID,
     ): List<Representative> = emptyList()
 
+    override fun findByInternalIdForUpdate(
+        internalId: UUID,
+    ): Representative? =
+        representative?.takeIf { it.internalID == internalId }
+
     override fun save(
         representative: Representative,
     ) = Unit

@@ -128,7 +128,12 @@ private class FailingRepresentativeRepository(
 
     override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> =
         delegate.findRepresentativesByOrganizationId(orgInternalId)
-    
+
+    override fun findByInternalIdForUpdate(
+        internalId: UUID,
+    ): Representative? =
+        delegate.findByInternalIdForUpdate(internalId)
+
     override fun save(
         representative: Representative,
     ): Nothing {

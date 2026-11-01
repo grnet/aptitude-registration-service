@@ -12,6 +12,11 @@ interface RepresentativeRepository {
     fun findRepresentativesByOrganizationId(
         orgInternalId: UUID,
     ): List<Representative>
+
+    fun findByInternalIdForUpdate(
+        internalId: UUID,
+    ): Representative?
+    
     fun save(
         representative: Representative,
     )

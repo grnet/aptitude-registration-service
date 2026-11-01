@@ -4,6 +4,7 @@ import com.example.wrpregistration.domain.representatives.Representative
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -11,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.IllegalTransactionStateException
+import org.springframework.transaction.support.TransactionTemplate
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -20,6 +23,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 class JdbcRepresentativeRepositoryTest @Autowired constructor(
     private val repository: JdbcRepresentativeRepository,
     private val jdbcTemplate: JdbcTemplate,
+    private val transactionTemplate: TransactionTemplate,
 ) {
 
     @BeforeEach
@@ -50,6 +54,36 @@ class JdbcRepresentativeRepositoryTest @Autowired constructor(
         )
 
         assertNull(result)
+    }
+
+    @Test
+    fun `finds representative by internal ID inside transaction`() {
+        val representative = createRepresentative()
+        repository.save(representative)
+
+        val result = transactionTemplate.execute {
+            repository.findByInternalIdForUpdate(
+                representative.internalID,
+            )
+        }
+
+        assertEquals(representative, result)
+    }
+
+    @Test
+    fun `locked lookup returns null for unknown internal ID`() {
+        val result = transactionTemplate.execute {
+            repository.findByInternalIdForUpdate(UUID.randomUUID())
+        }
+
+        assertNull(result)
+    }
+
+    @Test
+    fun `locked lookup requires existing transaction`() {
+        assertFailsWith<IllegalTransactionStateException> {
+            repository.findByInternalIdForUpdate(UUID.randomUUID())
+        }
     }
 
     @Test

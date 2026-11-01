@@ -4,10 +4,78 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class RepresentativeTest {
+
+    @Test
+    fun `registration email can be verified`() {
+        val representative = createRepresentative()
+        val verifiedAt = Instant.parse("2026-10-18T11:00:00Z")
+
+        val verifiedRepresentative =
+            representative.verifyEmail(verifiedAt)
+
+        assertFalse(representative.emailVerified)
+        assertTrue(verifiedRepresentative.emailVerified)
+        assertEquals(
+            representative.email,
+            verifiedRepresentative.email,
+        )
+        assertEquals(verifiedAt, verifiedRepresentative.updatedAt)
+        assertEquals(verifiedAt, verifiedRepresentative.syncedAt)
+    }
+
+    @Test
+    fun `validated email change replaces and verifies email`() {
+        val representative = createRepresentative()
+        val changedAt = Instant.parse("2026-10-18T11:00:00Z")
+
+        val changedRepresentative = representative.changeEmail(
+            newEmail = "new@example.com",
+            changedAt = changedAt,
+        )
+
+        assertEquals(
+            "representative@example.com",
+            representative.email,
+        )
+        assertEquals("new@example.com", changedRepresentative.email)
+        assertTrue(changedRepresentative.emailVerified)
+        assertEquals(changedAt, changedRepresentative.updatedAt)
+        assertEquals(changedAt, changedRepresentative.syncedAt)
+    }
+
+    @Test
+    fun `email change rejects blank email`() {
+        val representative = createRepresentative()
+
+        assertFailsWith<IllegalArgumentException> {
+            representative.changeEmail(
+                newEmail = " ",
+                changedAt = Instant.parse("2026-10-18T11:00:00Z"),
+            )
+        }
+    }
+
+    @Test
+    fun `email operations reject time before previous update`() {
+        val representative = createRepresentative()
+        val staleTime = Instant.parse("2026-10-18T09:59:59Z")
+
+        assertFailsWith<IllegalArgumentException> {
+            representative.verifyEmail(staleTime)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            representative.changeEmail(
+                newEmail = "new@example.com",
+                changedAt = staleTime,
+            )
+        }
+    }
 
     @Test
     fun `representative without organization can join one`() {
