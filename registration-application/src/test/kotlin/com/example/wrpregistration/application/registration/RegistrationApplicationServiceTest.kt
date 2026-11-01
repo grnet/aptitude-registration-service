@@ -433,26 +433,38 @@ class RegistrationApplicationServiceTest {
                 data = submissionData(),
             ),
         )
+        val submittedApplication = result.application
 
-        assertEquals(applicationId, result.id)
-        assertEquals(ApplicationIntent.CREATE, result.intent)
-        assertEquals(ApplicationState.PENDING, result.state)
-        assertEquals(organizationInternalId, result.organizationInternalId)
-        assertEquals(representativeInternalId, result.submittedByInternalId)
-        assertEquals("Maria Example", result.submittedByName)
-        assertEquals(now, result.createdAt)
-        assertEquals(now, result.updatedAt)
+        assertEquals(applicationId, submittedApplication.id)
+        assertEquals(ApplicationIntent.CREATE, submittedApplication.intent)
+        assertEquals(ApplicationState.PENDING, submittedApplication.state)
+        assertEquals(
+            organizationInternalId,
+            submittedApplication.organizationInternalId,
+        )
+        assertEquals(
+            representativeInternalId,
+            submittedApplication.submittedByInternalId,
+        )
+        assertEquals("Maria Example", submittedApplication.submittedByName)
+        assertEquals(now, submittedApplication.createdAt)
+        assertEquals(now, submittedApplication.updatedAt)
+        assertEquals(submissionData().canonicalJson, result.dataJson)
         assertEquals("wrp-acme", recordRepository.requestedWrpId)
 
         val persisted = assertNotNull(
             applicationRepository.createdApplication,
         )
-        assertEquals(result, persisted.stateChange.application)
+        assertEquals(submittedApplication, persisted.stateChange.application)
         assertEquals(null, persisted.targetRecordId)
         assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
         assertEquals(null, persisted.stateChange.transition.from)
         assertEquals(ApplicationState.PENDING, persisted.stateChange.transition.to)
         assertEquals(now, persisted.stateChange.transition.at)
+        assertEquals(
+            listOf(persisted.stateChange.transition),
+            result.history,
+        )
     }
 
     @Test
@@ -479,7 +491,9 @@ class RegistrationApplicationServiceTest {
             ),
         )
 
-        assertEquals(ApplicationIntent.EDIT, result.intent)
+        assertEquals(ApplicationIntent.EDIT, result.application.intent)
+        assertEquals(submissionData().canonicalJson, result.dataJson)
+        assertEquals(1, result.history.size)
         val persisted = assertNotNull(
             applicationRepository.createdApplication,
         )
@@ -508,7 +522,9 @@ class RegistrationApplicationServiceTest {
             ),
         )
 
-        assertEquals(ApplicationIntent.REVOKE, result.intent)
+        assertEquals(ApplicationIntent.REVOKE, result.application.intent)
+        assertNull(result.dataJson)
+        assertEquals(1, result.history.size)
         val persisted = assertNotNull(
             applicationRepository.createdApplication,
         )

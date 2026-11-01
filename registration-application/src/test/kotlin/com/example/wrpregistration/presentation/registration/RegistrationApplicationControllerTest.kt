@@ -91,7 +91,23 @@ class RegistrationApplicationControllerTest @Autowired constructor(
 
         Mockito.`when`(
             registrationApplicationService.submit(expectedCommand),
-        ).thenReturn(application)
+        ).thenReturn(
+            RegistrationApplicationDetails(
+                application = application,
+                history = listOf(
+                    ApplicationTransition(
+                        from = null,
+                        to = ApplicationState.PENDING,
+                        at = application.createdAt,
+                        actor =
+                            ApplicationTransitionActor.Representative(
+                                representativeInternalId,
+                            ),
+                    ),
+                ),
+                dataJson = expectedCommand.data.canonicalJson,
+            ),
+        )
 
         mockMvc.perform(
             post("/api/v1/organization/applications")
@@ -131,6 +147,21 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             .andExpect(jsonPath("$.intent").value("create"))
             .andExpect(jsonPath("$.state").value("pending"))
             .andExpect(jsonPath("$.wrpId").value("wrp-acme"))
+            .andExpect(
+                jsonPath("$.data.identifier[0].identifier")
+                    .value("wrp-acme"),
+            )
+            .andExpect(jsonPath("$.history.length()").value(1))
+            .andExpect(
+                jsonPath("$.history[0].from").value(null),
+            )
+            .andExpect(
+                jsonPath("$.history[0].to").value("pending"),
+            )
+            .andExpect(
+                jsonPath("$.history[0].by")
+                    .value("representative"),
+            )
             .andExpect(
                 jsonPath("$.organizationInternalId").doesNotExist(),
             )
@@ -628,7 +659,15 @@ class RegistrationApplicationControllerTest @Autowired constructor(
                         ),
                     ),
                 ),
-                dataJson = null,
+                dataJson =
+                    """
+                    {
+                      "identifier": [
+                        {"identifier": "example-wrp"}
+                      ],
+                      "legalName": "Example WRP"
+                    }
+                    """.trimIndent(),
             ),
         )
 
@@ -652,6 +691,13 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             .andExpect(jsonPath("$.intent").value("edit"))
             .andExpect(jsonPath("$.state").value("withdrawn"))
             .andExpect(jsonPath("$.wrpId").value("example-wrp"))
+            .andExpect(
+                jsonPath("$.data.identifier[0].identifier")
+                    .value("example-wrp"),
+            )
+            .andExpect(
+                jsonPath("$.data.legalName").value("Example WRP"),
+            )
             .andExpect(jsonPath("$.history.length()").value(2))
             .andExpect(
                 jsonPath("$.history[0].from").value(null),
@@ -683,6 +729,61 @@ class RegistrationApplicationControllerTest @Autowired constructor(
             .andExpect(
                 jsonPath("$.organizationInternalId").doesNotExist(),
             )
+
+        Mockito.verify(registrationApplicationService).get(expectedQuery)
+    }
+
+    @Test
+    fun `omits data when getting revoke application`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val applicationId = UUID.fromString(
+            "d402d43d-6880-4319-bd62-6cb2504e7c72",
+        )
+        val expectedQuery = GetRegistrationApplicationQuery(
+            representativeKeycloakId = representativeKeycloakId,
+            applicationId = applicationId,
+        )
+        val application = RegistrationApplication(
+            id = applicationId,
+            organizationInternalId = UUID.fromString(
+                "bfb13784-cab7-4de8-8298-558ee6880400",
+            ),
+            intent = ApplicationIntent.REVOKE,
+            state = ApplicationState.PENDING,
+            wrpId = "example-wrp",
+            submittedByInternalId = UUID.fromString(
+                "25fb5a53-9db8-4d30-a970-6242b78bf417",
+            ),
+            submittedByName = "Example Representative",
+            createdAt = Instant.parse("2026-10-30T10:00:00Z"),
+            updatedAt = Instant.parse("2026-10-30T10:00:00Z"),
+        )
+
+        Mockito.`when`(
+            registrationApplicationService.get(expectedQuery),
+        ).thenReturn(
+            RegistrationApplicationDetails(
+                application = application,
+                history = emptyList(),
+                dataJson = null,
+            ),
+        )
+
+        mockMvc.perform(
+            get(
+                "/api/v1/organization/applications/$applicationId",
+            )
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.intent").value("revoke"))
+            .andExpect(jsonPath("$.data").doesNotExist())
 
         Mockito.verify(registrationApplicationService).get(expectedQuery)
     }
