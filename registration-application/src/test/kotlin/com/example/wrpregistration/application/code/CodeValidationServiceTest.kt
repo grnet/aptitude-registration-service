@@ -334,6 +334,10 @@ private class FakeValidationCodeRepository(
     var markedUsedAt: Instant? = null
         private set
 
+    override fun createRegistration(
+        code: NewRegistrationValidationCode,
+    ): Unit = error("Not used by code validation")
+
     override fun findValidForUpdate(
         codeHashHex: String,
         validatedAt: Instant,

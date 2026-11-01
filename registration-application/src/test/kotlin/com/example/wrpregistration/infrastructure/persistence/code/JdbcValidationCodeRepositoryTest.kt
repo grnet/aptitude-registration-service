@@ -1,5 +1,6 @@
 package com.example.wrpregistration.infrastructure.persistence.code
 
+import com.example.wrpregistration.application.code.NewRegistrationValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
 import com.example.wrpregistration.application.code.ValidationCodeRepository
 import java.time.OffsetDateTime
@@ -51,6 +52,74 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
             RESTART IDENTITY CASCADE
             """.trimIndent(),
         )
+    }
+
+    @Test
+    fun `creates a registration code with its exact persistence metadata`() {
+        val fixture = insertFixture()
+        val codeId = UUID.randomUUID()
+        val hashHex = "ab".repeat(32)
+        val expiresAt = createdAt.plusDays(2)
+
+        transactionTemplate.executeWithoutResult {
+            repository.createRegistration(
+                NewRegistrationValidationCode(
+                    id = codeId,
+                    representativeInternalId = fixture.representativeId,
+                    codeHashHex = hashHex,
+                    createdAt = createdAt.toInstant(),
+                    expiresAt = expiresAt.toInstant(),
+                ),
+            )
+        }
+
+        val stored = jdbcTemplate.queryForMap(
+            """
+            SELECT
+                id,
+                kind::text AS kind,
+                encode(code_hash, 'hex') AS code_hash_hex,
+                representative,
+                new_email,
+                organization,
+                created_by_type::text AS created_by_type,
+                created_by,
+                created_at,
+                expires_at,
+                used_at,
+                superseded_at
+            FROM codes
+            WHERE id = ?
+            """.trimIndent(),
+            codeId,
+        )
+
+        assertEquals(codeId, stored["id"])
+        assertEquals("registration", stored["kind"])
+        assertEquals(hashHex, stored["code_hash_hex"])
+        assertEquals(fixture.representativeId, stored["representative"])
+        assertNull(stored["new_email"])
+        assertNull(stored["organization"])
+        assertEquals("anonymous", stored["created_by_type"])
+        assertNull(stored["created_by"])
+        assertEquals(
+            createdAt,
+            jdbcTemplate.queryForObject(
+                "SELECT created_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                codeId,
+            ),
+        )
+        assertEquals(
+            expiresAt,
+            jdbcTemplate.queryForObject(
+                "SELECT expires_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                codeId,
+            ),
+        )
+        assertNull(stored["used_at"])
+        assertNull(stored["superseded_at"])
     }
 
     @Test
@@ -213,6 +282,17 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
 
     @Test
     fun `repository operations require an existing transaction`() {
+        assertFailsWith<IllegalTransactionStateException> {
+            repository.createRegistration(
+                NewRegistrationValidationCode(
+                    id = UUID.randomUUID(),
+                    representativeInternalId = UUID.randomUUID(),
+                    codeHashHex = "ab".repeat(32),
+                    createdAt = createdAt.toInstant(),
+                    expiresAt = createdAt.plusDays(2).toInstant(),
+                ),
+            )
+        }
         assertFailsWith<IllegalTransactionStateException> {
             repository.findValidForUpdate(
                 "01".repeat(32),

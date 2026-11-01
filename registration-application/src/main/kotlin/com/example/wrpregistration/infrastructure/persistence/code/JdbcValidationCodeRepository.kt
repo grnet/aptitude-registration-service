@@ -1,5 +1,6 @@
 package com.example.wrpregistration.infrastructure.persistence.code
 
+import com.example.wrpregistration.application.code.NewRegistrationValidationCode
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
 import com.example.wrpregistration.application.code.ValidationCodeRepository
@@ -16,6 +17,53 @@ import org.springframework.transaction.annotation.Transactional
 class JdbcValidationCodeRepository(
     private val jdbcClient: JdbcClient,
 ) : ValidationCodeRepository {
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun createRegistration(
+        code: NewRegistrationValidationCode,
+    ) {
+        val insertedRows = jdbcClient.sql(
+            """
+            INSERT INTO codes (
+                id,
+                kind,
+                code_hash,
+                representative,
+                created_by_type,
+                created_at,
+                expires_at
+            )
+            VALUES (
+                :id,
+                CAST('registration' AS code_kind),
+                decode(:codeHashHex, 'hex'),
+                :representativeInternalId,
+                CAST('anonymous' AS actor_type),
+                :createdAt,
+                :expiresAt
+            )
+            """.trimIndent(),
+        )
+            .param("id", code.id)
+            .param("codeHashHex", code.codeHashHex)
+            .param(
+                "representativeInternalId",
+                code.representativeInternalId,
+            )
+            .param(
+                "createdAt",
+                code.createdAt.atOffset(ZoneOffset.UTC),
+            )
+            .param(
+                "expiresAt",
+                code.expiresAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
+        check(insertedRows == 1) {
+            "Expected to create one registration code, but created $insertedRows"
+        }
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findValidForUpdate(

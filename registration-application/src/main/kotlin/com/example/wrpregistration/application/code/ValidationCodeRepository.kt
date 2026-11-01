@@ -54,7 +54,32 @@ data class PendingValidationCode(
     }
 }
 
+data class NewRegistrationValidationCode(
+    val id: UUID,
+    val representativeInternalId: UUID,
+    val codeHashHex: String,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+) {
+    init {
+        require(SHA256_HEX.matches(codeHashHex)) {
+            "Registration code hash must be lowercase SHA-256 hexadecimal"
+        }
+        require(expiresAt.isAfter(createdAt)) {
+            "Registration code must expire after its creation"
+        }
+    }
+
+    private companion object {
+        val SHA256_HEX = Regex("^[0-9a-f]{64}$")
+    }
+}
+
 interface ValidationCodeRepository {
+
+    fun createRegistration(
+        code: NewRegistrationValidationCode,
+    )
 
     fun findValidForUpdate(
         codeHashHex: String,
