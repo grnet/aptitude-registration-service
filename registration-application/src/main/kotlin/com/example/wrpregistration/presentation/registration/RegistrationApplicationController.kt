@@ -42,17 +42,16 @@ class RegistrationApplicationController(
             canonicalizer = jsonCanonicalizer,
         )
 
-        val application =
-            registrationApplicationService.submit(command)
+        val details = registrationApplicationService.submit(command)
 
         val location = URI.create(
-            "/api/v1/organization/applications/${application.id}",
+            "/api/v1/organization/applications/${details.application.id}",
         )
 
         return ResponseEntity
             .created(location)
             .body(
-                RegistrationApplicationResponse.from(application),
+                RegistrationApplicationResponse.from(details, jsonMapper),
             )
     }
 

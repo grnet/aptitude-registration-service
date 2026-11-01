@@ -109,7 +109,7 @@ class RegistrationApplicationService (
 
     fun submit(
         command: SubmitRegistrationApplicationCommand,
-    ): RegistrationApplication {
+    ): RegistrationApplicationDetails {
         val representative = findRepresentative(
             command.representativeKeycloakId,
         )
@@ -140,7 +140,11 @@ class RegistrationApplicationService (
             ),
         )
 
-        return stateChange.application
+        return RegistrationApplicationDetails(
+            application = stateChange.application,
+            history = listOf(stateChange.transition),
+            dataJson = submission.canonicalDataJson,
+        )
     }
 
     @Transactional(readOnly = true)
