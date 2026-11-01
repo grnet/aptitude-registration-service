@@ -1,0 +1,31 @@
+{
+  "realm": "wrp-registry",
+  "enabled": true,
+  "displayName": "WRP Registry (local)",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "wrp-registration-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET}",
+      "clientAuthenticatorType": "client-secret"
+    },
+    {
+      "clientId": "wrp-local-cli",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "clientScopes": [],
+  "users": []
+}

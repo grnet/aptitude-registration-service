@@ -284,20 +284,55 @@ The script runs Gradle inside `eclipse-temurin:25-jdk` and mounts the host Docke
 socket so Testcontainers can start PostgreSQL. Docker must still be installed and
 running on the host.
 
-## Running the application locally
+## Running the local development stack
 
-Start the persistent development PostgreSQL database from the repository root:
+The repository includes a self-contained local stack:
+
+- PostgreSQL for application data;
+- Keycloak, including the local `wrp-registry` realm and its service client;
+- Mailpit, which captures validation emails without sending real email;
+- optionally, the application itself.
+
+Create a local environment file once. It is intentionally ignored by Git:
 
 ```bash
-docker compose up -d postgres
+cp .env.sample .env
 ```
 
-Then start Spring Boot:
+Change all `change-me-...` values in `.env`, then start dependencies from the
+repository root:
+
+```bash
+docker compose up -d postgres keycloak mailpit
+```
+
+Useful local addresses are:
+
+- application health: <http://localhost:8080/actuator/health>
+- Keycloak administration: <http://localhost:8081/admin>
+- Mailpit inbox: <http://localhost:8025>
+
+Start Spring Boot on the host after the services are healthy:
 
 ```bash
 cd registration-application
 SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
 ```
+
+Alternatively start the application in the Compose network as well:
+
+```bash
+docker compose --profile app up --build
+```
+
+The Keycloak realm import includes a local-only service client used by the
+backend to manage Representative users. Its secret comes from `.env`; it must
+never be reused outside local development. Before exercising Representative
+registration, sign in as the local Keycloak administrator and assign the
+`manage-users`, `query-users`, and `view-users` roles from the
+`realm-management` client to the service account of
+`wrp-registration-service`. `wrp-local-cli` is only a local password-grant
+testing client, not a browser/frontend client.
 
 `bootRun` is a long-running task. Gradle may display a percentage such as `85%`
 while the application is running; this does not mean that startup is stuck. Stop
@@ -317,13 +352,17 @@ export OIDC_ISSUER_URI="https://auth.example.org/realms/wrp-registry"
 export OIDC_JWK_SET_URI="https://auth.example.org/realms/wrp-registry/protocol/openid-connect/certs"
 ```
 
-Stop the development database with:
+Stop the local stack with:
 
 ```bash
 docker compose down
 ```
 
-The named PostgreSQL volume is preserved by this command.
+The named PostgreSQL volume is preserved by this command. To deliberately
+remove all local database data, use `docker compose down --volumes`.
+
+See [NEXT_STEPS.md](NEXT_STEPS.md) for the deliberately deferred API and
+operational work.
 
 ## Main technology choices
 
