@@ -1,6 +1,8 @@
 package com.example.wrpregistration.infrastructure.persistence.registration
 
 import java.util.UUID
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -158,6 +160,170 @@ class RecordVersionSchemaTest @Autowired constructor(
             fixture.versionId,
         )
         assertEquals(1, count)
+    }
+
+    @Test
+    fun `migration creates intended use and certificate schema`() {
+        val tables = jdbcTemplate.queryForList(
+            """
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name IN (
+                  'intended_uses',
+                  'registration_certificates'
+              )
+            ORDER BY table_name
+            """.trimIndent(),
+            String::class.java,
+        )
+        val certificateFormats = enumValues("certificate_format")
+        val certificateStatuses = enumValues("certificate_status")
+
+        assertEquals(
+            listOf("intended_uses", "registration_certificates"),
+            tables,
+        )
+        assertEquals(listOf("jwt", "cwt"), certificateFormats)
+        assertEquals(listOf("valid", "revoked"), certificateStatuses)
+    }
+
+    @Test
+    fun `intended use identifier is globally unique`() {
+        val fixture = insertFixture()
+        insertIntendedUse(
+            intendedUseId = UUID.randomUUID(),
+            fixture = fixture,
+            identifier = "use-payment",
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            insertIntendedUse(
+                intendedUseId = UUID.randomUUID(),
+                fixture = fixture,
+                identifier = "use-payment",
+            )
+        }
+    }
+
+    @Test
+    fun `intended use must reference an existing record version`() {
+        val fixture = insertFixture()
+
+        assertFailsWith<DataIntegrityViolationException> {
+            insertIntendedUse(
+                intendedUseId = UUID.randomUUID(),
+                fixture = fixture.copy(
+                    versionId = UUID.randomUUID(),
+                ),
+                identifier = "use-payment",
+            )
+        }
+    }
+
+    @Test
+    fun `certificates preserve valid and revoked history`() {
+        val fixture = insertFixture()
+        val intendedUseId = UUID.randomUUID()
+        insertIntendedUse(
+            intendedUseId = intendedUseId,
+            fixture = fixture,
+            identifier = "use-payment",
+        )
+        insertCertificate(
+            certificateId = UUID.randomUUID(),
+            intendedUseId = intendedUseId,
+            hashHex = "01",
+            status = "valid",
+        )
+        insertCertificate(
+            certificateId = UUID.randomUUID(),
+            intendedUseId = intendedUseId,
+            hashHex = "02",
+            status = "revoked",
+            revokedAt =
+                OffsetDateTime.of(
+                    2026,
+                    10,
+                    31,
+                    0,
+                    0,
+                    0,
+                    0,
+                    ZoneOffset.UTC,
+                ),
+            revocationRecordedAt =
+                OffsetDateTime.of(
+                    2026,
+                    10,
+                    31,
+                    1,
+                    0,
+                    0,
+                    0,
+                    ZoneOffset.UTC,
+                ),
+            revocationRecordedBy = "Registry Officer",
+        )
+
+        val statuses = jdbcTemplate.queryForList(
+            """
+            SELECT status::text
+            FROM registration_certificates
+            WHERE intended_use = ?
+            ORDER BY issued_at
+            """.trimIndent(),
+            String::class.java,
+            intendedUseId,
+        )
+
+        assertEquals(listOf("valid", "revoked"), statuses)
+    }
+
+    @Test
+    fun `certificate rejects inconsistent revoked state`() {
+        val fixture = insertFixture()
+        val intendedUseId = UUID.randomUUID()
+        insertIntendedUse(
+            intendedUseId = intendedUseId,
+            fixture = fixture,
+            identifier = "use-payment",
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            insertCertificate(
+                certificateId = UUID.randomUUID(),
+                intendedUseId = intendedUseId,
+                hashHex = "01",
+                status = "revoked",
+            )
+        }
+    }
+
+    @Test
+    fun `certificate checksum prevents duplicate recording`() {
+        val fixture = insertFixture()
+        val intendedUseId = UUID.randomUUID()
+        insertIntendedUse(
+            intendedUseId = intendedUseId,
+            fixture = fixture,
+            identifier = "use-payment",
+        )
+        insertCertificate(
+            certificateId = UUID.randomUUID(),
+            intendedUseId = intendedUseId,
+            hashHex = "01",
+            status = "valid",
+        )
+
+        assertFailsWith<DataIntegrityViolationException> {
+            insertCertificate(
+                certificateId = UUID.randomUUID(),
+                intendedUseId = intendedUseId,
+                hashHex = "01",
+                status = "valid",
+            )
+        }
     }
 
     private fun insertFixture(): FixtureIdentifiers {
@@ -347,6 +513,118 @@ class RecordVersionSchemaTest @Autowired constructor(
             dataJson,
         )
     }
+
+    private fun insertIntendedUse(
+        intendedUseId: UUID,
+        fixture: FixtureIdentifiers,
+        identifier: String,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO intended_uses (
+                id,
+                record,
+                intended_use_identifier,
+                created_at,
+                first_version,
+                last_modified_version,
+                content_sha256
+            )
+            VALUES (
+                ?,
+                ?,
+                ?,
+                DATE '2026-10-30',
+                ?,
+                ?,
+                decode('00', 'hex')
+            )
+            """.trimIndent(),
+            intendedUseId,
+            fixture.recordId,
+            identifier,
+            checkNotNull(fixture.versionId),
+            fixture.versionId,
+        )
+    }
+
+    private fun insertCertificate(
+        certificateId: UUID,
+        intendedUseId: UUID,
+        hashHex: String,
+        status: String,
+        revokedAt: OffsetDateTime? = null,
+        revocationRecordedAt: OffsetDateTime? = null,
+        revocationRecordedBy: String? = null,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO registration_certificates (
+                id,
+                intended_use,
+                certificate_identifier,
+                format,
+                value,
+                value_sha256,
+                issued_at,
+                status,
+                revoked_at,
+                recorded_by,
+                revocation_recorded_at,
+                revocation_recorded_by
+            )
+            VALUES (
+                ?,
+                ?,
+                ?,
+                CAST('jwt' AS certificate_format),
+                ?,
+                decode(?, 'hex'),
+                ?,
+                CAST(? AS certificate_status),
+                ?,
+                'Registry Officer',
+                ?,
+                ?
+            )
+            """.trimIndent(),
+            certificateId,
+            intendedUseId,
+            "certificate-$hashHex",
+            "header.payload.signature-$hashHex",
+            hashHex,
+            OffsetDateTime.of(
+                2026,
+                10,
+                30,
+                hashHex.toInt(),
+                0,
+                0,
+                0,
+                ZoneOffset.UTC,
+            ),
+            status,
+            revokedAt,
+            revocationRecordedAt,
+            revocationRecordedBy,
+        )
+    }
+
+    private fun enumValues(
+        typeName: String,
+    ): List<String> =
+        jdbcTemplate.queryForList(
+            """
+            SELECT enum_value.enumlabel
+            FROM pg_enum enum_value
+            INNER JOIN pg_type enum_type
+                ON enum_type.oid = enum_value.enumtypid
+            WHERE enum_type.typname = ?
+            ORDER BY enum_value.enumsortorder
+            """.trimIndent(),
+            String::class.java,
+            typeName,
+        ).filterNotNull()
 
     private data class FixtureIdentifiers(
         val organizationId: UUID,
