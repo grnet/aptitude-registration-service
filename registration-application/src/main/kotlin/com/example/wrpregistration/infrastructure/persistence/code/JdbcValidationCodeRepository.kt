@@ -1,0 +1,105 @@
+package com.example.wrpregistration.infrastructure.persistence.code
+
+import com.example.wrpregistration.application.code.PendingValidationCode
+import com.example.wrpregistration.application.code.ValidationCodeKind
+import com.example.wrpregistration.application.code.ValidationCodeRepository
+import java.sql.ResultSet
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+
+@Repository
+class JdbcValidationCodeRepository(
+    private val jdbcClient: JdbcClient,
+) : ValidationCodeRepository {
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun findValidForUpdate(
+        codeHashHex: String,
+        validatedAt: java.time.Instant,
+    ): PendingValidationCode? =
+        jdbcClient.sql(
+            """
+            SELECT
+                id,
+                kind,
+                representative,
+                new_email,
+                organization,
+                created_at,
+                expires_at
+            FROM codes
+            WHERE code_hash = decode(:codeHashHex, 'hex')
+              AND used_at IS NULL
+              AND superseded_at IS NULL
+              AND expires_at > :validatedAt
+            FOR UPDATE
+            """.trimIndent(),
+        )
+            .param("codeHashHex", codeHashHex)
+            .param(
+                "validatedAt",
+                validatedAt.atOffset(ZoneOffset.UTC),
+            )
+            .query { resultSet, _ ->
+                mapCode(resultSet)
+            }
+            .optional()
+            .orElse(null)
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun markUsed(
+        codeId: UUID,
+        usedAt: java.time.Instant,
+    ): Boolean {
+        val updatedRows = jdbcClient.sql(
+            """
+            UPDATE codes
+            SET used_at = :usedAt
+            WHERE id = :codeId
+              AND used_at IS NULL
+              AND superseded_at IS NULL
+              AND expires_at > :usedAt
+            """.trimIndent(),
+        )
+            .param("codeId", codeId)
+            .param(
+                "usedAt",
+                usedAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
+        return updatedRows == 1
+    }
+
+    private fun mapCode(
+        resultSet: ResultSet,
+    ): PendingValidationCode =
+        PendingValidationCode(
+            id = resultSet.getObject("id", UUID::class.java),
+            kind = ValidationCodeKind.valueOf(
+                resultSet.getString("kind").uppercase(),
+            ),
+            representativeInternalId = resultSet.getObject(
+                "representative",
+                UUID::class.java,
+            ),
+            newEmail = resultSet.getString("new_email"),
+            organizationInternalId = resultSet.getObject(
+                "organization",
+                UUID::class.java,
+            ),
+            createdAt = resultSet.getObject(
+                "created_at",
+                OffsetDateTime::class.java,
+            ).toInstant(),
+            expiresAt = resultSet.getObject(
+                "expires_at",
+                OffsetDateTime::class.java,
+            ).toInstant(),
+        )
+}
