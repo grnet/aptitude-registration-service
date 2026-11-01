@@ -1,6 +1,7 @@
 package com.example.wrpregistration.application.representative
 
 import com.example.wrpregistration.domain.representatives.Representative
+
 import java.util.UUID
 
 interface RepresentativeRepository {
@@ -16,7 +17,7 @@ interface RepresentativeRepository {
     fun findByInternalIdForUpdate(
         internalId: UUID,
     ): Representative?
-    
+
     fun save(
         representative: Representative,
     )
