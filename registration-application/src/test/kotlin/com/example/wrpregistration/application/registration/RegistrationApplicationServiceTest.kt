@@ -285,6 +285,8 @@ class RegistrationApplicationServiceTest {
     @Test
     fun `gets application of representative organization`() {
         val expectedApplication = application()
+        val expectedDataJson =
+            "{\"identifier\":[{\"identifier\":\"example-wrp\"}]}"
         val expectedHistory = listOf(
             ApplicationTransition(
                 from = null,
@@ -299,6 +301,7 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(
                 application = expectedApplication,
                 history = expectedHistory,
+                dataJson = expectedDataJson,
             )
         val service = service(
             applicationRepository,
@@ -319,6 +322,7 @@ class RegistrationApplicationServiceTest {
             RegistrationApplicationDetails(
                 application = expectedApplication,
                 history = expectedHistory,
+                dataJson = expectedDataJson,
             ),
             result,
         )
@@ -337,6 +341,14 @@ class RegistrationApplicationServiceTest {
         assertEquals(
             organizationInternalId,
             applicationRepository.requestedHistoryOrganizationId,
+        )
+        assertEquals(
+            applicationId,
+            applicationRepository.requestedDataApplicationId,
+        )
+        assertEquals(
+            organizationInternalId,
+            applicationRepository.requestedDataOrganizationId,
         )
     }
 
@@ -702,6 +714,7 @@ private class FakeRegistrationApplicationRepository(
     private val applyResult: Boolean = true,
     private val queryResult: RegistrationApplicationPage? = null,
     private val history: List<ApplicationTransition> = emptyList(),
+    private val dataJson: String? = null,
 ) : RegistrationApplicationRepository,
     RegistrationApplicationQueryRepository {
 
@@ -721,6 +734,12 @@ private class FakeRegistrationApplicationRepository(
         private set
 
     var requestedHistoryOrganizationId: UUID? = null
+        private set
+
+    var requestedDataApplicationId: UUID? = null
+        private set
+
+    var requestedDataOrganizationId: UUID? = null
         private set
 
     var createdApplication: NewRegistrationApplication? = null
@@ -779,7 +798,11 @@ private class FakeRegistrationApplicationRepository(
     override fun findApplicationDataJson(
         applicationId: UUID,
         organizationInternalId: UUID,
-    ): String? = null
+    ): String? {
+        requestedDataApplicationId = applicationId
+        requestedDataOrganizationId = organizationInternalId
+        return dataJson
+    }
 }
 
 private class FakePublishedRegistrationRecordRepository(

@@ -628,6 +628,7 @@ class RegistrationApplicationControllerTest @Autowired constructor(
                         ),
                     ),
                 ),
+                dataJson = null,
             ),
         )
 

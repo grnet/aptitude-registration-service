@@ -74,6 +74,7 @@ sealed interface SubmitRegistrationApplicationCommand {
 data class RegistrationApplicationDetails(
     val application: RegistrationApplication,
     val history: List<ApplicationTransition>,
+    val dataJson: String?,
 )
 
 @Transactional
@@ -184,9 +185,15 @@ class RegistrationApplicationService (
                 organizationInternalId = organizationInternalId,
             )
 
+        val dataJson = applicationQueryRepository.findApplicationDataJson(
+            applicationId = application.id,
+            organizationInternalId = organizationInternalId,
+        )
+
         return RegistrationApplicationDetails(
             application = application,
             history = history,
+            dataJson = dataJson,
         )
     }
 
