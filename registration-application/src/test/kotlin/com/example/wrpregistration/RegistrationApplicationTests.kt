@@ -1,9 +1,14 @@
 package com.example.wrpregistration
 
+import com.example.wrpregistration.application.code.CodeValidationService
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordService
+import com.example.wrpregistration.application.representative.RepresentativeIdentityProvider
+import com.example.wrpregistration.infrastructure.identity.KeycloakAdminAccessTokenProvider
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.aop.support.AopUtils
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
@@ -25,6 +30,11 @@ class RegistrationApplicationTests @Autowired constructor(
 	private val mockMvc: MockMvc,
 	private val controlledRegistrationRecordService:
 		ControlledRegistrationRecordService,
+	private val codeValidationService: CodeValidationService,
+	private val representativeIdentityProvider:
+		RepresentativeIdentityProvider,
+	private val keycloakAdminAccessTokenProvider:
+		KeycloakAdminAccessTokenProvider,
 ) {
 
 	@Test
@@ -49,6 +59,13 @@ class RegistrationApplicationTests @Autowired constructor(
 	@Test
 	fun `application context wires controlled record service`() {
 		assertNotNull(controlledRegistrationRecordService)
+	}
+
+	@Test
+	fun `application context wires transactional code validation`() {
+		assertNotNull(representativeIdentityProvider)
+		assertNotNull(keycloakAdminAccessTokenProvider)
+		assertTrue(AopUtils.isAopProxy(codeValidationService))
 	}
 
 	@Test
