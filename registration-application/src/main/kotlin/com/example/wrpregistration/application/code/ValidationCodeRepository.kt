@@ -75,11 +75,26 @@ data class NewRegistrationValidationCode(
     }
 }
 
+data class PendingEmailChange(
+    val email: String,
+) {
+    init {
+        require(email.isNotBlank()) {
+            "Pending email must not be blank"
+        }
+    }
+}
+
 interface ValidationCodeRepository {
 
     fun createRegistration(
         code: NewRegistrationValidationCode,
     )
+
+    fun findPendingEmailChange(
+        representativeInternalId: UUID,
+        queriedAt: Instant,
+    ): PendingEmailChange?
 
     fun findValidForUpdate(
         codeHashHex: String,

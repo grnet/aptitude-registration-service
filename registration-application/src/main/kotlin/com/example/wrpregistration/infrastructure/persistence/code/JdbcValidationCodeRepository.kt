@@ -1,6 +1,7 @@
 package com.example.wrpregistration.infrastructure.persistence.code
 
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
 import com.example.wrpregistration.application.code.ValidationCodeRepository
@@ -64,6 +65,43 @@ class JdbcValidationCodeRepository(
             "Expected to create one registration code, but created $insertedRows"
         }
     }
+
+    override fun findPendingEmailChange(
+        representativeInternalId: UUID,
+        queriedAt: java.time.Instant,
+    ): PendingEmailChange? =
+        jdbcClient.sql(
+            """
+            SELECT new_email
+            FROM codes
+            WHERE kind = CAST('email_change' AS code_kind)
+              AND representative = :representativeInternalId
+              AND used_at IS NULL
+              AND superseded_at IS NULL
+              AND expires_at > :queriedAt
+            ORDER BY created_at DESC
+            LIMIT 1
+            """.trimIndent(),
+        )
+            .param(
+                "representativeInternalId",
+                representativeInternalId,
+            )
+            .param(
+                "queriedAt",
+                queriedAt.atOffset(ZoneOffset.UTC),
+            )
+            .query { resultSet, _ ->
+                PendingEmailChange(
+                    email = checkNotNull(
+                        resultSet.getString("new_email"),
+                    ) {
+                        "Pending email-change code has no new email"
+                    },
+                )
+            }
+            .optional()
+            .orElse(null)
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findValidForUpdate(
