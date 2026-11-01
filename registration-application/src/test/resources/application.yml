@@ -1,6 +1,19 @@
+spring:
+  mail:
+    host: localhost
+    port: 1025
+
+management:
+  health:
+    mail:
+      enabled: false
+
 wrp:
   keycloak-admin:
     server-url: https://identity.test
     realm: wrp-registry
     client-id: wrp-registration-test
     client-secret: test-secret
+
+  registration-mail:
+    from-address: no-reply@test.example

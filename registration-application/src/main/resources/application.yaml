@@ -9,6 +9,18 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8081/realms/wrp-registry}
           jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8081/realms/wrp-registry/protocol/openid-connect/certs}
 
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS_ENABLED:true}
+
 management:
   endpoints:
     web:
@@ -26,3 +38,6 @@ wrp:
     realm: ${KEYCLOAK_ADMIN_REALM}
     client-id: ${KEYCLOAK_ADMIN_CLIENT_ID}
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+
+  registration-mail:
+    from-address: ${REGISTRATION_MAIL_FROM}

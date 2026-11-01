@@ -1,9 +1,14 @@
 package com.example.wrpregistration
 
 import com.example.wrpregistration.application.code.CodeValidationService
+import com.example.wrpregistration.application.code.ValidationCodeDelivery
+import com.example.wrpregistration.application.code.ValidationCodeGenerator
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordService
 import com.example.wrpregistration.application.representative.RepresentativeIdentityProvider
+import com.example.wrpregistration.application.representative.RepresentativeRegistrationService
 import com.example.wrpregistration.infrastructure.identity.KeycloakAdminAccessTokenProvider
+import com.example.wrpregistration.infrastructure.notification.MailValidationCodeDelivery
+import com.example.wrpregistration.infrastructure.security.SecureValidationCodeGenerator
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -35,6 +40,10 @@ class RegistrationApplicationTests @Autowired constructor(
 		RepresentativeIdentityProvider,
 	private val keycloakAdminAccessTokenProvider:
 		KeycloakAdminAccessTokenProvider,
+	private val representativeRegistrationService:
+		RepresentativeRegistrationService,
+	private val validationCodeGenerator: ValidationCodeGenerator,
+	private val validationCodeDelivery: ValidationCodeDelivery,
 ) {
 
 	@Test
@@ -66,6 +75,13 @@ class RegistrationApplicationTests @Autowired constructor(
 		assertNotNull(representativeIdentityProvider)
 		assertNotNull(keycloakAdminAccessTokenProvider)
 		assertTrue(AopUtils.isAopProxy(codeValidationService))
+	}
+
+	@Test
+	fun `application context wires representative registration`() {
+		assertTrue(AopUtils.isAopProxy(representativeRegistrationService))
+		assertTrue(validationCodeGenerator is SecureValidationCodeGenerator)
+		assertTrue(validationCodeDelivery is MailValidationCodeDelivery)
 	}
 
 	@Test
