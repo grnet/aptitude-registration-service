@@ -6,6 +6,8 @@ import com.example.wrpregistration.domain.registration.ApplicationTransition
 import com.example.wrpregistration.domain.registration.ApplicationTransitionActor
 import com.example.wrpregistration.domain.registration.RegistrationApplication
 import com.fasterxml.jackson.annotation.JsonInclude
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import java.util.UUID
 
@@ -39,6 +41,8 @@ data class RegistrationApplicationResponse(
     val intent: String,
     val state: String,
     val wrpId: String,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val data: JsonNode? = null,
     val submittedBy: UUID,
     val submittedByName: String,
     val rejectionReason: String?,
@@ -53,14 +57,19 @@ data class RegistrationApplicationResponse(
         ): RegistrationApplicationResponse =
             from(
                 application = application,
+                data = null,
                 history = null,
             )
 
         fun from(
             details: RegistrationApplicationDetails,
+            jsonMapper: JsonMapper
         ): RegistrationApplicationResponse =
             from(
                 application = details.application,
+                data = details.dataJson?.let {
+                    json -> jsonMapper.readTree(json)
+                },
                 history = details.history.map(
                     StateTransitionResponse::from,
                 ),
@@ -68,6 +77,7 @@ data class RegistrationApplicationResponse(
 
         private fun from(
             application: RegistrationApplication,
+            data: JsonNode?,
             history: List<StateTransitionResponse>?,
         ): RegistrationApplicationResponse =
             RegistrationApplicationResponse(
@@ -75,6 +85,7 @@ data class RegistrationApplicationResponse(
                 intent = application.intent.name.lowercase(),
                 state = application.state.name.lowercase(),
                 wrpId = application.wrpId,
+                data = data,
                 submittedBy = application.submittedByInternalId,
                 submittedByName = application.submittedByName,
                 rejectionReason = application.rejectionReason,

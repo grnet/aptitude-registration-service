@@ -3,6 +3,7 @@ package com.example.wrpregistration.presentation.registration
 import com.example.wrpregistration.application.registration.RegistrationApplicationService
 import com.example.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
 import java.util.UUID
+import tools.jackson.databind.json.JsonMapper
 import org.springframework.http.MediaType
 import java.net.URI
 import org.springframework.http.ResponseEntity
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam
 class RegistrationApplicationController(
     private val registrationApplicationService: RegistrationApplicationService,
     private val jsonCanonicalizer: RegistrationApplicationJsonCanonicalizer,
+    private val jsonMapper: JsonMapper,
 ) {
     @PostMapping(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
@@ -122,7 +124,10 @@ class RegistrationApplicationController(
             ),
         )
 
-        return RegistrationApplicationResponse.from(details)
+        return RegistrationApplicationResponse.from(
+            details = details,
+            jsonMapper = jsonMapper,
+        )
     }
 
     private fun representativeKeycloakId(
