@@ -1,5 +1,7 @@
 package com.example.wrpregistration.infrastructure.identity
 
+import com.example.wrpregistration.application.representative.NewRepresentativeIdentity
+import java.net.URI
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,6 +17,7 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.header
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
+import org.springframework.test.web.client.response.MockRestResponseCreators.withCreatedEntity
 import org.springframework.web.client.RestClient
 
 class KeycloakRepresentativeIdentityProviderTest {
@@ -36,6 +39,69 @@ class KeycloakRepresentativeIdentityProviderTest {
                 "admin-access-token"
             },
         )
+    }
+
+    @Test
+    fun `creates unverified representative with permanent password`() {
+        val keycloakId = UUID.fromString(
+            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+        )
+        server.expect(
+            requestTo(
+                "https://identity.example.org/admin/realms/" +
+                    "wrp-registry/users",
+            ),
+        )
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(
+                header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer admin-access-token",
+                ),
+            )
+            .andExpect(
+                content().json(
+                    """
+                    {
+                      "username": "representative@example.com",
+                      "email": "representative@example.com",
+                      "firstName": "Maria",
+                      "lastName": "Example",
+                      "enabled": true,
+                      "emailVerified": false,
+                      "credentials": [
+                        {
+                          "value": "secret-password",
+                          "type": "password",
+                          "temporary": false
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                ),
+            )
+            .andRespond(
+                withCreatedEntity(
+                    URI.create(
+                        "https://identity.example.org/admin/realms/" +
+                            "wrp-registry/users/$keycloakId",
+                    ),
+                ),
+            )
+
+        val result = provider.createUnverifiedRepresentative(
+            NewRepresentativeIdentity(
+                email = "representative@example.com",
+                firstName = "Maria",
+                lastName = "Example",
+                password = "secret-password",
+            ),
+        )
+
+        assertEquals(keycloakId, result)
+        assertEquals(1, tokenRequests)
+        server.verify()
     }
 
     @Test

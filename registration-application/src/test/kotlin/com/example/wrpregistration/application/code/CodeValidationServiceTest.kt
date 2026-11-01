@@ -1,6 +1,7 @@
 package com.example.wrpregistration.application.code
 
 import com.example.wrpregistration.application.organization.OrganizationRepository
+import com.example.wrpregistration.application.representative.NewRepresentativeIdentity
 import com.example.wrpregistration.application.representative.RepresentativeIdentityProvider
 import com.example.wrpregistration.application.representative.RepresentativeRepository
 import com.example.wrpregistration.domain.organization.Organization
@@ -393,6 +394,10 @@ private class FakeRepresentativeIdentityProvider(
         private set
     var changedEmail: Pair<UUID, String>? = null
         private set
+
+    override fun createUnverifiedRepresentative(
+        identity: NewRepresentativeIdentity,
+    ): UUID = error("Not used by code validation")
 
     override fun verifyEmail(
         representativeKeycloakId: UUID,
