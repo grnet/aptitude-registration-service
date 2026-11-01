@@ -14,6 +14,8 @@ import com.example.wrpregistration.application.registration.PublishedRegistratio
 import com.example.wrpregistration.application.registration.RegistrationApplicationIdentifierMismatch
 import com.example.wrpregistration.application.registration.RegistrationRecordAlreadyPublished
 import com.example.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
+import com.example.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
+import com.example.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -179,6 +181,36 @@ class ApiExceptionHandler {
             detail =
                 "A published registration record already exists " +
                         "for WRP ID '${exception.wrpId}'.",
+        )
+
+    @ExceptionHandler(
+        ControlledRegistrationRecordAccessDenied::class,
+    )
+    fun handleControlledRegistrationRecordAccessDenied(
+        exception: ControlledRegistrationRecordAccessDenied,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.FORBIDDEN,
+            typeUri =
+                "urn:problem:controlled-registration-record-access-denied",
+            title = "Controlled registration record access denied",
+            detail =
+                "The authenticated representative cannot access " +
+                        "controlled registration records.",
+        )
+
+    @ExceptionHandler(
+        InvalidControlledRegistrationRecordQuery::class,
+    )
+    fun handleInvalidControlledRegistrationRecordQuery(
+        exception: InvalidControlledRegistrationRecordQuery,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri =
+                "urn:problem:invalid-controlled-record-query",
+            title = "Invalid controlled registration record query",
+            detail = exception.reason,
         )
 
     private fun createProblem(

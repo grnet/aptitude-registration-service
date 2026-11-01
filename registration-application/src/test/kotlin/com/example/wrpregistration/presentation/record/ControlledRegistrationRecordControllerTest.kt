@@ -1,6 +1,7 @@
 package com.example.wrpregistration.presentation.record
 
 import com.example.wrpregistration.application.record.ControlledRegistrationRecord
+import com.example.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordPage
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordService
 import com.example.wrpregistration.application.record.ListControlledRegistrationRecordsQuery
@@ -8,9 +9,12 @@ import com.example.wrpregistration.application.record.RegistrationCertificate
 import com.example.wrpregistration.application.record.RegistrationCertificateFormat
 import com.example.wrpregistration.application.record.RegistrationCertificateStatus
 import com.example.wrpregistration.configuration.SecurityConfiguration
+import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import java.time.Instant
 import java.util.UUID
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -25,7 +29,10 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @WebMvcTest(ControlledRegistrationRecordController::class)
-@Import(SecurityConfiguration::class)
+@Import(
+    SecurityConfiguration::class,
+    ApiExceptionHandler::class,
+)
 class ControlledRegistrationRecordControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
 ) {
@@ -191,5 +198,97 @@ class ControlledRegistrationRecordControllerTest @Autowired constructor(
         Mockito.verifyNoInteractions(
             controlledRegistrationRecordService,
         )
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "limit=0",
+            "limit=201",
+            "offset=-1",
+        ],
+    )
+    fun `rejects invalid controlled record pagination`(
+        parameter: String,
+    ) {
+        val parts = parameter.split("=", limit = 2)
+
+        mockMvc.perform(
+            get("/api/v1/organization/records")
+                .param(parts[0], parts[1])
+                .with(
+                    jwt().jwt {
+                        it.subject(UUID.randomUUID().toString())
+                    },
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:invalid-controlled-record-query",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Invalid controlled registration record query",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+
+        Mockito.verifyNoInteractions(
+            controlledRegistrationRecordService,
+        )
+    }
+
+    @Test
+    fun `returns forbidden when representative cannot access records`() {
+        val representativeKeycloakId = UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
+        val expectedQuery = ListControlledRegistrationRecordsQuery(
+            representativeKeycloakId = representativeKeycloakId,
+        )
+        Mockito.`when`(
+            controlledRegistrationRecordService.list(expectedQuery),
+        ).thenThrow(
+            ControlledRegistrationRecordAccessDenied(
+                representativeKeycloakId,
+            ),
+        )
+
+        mockMvc.perform(
+            get("/api/v1/organization/records")
+                .with(
+                    jwt().jwt {
+                        it.subject(representativeKeycloakId.toString())
+                    },
+                ),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(
+                content().contentType(
+                    MediaType.APPLICATION_PROBLEM_JSON,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:" +
+                        "controlled-registration-record-access-denied",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Controlled registration record access denied",
+                ),
+            )
+            .andExpect(jsonPath("$.status").value(403))
+
+        Mockito.verify(controlledRegistrationRecordService)
+            .list(expectedQuery)
     }
 }
