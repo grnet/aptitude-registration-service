@@ -367,6 +367,10 @@ private class FakeRepresentativeRepository(
     var savedRepresentative: Representative? = null
         private set
 
+    override fun existsByEmail(
+        email: String,
+    ): Boolean = error("Not used by code validation")
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? = error("Not used by code validation")

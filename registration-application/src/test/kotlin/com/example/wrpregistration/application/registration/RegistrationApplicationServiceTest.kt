@@ -840,6 +840,10 @@ private class FakeRepresentativeRepository(
     private val representative: Representative?,
 ) : RepresentativeRepository {
 
+    override fun existsByEmail(
+        email: String,
+    ): Boolean = error("Not used by registration applications")
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

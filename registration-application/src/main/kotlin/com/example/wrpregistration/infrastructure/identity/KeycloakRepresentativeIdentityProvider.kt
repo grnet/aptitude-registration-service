@@ -1,10 +1,13 @@
 package com.example.wrpregistration.infrastructure.identity
 
 import com.example.wrpregistration.application.representative.NewRepresentativeIdentity
+import com.example.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import com.example.wrpregistration.application.representative.RepresentativeIdentityProvider
 import java.util.UUID
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientResponseException
 
 class KeycloakRepresentativeIdentityProvider(
     private val restClient: RestClient,
@@ -21,31 +24,39 @@ class KeycloakRepresentativeIdentityProvider(
     override fun createUnverifiedRepresentative(
         identity: NewRepresentativeIdentity,
     ): UUID {
-        val response = restClient
-            .post()
-            .uri(
-                "/admin/realms/{realm}/users",
-                realm,
-            )
-            .headers { headers ->
-                headers.setBearerAuth(accessTokenProvider())
-            }
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(
-                KeycloakUserCreation(
-                    username = identity.email,
-                    email = identity.email,
-                    firstName = identity.firstName,
-                    lastName = identity.lastName,
-                    credentials = listOf(
-                        KeycloakPasswordCredential(
-                            value = identity.password,
+        val response = try {
+            restClient
+                .post()
+                .uri(
+                    "/admin/realms/{realm}/users",
+                    realm,
+                )
+                .headers { headers ->
+                    headers.setBearerAuth(accessTokenProvider())
+                }
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(
+                    KeycloakUserCreation(
+                        username = identity.email,
+                        email = identity.email,
+                        firstName = identity.firstName,
+                        lastName = identity.lastName,
+                        credentials = listOf(
+                            KeycloakPasswordCredential(
+                                value = identity.password,
+                            ),
                         ),
                     ),
-                ),
-            )
-            .retrieve()
-            .toBodilessEntity()
+                )
+                .retrieve()
+                .toBodilessEntity()
+        } catch (exception: RestClientResponseException) {
+            if (exception.statusCode == HttpStatus.CONFLICT) {
+                throw RepresentativeEmailAlreadyExists(identity.email)
+            }
+
+            throw exception
+        }
 
         val location = checkNotNull(response.headers.location) {
             "Keycloak user creation response has no Location header"

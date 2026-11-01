@@ -162,6 +162,10 @@ private class FakeRepresentativeRepository(
     var requestedKeycloakId: UUID? = null
         private set
 
+    override fun existsByEmail(
+        email: String,
+    ): Boolean = error("Not used by controlled-record queries")
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? {

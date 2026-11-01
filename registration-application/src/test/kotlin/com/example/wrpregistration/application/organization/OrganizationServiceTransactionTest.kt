@@ -121,6 +121,10 @@ private class FailingRepresentativeRepository(
     private val delegate: JdbcRepresentativeRepository,
 ) : RepresentativeRepository {
 
+    override fun existsByEmail(
+        email: String,
+    ): Boolean = delegate.existsByEmail(email)
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

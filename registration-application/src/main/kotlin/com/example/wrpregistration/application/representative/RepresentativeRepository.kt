@@ -6,6 +6,10 @@ import java.util.UUID
 
 interface RepresentativeRepository {
 
+    fun existsByEmail(
+        email: String,
+    ): Boolean
+
     fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative?

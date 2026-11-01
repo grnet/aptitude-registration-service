@@ -17,6 +17,22 @@ class JdbcRepresentativeRepository(
     private val jdbcClient: JdbcClient
 ): RepresentativeRepository {
 
+    override fun existsByEmail(
+        email: String,
+    ): Boolean =
+        jdbcClient.sql(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM representatives
+                WHERE email = CAST(:email AS citext)
+            )
+            """.trimIndent(),
+        )
+            .param("email", email)
+            .query(Boolean::class.javaObjectType)
+            .single()
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

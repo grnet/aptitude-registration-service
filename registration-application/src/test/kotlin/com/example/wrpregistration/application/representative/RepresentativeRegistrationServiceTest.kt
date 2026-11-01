@@ -38,6 +38,7 @@ class RepresentativeRegistrationServiceTest {
 
         assertEquals(
             listOf(
+                "representative.existsByEmail",
                 "identity.create",
                 "code.generate",
                 "representative.save",
@@ -125,19 +126,48 @@ class RepresentativeRegistrationServiceTest {
             fixture.service.register(command())
         }
 
-        assertEquals(listOf("identity.create"), fixture.events)
+        assertEquals(
+            listOf(
+                "representative.existsByEmail",
+                "identity.create",
+            ),
+            fixture.events,
+        )
         assertNull(fixture.representativeRepository.saved)
         assertNull(fixture.codeRepository.created)
         assertNull(fixture.delivery.email)
         assertNull(fixture.delivery.rawCode)
     }
 
+    @Test
+    fun `existing email stops registration before external effects`() {
+        val fixture = fixture(existingEmail = true)
+
+        val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
+            fixture.service.register(command())
+        }
+
+        assertEquals("maria@example.com", failure.email)
+        assertEquals(
+            listOf("representative.existsByEmail"),
+            fixture.events,
+        )
+        assertNull(fixture.identityProvider.createdIdentity)
+        assertNull(fixture.representativeRepository.saved)
+        assertNull(fixture.codeRepository.created)
+        assertNull(fixture.delivery.email)
+    }
+
     private fun fixture(
         identityFailure: RuntimeException? = null,
+        existingEmail: Boolean = false,
     ): Fixture {
         val events = mutableListOf<String>()
         val representativeRepository =
-            FakeRepresentativeRepository(events)
+            FakeRepresentativeRepository(
+                existingEmail = existingEmail,
+                events = events,
+            )
         val identityProvider = FakeRepresentativeIdentityProvider(
             keycloakId = keycloakId,
             failure = identityFailure,
@@ -198,11 +228,19 @@ class RepresentativeRegistrationServiceTest {
 }
 
 private class FakeRepresentativeRepository(
+    private val existingEmail: Boolean,
     private val events: MutableList<String>,
 ) : RepresentativeRepository {
 
     var saved: Representative? = null
         private set
+
+    override fun existsByEmail(
+        email: String,
+    ): Boolean {
+        events += "representative.existsByEmail"
+        return existingEmail
+    }
 
     override fun findByKeycloakId(
         keycloakId: UUID,

@@ -54,6 +54,10 @@ class RepresentativeRegistrationService(
     fun register(
         command: RegisterRepresentativeCommand,
     ) {
+        if (representativeRepository.existsByEmail(command.email)) {
+            throw RepresentativeEmailAlreadyExists(command.email)
+        }
+
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
@@ -108,3 +112,9 @@ class RepresentativeRegistrationService(
         const val CODE_VALIDITY_DAYS = 2L
     }
 }
+
+class RepresentativeEmailAlreadyExists(
+    val email: String,
+) : RuntimeException(
+    "A Representative with email $email already exists",
+)

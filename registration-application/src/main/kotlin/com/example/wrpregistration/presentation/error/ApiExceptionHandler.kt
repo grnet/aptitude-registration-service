@@ -17,6 +17,7 @@ import com.example.wrpregistration.presentation.registration.InvalidRegistration
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
 import com.example.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import com.example.wrpregistration.application.code.InvalidValidationCode
+import com.example.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -25,6 +26,20 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class ApiExceptionHandler {
+
+    @ExceptionHandler(RepresentativeEmailAlreadyExists::class)
+    fun handleRepresentativeEmailAlreadyExists(
+        exception: RepresentativeEmailAlreadyExists,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.CONFLICT,
+            typeUri =
+                "urn:problem:representative-email-already-exists",
+            title = "Representative email already exists",
+            detail =
+                "A Representative with this email address " +
+                    "already exists.",
+        )
 
     @ExceptionHandler(RepresentativeNotFound::class)
     fun handleRepresentativeNotFound(

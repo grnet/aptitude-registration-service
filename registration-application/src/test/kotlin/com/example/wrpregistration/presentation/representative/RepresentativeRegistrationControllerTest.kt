@@ -1,8 +1,10 @@
 package com.example.wrpregistration.presentation.representative
 
 import com.example.wrpregistration.application.representative.RegisterRepresentativeCommand
+import com.example.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import com.example.wrpregistration.application.representative.RepresentativeRegistrationService
 import com.example.wrpregistration.configuration.SecurityConfiguration
+import com.example.wrpregistration.presentation.error.ApiExceptionHandler
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
@@ -13,10 +15,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @WebMvcTest(RepresentativeRegistrationController::class)
-@Import(SecurityConfiguration::class)
+@Import(
+    SecurityConfiguration::class,
+    ApiExceptionHandler::class,
+)
 class RepresentativeRegistrationControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
 ) {
@@ -109,6 +115,45 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
         Mockito.verifyNoInteractions(registrationService)
     }
 
+    @Test
+    fun `existing representative email returns conflict problem`() {
+        Mockito.doThrow(
+            RepresentativeEmailAlreadyExists("maria@example.com"),
+        ).`when`(registrationService).register(anyNonNull())
+
+        performRegistration(validRequest)
+            .andExpect(status().isConflict)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+            )
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(
+                jsonPath("$.type").value(
+                    "urn:problem:representative-email-already-exists",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value(
+                    "Representative email already exists",
+                ),
+            )
+            .andExpect(
+                jsonPath("$.detail").value(
+                    "A Representative with this email address " +
+                        "already exists.",
+                ),
+            )
+            .andExpect(
+                content().string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(
+                            "maria@example.com",
+                        ),
+                    ),
+                ),
+            )
+    }
+
     private fun performRegistration(
         requestJson: String,
     ) =
@@ -129,4 +174,10 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
             }
             """.trimIndent()
     }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> anyNonNull(): T {
+    Mockito.any<T>()
+    return null as T
 }

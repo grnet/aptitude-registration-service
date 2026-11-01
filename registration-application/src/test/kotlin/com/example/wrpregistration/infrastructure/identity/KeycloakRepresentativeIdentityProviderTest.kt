@@ -1,6 +1,7 @@
 package com.example.wrpregistration.infrastructure.identity
 
 import com.example.wrpregistration.application.representative.NewRepresentativeIdentity
+import com.example.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import java.net.URI
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.client.MockRestServiceServer
@@ -18,7 +20,9 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
 import org.springframework.test.web.client.response.MockRestResponseCreators.withCreatedEntity
+import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientResponseException
 
 class KeycloakRepresentativeIdentityProviderTest {
 
@@ -100,6 +104,32 @@ class KeycloakRepresentativeIdentityProviderTest {
         )
 
         assertEquals(keycloakId, result)
+        assertEquals(1, tokenRequests)
+        server.verify()
+    }
+
+    @Test
+    fun `maps Keycloak creation conflict to existing email`() {
+        expectUserCreationFailure(HttpStatus.CONFLICT)
+
+        val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
+            provider.createUnverifiedRepresentative(newIdentity())
+        }
+
+        assertEquals("representative@example.com", failure.email)
+        assertEquals(1, tokenRequests)
+        server.verify()
+    }
+
+    @Test
+    fun `preserves non conflict Keycloak creation errors`() {
+        expectUserCreationFailure(HttpStatus.INTERNAL_SERVER_ERROR)
+
+        val failure = assertFailsWith<RestClientResponseException> {
+            provider.createUnverifiedRepresentative(newIdentity())
+        }
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.statusCode)
         assertEquals(1, tokenRequests)
         server.verify()
     }
@@ -205,4 +235,25 @@ class KeycloakRepresentativeIdentityProviderTest {
             )
             .andRespond(withNoContent())
     }
+
+    private fun expectUserCreationFailure(
+        status: HttpStatus,
+    ) {
+        server.expect(
+            requestTo(
+                "https://identity.example.org/admin/realms/" +
+                    "wrp-registry/users",
+            ),
+        )
+            .andExpect(method(HttpMethod.POST))
+            .andRespond(withStatus(status))
+    }
+
+    private fun newIdentity(): NewRepresentativeIdentity =
+        NewRepresentativeIdentity(
+            email = "representative@example.com",
+            firstName = "Maria",
+            lastName = "Example",
+            password = "secret-password",
+        )
 }
