@@ -16,6 +16,7 @@ import com.example.wrpregistration.application.registration.RegistrationRecordAl
 import com.example.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
 import com.example.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
 import com.example.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
+import com.example.wrpregistration.application.code.InvalidValidationCode
 import java.net.URI
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -211,6 +212,19 @@ class ApiExceptionHandler {
                 "urn:problem:invalid-controlled-record-query",
             title = "Invalid controlled registration record query",
             detail = exception.reason,
+        )
+
+    @ExceptionHandler(InvalidValidationCode::class)
+    fun handleInvalidValidationCode(
+        exception: InvalidValidationCode,
+    ): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-validation-code",
+            title = "Invalid validation code",
+            detail =
+                "The validation code is invalid, expired, " +
+                        "already used, or otherwise unavailable.",
         )
 
     private fun createProblem(
