@@ -10,6 +10,10 @@ interface RepresentativeRepository {
         email: String,
     ): Boolean
 
+    fun findByEmail(
+        email: String,
+    ): Representative?
+
     fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative?

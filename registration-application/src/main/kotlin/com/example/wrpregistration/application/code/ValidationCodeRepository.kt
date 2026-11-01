@@ -100,6 +100,29 @@ data class NewEmailChangeValidationCode(
     }
 }
 
+data class NewInvitationValidationCode(
+    val id: UUID,
+    val representativeInternalId: UUID,
+    val organizationInternalId: UUID,
+    val invitedByRepresentativeInternalId: UUID,
+    val codeHashHex: String,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+) {
+    init {
+        require(SHA256_HEX.matches(codeHashHex)) {
+            "Invitation code hash must be lowercase SHA-256 hexadecimal"
+        }
+        require(expiresAt.isAfter(createdAt)) {
+            "Invitation code must expire after its creation"
+        }
+    }
+
+    private companion object {
+        val SHA256_HEX = Regex("^[0-9a-f]{64}$")
+    }
+}
+
 data class PendingEmailChange(
     val email: String,
 ) {
@@ -118,6 +141,10 @@ interface ValidationCodeRepository {
 
     fun replaceEmailChange(
         code: NewEmailChangeValidationCode,
+    )
+
+    fun createInvitation(
+        code: NewInvitationValidationCode,
     )
 
     fun findPendingEmailChange(

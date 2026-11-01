@@ -244,6 +244,8 @@ private class FakeRepresentativeRepository(
         return existingEmail
     }
 
+    override fun findByEmail(email: String): Representative? = error("Not used by registration")
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? = error("Not used by registration")
@@ -327,6 +329,10 @@ private class FakeValidationCodeRepository(
         code: NewEmailChangeValidationCode,
     ): Unit = error("Not used by registration")
 
+    override fun createInvitation(
+        code: com.example.wrpregistration.application.code.NewInvitationValidationCode,
+    ): Unit = error("Not used by registration")
+
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
         queriedAt: Instant,
@@ -362,6 +368,11 @@ private class FakeValidationCodeDelivery(
     }
 
     override fun sendEmailChangeCode(
+        email: String,
+        rawCode: String,
+    ): Unit = error("Not used by registration")
+
+    override fun sendInvitationCode(
         email: String,
         rawCode: String,
     ): Unit = error("Not used by registration")

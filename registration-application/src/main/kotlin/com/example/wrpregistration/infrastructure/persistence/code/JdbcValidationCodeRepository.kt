@@ -2,6 +2,7 @@ package com.example.wrpregistration.infrastructure.persistence.code
 
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
 import com.example.wrpregistration.application.code.NewEmailChangeValidationCode
+import com.example.wrpregistration.application.code.NewInvitationValidationCode
 import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeKind
@@ -136,6 +137,59 @@ class JdbcValidationCodeRepository(
 
         check(insertedRows == 1) {
             "Expected to create one email-change code, but created $insertedRows"
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun createInvitation(
+        code: NewInvitationValidationCode,
+    ) {
+        val insertedRows = jdbcClient.sql(
+            """
+            INSERT INTO codes (
+                id,
+                kind,
+                code_hash,
+                representative,
+                organization,
+                created_by_type,
+                created_by,
+                created_at,
+                expires_at
+            )
+            VALUES (
+                :id,
+                CAST('invitation' AS code_kind),
+                decode(:codeHashHex, 'hex'),
+                :representativeInternalId,
+                :organizationInternalId,
+                CAST('representative' AS actor_type),
+                :createdByRepresentativeInternalId,
+                :createdAt,
+                :expiresAt
+            )
+            """.trimIndent(),
+        )
+            .param("id", code.id)
+            .param("codeHashHex", code.codeHashHex)
+            .param(
+                "representativeInternalId",
+                code.representativeInternalId,
+            )
+            .param(
+                "organizationInternalId",
+                code.organizationInternalId,
+            )
+            .param(
+                "createdByRepresentativeInternalId",
+                code.invitedByRepresentativeInternalId,
+            )
+            .param("createdAt", code.createdAt.atOffset(ZoneOffset.UTC))
+            .param("expiresAt", code.expiresAt.atOffset(ZoneOffset.UTC))
+            .update()
+
+        check(insertedRows == 1) {
+            "Expected to create one invitation code, but created $insertedRows"
         }
     }
 

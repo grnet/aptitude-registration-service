@@ -11,4 +11,9 @@ interface ValidationCodeDelivery {
         email: String,
         rawCode: String,
     )
+
+    fun sendInvitationCode(
+        email: String,
+        rawCode: String,
+    )
 }

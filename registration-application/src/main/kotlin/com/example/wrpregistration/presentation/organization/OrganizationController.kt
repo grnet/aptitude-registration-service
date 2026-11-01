@@ -1,6 +1,7 @@
 package com.example.wrpregistration.presentation.organization
 
 import com.example.wrpregistration.application.organization.OrganizationService
+import com.example.wrpregistration.application.invitation.OrganizationInvitationService
 import jakarta.validation.Valid
 import java.net.URI
 import java.util.UUID
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1")
 class OrganizationController(
     private val organizationService: OrganizationService,
+    private val organizationInvitationService:
+        OrganizationInvitationService,
 ) {
 
     @PostMapping(
@@ -76,5 +79,20 @@ class OrganizationController(
         val details = organizationService.update(command)
 
         return OrganizationDetailsResponse.from(details)
+    }
+
+    @PostMapping(
+        path = ["/organization/invitations"],
+        consumes = [MediaType.APPLICATION_JSON_VALUE],
+    )
+    fun inviteRepresentative(
+        @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody request: InviteRepresentativeRequest,
+    ): ResponseEntity<Void> {
+        organizationInvitationService.invite(
+            request.toCommand(representativeKeycloakId(jwt)),
+        )
+
+        return ResponseEntity.accepted().build()
     }
 }

@@ -397,6 +397,8 @@ private class FakeRepresentativeRepository(
         email: String,
     ): Boolean = error("Not used by organization creation")
 
+    override fun findByEmail(email: String): Representative? = error("Not used by organization creation")
+
     override fun findByKeycloakId(keycloakId: UUID): Representative? =
         representative?.takeIf { it.keycloakID == keycloakId }
 

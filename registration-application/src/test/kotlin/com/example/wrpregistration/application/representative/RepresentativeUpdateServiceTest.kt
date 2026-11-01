@@ -152,6 +152,7 @@ private class FakeRepresentatives(
 ) : RepresentativeRepository {
     var saved: Representative? = null
     override fun existsByEmail(email: String): Boolean = emailExists
+    override fun findByEmail(email: String): Representative? = error("Not used")
     override fun findByKeycloakId(keycloakId: UUID): Representative? = representative
     override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = error("Not used")
     override fun findByInternalIdForUpdate(internalId: UUID): Representative? = error("Not used")
@@ -176,6 +177,7 @@ private class FakeCodes : ValidationCodeRepository {
     var emailChange: NewEmailChangeValidationCode? = null
     override fun createRegistration(code: NewRegistrationValidationCode) = error("Not used")
     override fun replaceEmailChange(code: NewEmailChangeValidationCode) { emailChange = code }
+    override fun createInvitation(code: com.example.wrpregistration.application.code.NewInvitationValidationCode) = error("Not used")
     override fun findPendingEmailChange(representativeInternalId: UUID, queriedAt: Instant): PendingEmailChange? = error("Not used")
     override fun findValidForUpdate(codeHashHex: String, validatedAt: Instant): PendingValidationCode? = error("Not used")
     override fun markUsed(codeId: UUID, usedAt: Instant): Boolean = error("Not used")
@@ -185,4 +187,5 @@ private class FakeDelivery : ValidationCodeDelivery {
     var emailChange: Pair<String, String>? = null
     override fun sendRegistrationCode(email: String, rawCode: String) = error("Not used")
     override fun sendEmailChangeCode(email: String, rawCode: String) { emailChange = email to rawCode }
+    override fun sendInvitationCode(email: String, rawCode: String) = error("Not used")
 }

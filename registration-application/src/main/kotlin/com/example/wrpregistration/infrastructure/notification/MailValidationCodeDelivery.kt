@@ -39,6 +39,18 @@ class MailValidationCodeDelivery(
         )
     }
 
+    override fun sendInvitationCode(
+        email: String,
+        rawCode: String,
+    ) {
+        sendCode(
+            email = email,
+            rawCode = rawCode,
+            subject = INVITATION_SUBJECT,
+            purpose = "accept your Organization invitation",
+        )
+    }
+
     private fun sendCode(
         email: String,
         rawCode: String,
@@ -74,5 +86,7 @@ class MailValidationCodeDelivery(
             "Validate your WRP registration"
         const val EMAIL_CHANGE_SUBJECT =
             "Validate your new WRP email address"
+        const val INVITATION_SUBJECT =
+            "Accept your WRP Organization invitation"
     }
 }

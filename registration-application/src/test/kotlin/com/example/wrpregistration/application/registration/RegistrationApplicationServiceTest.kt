@@ -844,6 +844,8 @@ private class FakeRepresentativeRepository(
         email: String,
     ): Boolean = error("Not used by registration applications")
 
+    override fun findByEmail(email: String): Representative? = error("Not used by registration applications")
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

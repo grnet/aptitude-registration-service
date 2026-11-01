@@ -216,6 +216,7 @@ private class FakeRepresentativeRepository(
     private val representative: Representative?,
 ) : RepresentativeRepository {
     override fun existsByEmail(email: String): Boolean = error("Not used")
+    override fun findByEmail(email: String): Representative? = error("Not used")
     override fun findByKeycloakId(keycloakId: UUID): Representative? = representative
     override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = error("Not used")
     override fun findByInternalIdForUpdate(internalId: UUID): Representative? = error("Not used")
@@ -228,6 +229,7 @@ private class FakeValidationCodeRepository(
     var requests = 0
     override fun createRegistration(code: NewRegistrationValidationCode) = error("Not used")
     override fun replaceEmailChange(code: NewEmailChangeValidationCode) = error("Not used")
+    override fun createInvitation(code: com.example.wrpregistration.application.code.NewInvitationValidationCode) = error("Not used")
     override fun findPendingEmailChange(representativeInternalId: UUID, queriedAt: Instant): PendingEmailChange? {
         requests += 1
         return pendingEmail?.let(::PendingEmailChange)

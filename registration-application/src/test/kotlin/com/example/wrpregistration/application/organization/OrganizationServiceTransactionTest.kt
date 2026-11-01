@@ -125,6 +125,8 @@ private class FailingRepresentativeRepository(
         email: String,
     ): Boolean = delegate.existsByEmail(email)
 
+    override fun findByEmail(email: String): Representative? = delegate.findByEmail(email)
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

@@ -33,6 +33,33 @@ class JdbcRepresentativeRepository(
             .query(Boolean::class.javaObjectType)
             .single()
 
+    override fun findByEmail(
+        email: String,
+    ): Representative? =
+        jdbcClient.sql(
+            """
+            SELECT
+                id,
+                keycloak_id,
+                email,
+                first_name,
+                last_name,
+                email_verified,
+                active,
+                organization,
+                joined_at,
+                created_at,
+                updated_at,
+                synced_at
+            FROM representatives
+            WHERE email = CAST(:email AS citext)
+            """.trimIndent(),
+        )
+            .param("email", email)
+            .query { resultSet, _ -> mapRepresentative(resultSet) }
+            .optional()
+            .orElse(null)
+
     override fun findByKeycloakId(
         keycloakId: UUID,
     ): Representative? =

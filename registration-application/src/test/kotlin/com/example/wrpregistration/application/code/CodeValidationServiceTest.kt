@@ -342,6 +342,10 @@ private class FakeValidationCodeRepository(
         code: NewEmailChangeValidationCode,
     ): Unit = error("Not used by code validation")
 
+    override fun createInvitation(
+        code: com.example.wrpregistration.application.code.NewInvitationValidationCode,
+    ): Unit = error("Not used by code validation")
+
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
         queriedAt: Instant,
@@ -379,6 +383,8 @@ private class FakeRepresentativeRepository(
     override fun existsByEmail(
         email: String,
     ): Boolean = error("Not used by code validation")
+
+    override fun findByEmail(email: String): Representative? = error("Not used by code validation")
 
     override fun findByKeycloakId(
         keycloakId: UUID,
