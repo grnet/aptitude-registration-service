@@ -25,6 +25,35 @@ data class Representative (
         require((orgInternalId == null) == (joinedAt == null)) {"Organization and joinedAt must either both exist or both be null"}
     }
 
+    fun verifyEmail(
+        verifiedAt: Instant,
+    ): Representative {
+        requireValidChangeTime(verifiedAt)
+
+        return copy(
+            emailVerified = true,
+            updatedAt = verifiedAt,
+            syncedAt = verifiedAt,
+        )
+    }
+
+    fun changeEmail(
+        newEmail: String,
+        changedAt: Instant,
+    ): Representative {
+        require(newEmail.isNotBlank()) {
+            "New email must not be blank"
+        }
+        requireValidChangeTime(changedAt)
+
+        return copy(
+            email = newEmail,
+            emailVerified = true,
+            updatedAt = changedAt,
+            syncedAt = changedAt,
+        )
+    }
+
     fun joinOrganization(
         orgInternalId: UUID,
         joinedAt: Instant,
@@ -38,6 +67,14 @@ data class Representative (
             joinedAt = joinedAt,
             updatedAt = joinedAt,
         )
+    }
+
+    private fun requireValidChangeTime(
+        changedAt: Instant,
+    ) {
+        require(!changedAt.isBefore(updatedAt)) {
+            "Representative change cannot happen before the previous update"
+        }
     }
 }
 
