@@ -1,6 +1,8 @@
 package com.example.wrpregistration
 
+import com.example.wrpregistration.application.record.ControlledRegistrationRecordService
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -21,6 +23,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 class RegistrationApplicationTests @Autowired constructor(
 	private val jdbcTemplate: JdbcTemplate,
 	private val mockMvc: MockMvc,
+	private val controlledRegistrationRecordService:
+		ControlledRegistrationRecordService,
 ) {
 
 	@Test
@@ -40,6 +44,11 @@ class RegistrationApplicationTests @Autowired constructor(
 		)
 
 		assertEquals(1, result)
+	}
+
+	@Test
+	fun `application context wires controlled record service`() {
+		assertNotNull(controlledRegistrationRecordService)
 	}
 
 	@Test
