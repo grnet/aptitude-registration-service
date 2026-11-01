@@ -210,6 +210,27 @@ class JdbcRegistrationApplicationRepository(
             }
             .list()
 
+
+    @Transactional(readOnly = true)
+    override fun findApplicationDataJson(
+        applicationId: UUID,
+        organizationInternalId: UUID
+    ): String? =
+        jdbcClient.sql(
+            """
+                SELECT COALESCE(data::text, '') AS data
+                FROM applications
+                WHERE id = :applicationId
+                    AND organization = :organizationInternalId
+            """.trimIndent(),
+        )
+            .param("applicationId", applicationId)
+            .param("organizationInternalId", organizationInternalId)
+            .query(String::class.java)
+            .optional()
+            .orElse(null)
+            ?.takeUnless { it.isEmpty() }
+
     @Transactional
     override fun create(
         newApplication: NewRegistrationApplication,

@@ -775,6 +775,11 @@ private class FakeRegistrationApplicationRepository(
         requestedHistoryOrganizationId = organizationInternalId
         return history
     }
+
+    override fun findApplicationDataJson(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): String? = null
 }
 
 private class FakePublishedRegistrationRecordRepository(

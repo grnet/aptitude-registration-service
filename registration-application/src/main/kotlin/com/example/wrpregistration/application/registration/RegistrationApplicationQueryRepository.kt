@@ -39,4 +39,9 @@ interface RegistrationApplicationQueryRepository {
         applicationId: UUID,
         organizationInternalId: UUID,
     ): List<ApplicationTransition>
+
+    fun findApplicationDataJson(
+        applicationId: UUID,
+        organizationInternalId: UUID,
+    ): String?
 }

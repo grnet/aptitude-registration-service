@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
+import tools.jackson.databind.json.JsonMapper
 
 @Testcontainers
 @SpringBootTest
@@ -34,6 +35,8 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         JdbcRegistrationApplicationRepository,
     private val jdbcTemplate: JdbcTemplate,
 ) {
+
+    private val jsonMapper = JsonMapper.builder().build()
 
     private val organizationInternalId = UUID.fromString(
         "13b573d1-8577-4c37-b3d3-c434bd40a28d",
@@ -289,6 +292,19 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
                 organizationInternalId = organizationInternalId,
             ),
         )
+
+        assertEquals(
+            jsonMapper.readTree(canonicalData),
+            jsonMapper.readTree(
+                checkNotNull(
+                    repository.findApplicationDataJson(
+                        applicationId = newApplicationId,
+                        organizationInternalId =
+                            organizationInternalId,
+                    ),
+                ),
+            ),
+        )
     }
 
     @Test
@@ -325,6 +341,47 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         assertEquals(targetRecordId, row["target_record"])
         assertNull(row["data"])
         assertNull(row["data_sha256"])
+
+        assertNull(
+            repository.findApplicationDataJson(
+                applicationId = newApplicationId,
+                organizationInternalId = organizationInternalId,
+            ),
+        )
+    }
+
+    @Test
+    fun `findApplicationDataJson hides data from different organization`() {
+        val newApplicationId = UUID.fromString(
+            "b93b27d8-f669-4ba5-ac50-a2ce986ac026",
+        )
+        val canonicalData =
+            "{\"identifier\":[{\"identifier\":\"wrp-private\"}]}"
+        val change = RegistrationApplication.create(
+            id = newApplicationId,
+            organizationInternalId = organizationInternalId,
+            intent = ApplicationIntent.CREATE,
+            wrpId = "wrp-private",
+            submittedByInternalId = representativeInternalId,
+            submittedByName = "Maria Example",
+            createdAt = createdAt,
+        )
+        repository.create(
+            NewRegistrationApplication(
+                stateChange = change,
+                targetRecordId = null,
+                canonicalDataJson = canonicalData,
+            ),
+        )
+
+        val result = repository.findApplicationDataJson(
+            applicationId = newApplicationId,
+            organizationInternalId = UUID.fromString(
+                "07512c1c-18db-43bc-9418-25cd73ef5712",
+            ),
+        )
+
+        assertNull(result)
     }
 
     @Test
