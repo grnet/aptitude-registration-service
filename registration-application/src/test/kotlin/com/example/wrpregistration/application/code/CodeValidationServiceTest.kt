@@ -338,6 +338,11 @@ private class FakeValidationCodeRepository(
         code: NewRegistrationValidationCode,
     ): Unit = error("Not used by code validation")
 
+    override fun findPendingEmailChange(
+        representativeInternalId: UUID,
+        queriedAt: Instant,
+    ): PendingEmailChange? = error("Not used by code validation")
+
     override fun findValidForUpdate(
         codeHashHex: String,
         validatedAt: Instant,

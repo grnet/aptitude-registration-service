@@ -2,6 +2,7 @@ package com.example.wrpregistration.application.representative
 
 import com.example.wrpregistration.application.code.GeneratedValidationCode
 import com.example.wrpregistration.application.code.NewRegistrationValidationCode
+import com.example.wrpregistration.application.code.PendingEmailChange
 import com.example.wrpregistration.application.code.PendingValidationCode
 import com.example.wrpregistration.application.code.ValidationCodeDelivery
 import com.example.wrpregistration.application.code.ValidationCodeGenerator
@@ -314,6 +315,11 @@ private class FakeValidationCodeRepository(
         events += "code.save"
         created = code
     }
+
+    override fun findPendingEmailChange(
+        representativeInternalId: UUID,
+        queriedAt: Instant,
+    ): PendingEmailChange? = error("Not used by registration")
 
     override fun findValidForUpdate(
         codeHashHex: String,

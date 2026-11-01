@@ -184,6 +184,78 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
     }
 
     @Test
+    fun `finds only the active pending email change for its representative`() {
+        val fixture = insertFixture()
+        insertCode(
+            fixture = fixture,
+            kind = "email_change",
+            hashHex = "10".repeat(32),
+            newEmail = "pending@example.com",
+        )
+        val usedRepresentativeId = insertRepresentative(
+            email = "used@example.com",
+        )
+        insertCode(
+            fixture = fixture.copy(
+                representativeId = usedRepresentativeId,
+            ),
+            kind = "email_change",
+            hashHex = "11".repeat(32),
+            newEmail = "used@example.com",
+            usedAt = createdAt.plusMinutes(30),
+        )
+        val supersededRepresentativeId = insertRepresentative(
+            email = "superseded@example.com",
+        )
+        insertCode(
+            fixture = fixture.copy(
+                representativeId = supersededRepresentativeId,
+            ),
+            kind = "email_change",
+            hashHex = "12".repeat(32),
+            newEmail = "superseded@example.com",
+            supersededAt = createdAt.plusMinutes(30),
+        )
+        val expiredRepresentativeId = insertRepresentative(
+            email = "expired@example.com",
+        )
+        insertCode(
+            fixture = fixture.copy(
+                representativeId = expiredRepresentativeId,
+            ),
+            kind = "email_change",
+            hashHex = "13".repeat(32),
+            newEmail = "expired@example.com",
+            expiresAt = createdAt.plusMinutes(30),
+        )
+
+        val pending = repository.findPendingEmailChange(
+            representativeInternalId = fixture.representativeId,
+            queriedAt = validatedAt.toInstant(),
+        )
+
+        assertEquals("pending@example.com", pending?.email)
+        assertNull(
+            repository.findPendingEmailChange(
+                representativeInternalId = usedRepresentativeId,
+                queriedAt = validatedAt.toInstant(),
+            ),
+        )
+        assertNull(
+            repository.findPendingEmailChange(
+                representativeInternalId = supersededRepresentativeId,
+                queriedAt = validatedAt.toInstant(),
+            ),
+        )
+        assertNull(
+            repository.findPendingEmailChange(
+                representativeInternalId = expiredRepresentativeId,
+                queriedAt = validatedAt.toInstant(),
+            ),
+        )
+    }
+
+    @Test
     fun `does not return used superseded expired or unknown codes`() {
         val fixture = insertFixture()
         insertCode(
@@ -309,7 +381,6 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
 
     private fun insertFixture(): CodeFixture {
         val organizationId = UUID.randomUUID()
-        val representativeId = UUID.randomUUID()
         jdbcTemplate.update(
             """
             INSERT INTO organizations (id, organization_id, name)
@@ -317,6 +388,19 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
             """.trimIndent(),
             organizationId,
         )
+        val representativeId = insertRepresentative(
+            email = "representative@example.com",
+        )
+        return CodeFixture(
+            representativeId = representativeId,
+            organizationId = organizationId,
+        )
+    }
+
+    private fun insertRepresentative(
+        email: String,
+    ): UUID {
+        val representativeId = UUID.randomUUID()
         jdbcTemplate.update(
             """
             INSERT INTO representatives (
@@ -326,15 +410,13 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
                 first_name,
                 last_name
             )
-            VALUES (?, ?, 'representative@example.com', 'Maria', 'Example')
+            VALUES (?, ?, ?, 'Maria', 'Example')
             """.trimIndent(),
             representativeId,
             UUID.randomUUID(),
+            email,
         )
-        return CodeFixture(
-            representativeId = representativeId,
-            organizationId = organizationId,
-        )
+        return representativeId
     }
 
     private fun insertCode(
