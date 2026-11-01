@@ -1,0 +1,142 @@
+package com.example.wrpregistration.infrastructure.identity
+
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.test.json.JsonCompareMode
+import org.springframework.test.web.client.MockRestServiceServer
+import org.springframework.test.web.client.match.MockRestRequestMatchers.content
+import org.springframework.test.web.client.match.MockRestRequestMatchers.header
+import org.springframework.test.web.client.match.MockRestRequestMatchers.method
+import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
+import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
+import org.springframework.web.client.RestClient
+
+class KeycloakRepresentativeIdentityProviderTest {
+
+    private lateinit var server: MockRestServiceServer
+    private lateinit var provider: KeycloakRepresentativeIdentityProvider
+    private var tokenRequests = 0
+
+    @BeforeEach
+    fun setUp() {
+        val builder = RestClient.builder()
+            .baseUrl("https://identity.example.org")
+        server = MockRestServiceServer.bindTo(builder).build()
+        provider = KeycloakRepresentativeIdentityProvider(
+            restClient = builder.build(),
+            realm = "wrp-registry",
+            accessTokenProvider = {
+                tokenRequests += 1
+                "admin-access-token"
+            },
+        )
+    }
+
+    @Test
+    fun `verifies current email through Keycloak Admin API`() {
+        val keycloakId = UUID.fromString(
+            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+        )
+        expectUserUpdate(
+            keycloakId = keycloakId,
+            expectedJson =
+                """
+                {
+                  "emailVerified": true
+                }
+                """.trimIndent(),
+        )
+
+        provider.verifyEmail(keycloakId)
+
+        server.verify()
+        assertEquals(1, tokenRequests)
+    }
+
+    @Test
+    fun `changes email and marks it verified through Keycloak Admin API`() {
+        val keycloakId = UUID.fromString(
+            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+        )
+        expectUserUpdate(
+            keycloakId = keycloakId,
+            expectedJson =
+                """
+                {
+                  "email": "new@example.com",
+                  "emailVerified": true
+                }
+                """.trimIndent(),
+        )
+
+        provider.changeVerifiedEmail(
+            representativeKeycloakId = keycloakId,
+            newEmail = "new@example.com",
+        )
+
+        server.verify()
+        assertEquals(1, tokenRequests)
+    }
+
+    @Test
+    fun `rejects blank new email before requesting token or HTTP call`() {
+        assertFailsWith<IllegalArgumentException> {
+            provider.changeVerifiedEmail(
+                representativeKeycloakId = UUID.randomUUID(),
+                newEmail = " ",
+            )
+        }
+
+        server.verify()
+        assertEquals(0, tokenRequests)
+    }
+
+    @Test
+    fun `rejects blank realm`() {
+        assertFailsWith<IllegalArgumentException> {
+            KeycloakRepresentativeIdentityProvider(
+                restClient = RestClient.create(),
+                realm = " ",
+                accessTokenProvider = { "unused" },
+            )
+        }
+    }
+
+    private fun expectUserUpdate(
+        keycloakId: UUID,
+        expectedJson: String,
+    ) {
+        server.expect(
+            requestTo(
+                "https://identity.example.org/admin/realms/" +
+                    "wrp-registry/users/$keycloakId",
+            ),
+        )
+            .andExpect(method(HttpMethod.PUT))
+            .andExpect(
+                header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer admin-access-token",
+                ),
+            )
+            .andExpect(
+                header(
+                    HttpHeaders.CONTENT_TYPE,
+                    MediaType.APPLICATION_JSON_VALUE,
+                ),
+            )
+            .andExpect(
+                content().json(
+                    expectedJson,
+                    JsonCompareMode.STRICT,
+                ),
+            )
+            .andRespond(withNoContent())
+    }
+}

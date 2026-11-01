@@ -1,0 +1,6 @@
+wrp:
+  keycloak-admin:
+    server-url: https://identity.test
+    realm: wrp-registry
+    client-id: wrp-registration-test
+    client-secret: test-secret
