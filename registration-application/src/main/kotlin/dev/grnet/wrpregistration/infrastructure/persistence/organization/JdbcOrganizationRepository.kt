@@ -26,6 +26,32 @@ class JdbcOrganizationRepository(
             """.trimIndent()
         ).param("orgId", orgId).query(Boolean::class.javaObjectType).single()
 
+    override fun findByInternalId(internalId: UUID): Organization? =
+        jdbcClient.sql(
+            """
+                SELECT
+                    id,
+                    organization_id,
+                    name,
+                    legal_name,
+                    street,
+                    city,
+                    postal_code,
+                    country,
+                    website,
+                    contact_email,
+                    created_at,
+                    updated_at
+                FROM organizations
+                WHERE id = :internalId
+            """.trimIndent(),
+        ).param(
+            "internalId", internalId
+        ).query {
+            resultSet, _ ->
+            mapOrganization(resultSet)
+        }.optional().orElse(null)
+
     override fun save(organization: Organization) {
         val affectedRows = jdbcClient.sql(
             """
@@ -129,34 +155,6 @@ class JdbcOrganizationRepository(
             "Expected to insert one Organization, but inserted $affectedRows"
         }
     }
-
-
-    override fun findByInternalId(internalId: UUID): Organization? =
-        jdbcClient.sql(
-            """
-                SELECT
-                    id,
-                    organization_id,
-                    name,
-                    legal_name,
-                    street,
-                    city,
-                    postal_code,
-                    country,
-                    website,
-                    contact_email,
-                    created_at,
-                    updated_at
-                FROM organizations
-                WHERE id = :internalId
-            """.trimIndent(),
-        ).param(
-            "internalId", internalId
-        ).query {
-            resultSet, _ ->
-            mapOrganization(resultSet)
-        }.optional().orElse(null)
-
 
     private fun mapOrganization(
         resultSet: ResultSet,
