@@ -55,3 +55,11 @@ kotlin {
 tasks.withType<Test> {
 	useJUnitPlatform()
 }
+
+sourceSets{
+	test {
+		resources {
+			srcDir("src/api")
+		}
+	}
+}
