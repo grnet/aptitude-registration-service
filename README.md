@@ -361,9 +361,6 @@ docker compose down
 The named PostgreSQL volume is preserved by this command. To deliberately
 remove all local database data, use `docker compose down --volumes`.
 
-See [NEXT_STEPS.md](NEXT_STEPS.md) for the deliberately deferred API and
-operational work.
-
 ## Main technology choices
 
 - Kotlin 2.3
