@@ -23,7 +23,7 @@ interface NotificationOutbox {
     fun failed(id: Long, lease: UUID, next: Instant, exhausted: Boolean)
 }
 
-interface NotificationDelivery {
+fun interface NotificationDelivery {
     fun send(email: String, subject: String, body: String)
 }
 
@@ -50,7 +50,8 @@ class NotificationDeliveryService (
             try {
                 delivery.send(item.email, item.subject, item.body)
             } catch (_: NotificationDeliveryFailure) {
-                outbox.failed(item.id, item.lease, clock.instant(), item.attempts>=maxAttempts)
+                val delay = Duration.ofSeconds(30L * (1L shl item.attempts.coerceAtMost(10)))
+                outbox.failed(item.id, item.lease, clock.instant().plus(delay), item.attempts>=maxAttempts)
                 continue
             }
             outbox.sent(item.id, item.lease, clock.instant())

@@ -38,6 +38,8 @@ wrp:
     realm: ${KEYCLOAK_ADMIN_REALM}
     client-id: ${KEYCLOAK_ADMIN_CLIENT_ID}
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+  notification:
+    enabled: true
 
   registration-mail:
     from-address: ${REGISTRATION_MAIL_FROM}
