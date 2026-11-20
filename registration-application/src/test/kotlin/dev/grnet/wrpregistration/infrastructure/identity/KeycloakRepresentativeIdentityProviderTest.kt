@@ -46,7 +46,7 @@ class KeycloakRepresentativeIdentityProviderTest {
     }
 
     @Test
-    fun `creates unverified representative with permanent password`() {
+    fun `creates disabled unverified representative with permanent password`() {
         val keycloakId = UUID.fromString(
             "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
         )
@@ -71,7 +71,7 @@ class KeycloakRepresentativeIdentityProviderTest {
                       "email": "representative@example.com",
                       "firstName": "Maria",
                       "lastName": "Example",
-                      "enabled": true,
+                      "enabled": false,
                       "emailVerified": false,
                       "credentials": [
                         {
@@ -135,7 +135,7 @@ class KeycloakRepresentativeIdentityProviderTest {
     }
 
     @Test
-    fun `verifies current email through Keycloak Admin API`() {
+    fun `verifies current email and enables the account through Keycloak Admin API`() {
         val keycloakId = UUID.fromString(
             "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
         )
@@ -144,12 +144,35 @@ class KeycloakRepresentativeIdentityProviderTest {
             expectedJson =
                 """
                 {
-                  "emailVerified": true
+                  "emailVerified": true,
+                  "enabled": true
                 }
                 """.trimIndent(),
         )
 
-        provider.verifyEmail(keycloakId)
+        provider.verifyEmail(keycloakId, accountEnabled = true)
+
+        server.verify()
+        assertEquals(1, tokenRequests)
+    }
+
+    @Test
+    fun `verifies email without enabling a deactivated account`() {
+        val keycloakId = UUID.fromString(
+            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+        )
+        expectUserUpdate(
+            keycloakId = keycloakId,
+            expectedJson =
+                """
+                {
+                  "emailVerified": true,
+                  "enabled": false
+                }
+                """.trimIndent(),
+        )
+
+        provider.verifyEmail(keycloakId, accountEnabled = false)
 
         server.verify()
         assertEquals(1, tokenRequests)

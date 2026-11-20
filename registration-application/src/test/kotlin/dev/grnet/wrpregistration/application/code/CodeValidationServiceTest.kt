@@ -38,6 +38,7 @@ class CodeValidationServiceTest {
             representative.keycloakID,
             fixture.identityProvider.verifiedKeycloakId,
         )
+        assertEquals(true, fixture.identityProvider.verifiedAccountEnabled)
         val saved = fixture.representativeRepository.savedRepresentative
         assertEquals(true, saved?.emailVerified)
         assertEquals(now, saved?.updatedAt)
@@ -53,6 +54,26 @@ class CodeValidationServiceTest {
             fixture.events,
         )
         assertCodeLookupAndConsumption(fixture)
+    }
+
+    @Test
+    fun `registration code does not enable a deactivated representative`() {
+        val deactivated = representative.copy(active = false)
+        val fixture = fixture(
+            pendingCode = code(ValidationCodeKind.REGISTRATION),
+            representative = deactivated,
+        )
+
+        fixture.service.validate(ValidateCodeCommand(RAW_CODE))
+
+        assertEquals(
+            deactivated.keycloakID,
+            fixture.identityProvider.verifiedKeycloakId,
+        )
+        assertEquals(false, fixture.identityProvider.verifiedAccountEnabled)
+        val saved = fixture.representativeRepository.savedRepresentative
+        assertEquals(true, saved?.emailVerified)
+        assertEquals(false, saved?.active)
     }
 
     @Test
@@ -415,6 +436,8 @@ private class FakeRepresentativeIdentityProvider(
 
     var verifiedKeycloakId: UUID? = null
         private set
+    var verifiedAccountEnabled: Boolean? = null
+        private set
     var changedEmail: Pair<UUID, String>? = null
         private set
 
@@ -424,9 +447,11 @@ private class FakeRepresentativeIdentityProvider(
 
     override fun verifyEmail(
         representativeKeycloakId: UUID,
+        accountEnabled: Boolean,
     ) {
         events += "identity.verify"
         verifiedKeycloakId = representativeKeycloakId
+        verifiedAccountEnabled = accountEnabled
     }
 
     override fun changeNames(
