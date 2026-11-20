@@ -34,6 +34,7 @@ class JdbcPublishedRegistrationRecordRepositoryTest @Autowired constructor(
     @BeforeEach
     fun prepareDatabase() {
         jdbcTemplate.update("DELETE FROM registration_records")
+        jdbcTemplate.update("DELETE FROM organization_domains")
         jdbcTemplate.update("DELETE FROM organizations")
 
         jdbcTemplate.update(

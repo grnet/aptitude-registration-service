@@ -37,7 +37,7 @@ class CodeSchemaTest @Autowired constructor(
     fun cleanDatabase() {
         jdbcTemplate.execute(
             """
-            TRUNCATE TABLE codes, representatives, organizations
+            TRUNCATE TABLE codes, representatives, organization_domains, organizations
             RESTART IDENTITY CASCADE
             """.trimIndent(),
         )

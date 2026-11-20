@@ -29,6 +29,7 @@ class JdbcOrganizationRepositoryTest @Autowired constructor(
     @BeforeEach
     fun cleanDatabase() {
         jdbcTemplate.update("DELETE FROM representatives")
+        jdbcTemplate.update("DELETE FROM organization_domains")
         jdbcTemplate.update("DELETE FROM organizations")
     }
 

@@ -2,7 +2,6 @@ package dev.grnet.wrpregistration.application.organization
 
 import dev.grnet.wrpregistration.application.audit.*
 import dev.grnet.wrpregistration.domain.organization.OrganizationListing
-import dev.grnet.wrpregistration.domain.organization.normalizeDomain
 import dev.grnet.wrpregistration.domain.organization.normalizeEmailDomain
 import java.time.Clock
 import java.util.UUID

@@ -22,7 +22,7 @@ class NotificationConfiguration {
 
     @Bean fun notificationDeliveryService(
         outbox: NotificationOutbox,
-        delivery: MailNotificationDelivery,
+        delivery: NotificationDelivery,
         clock: Clock,
         @Value("\${wrp.notification.lease:PT5M}") lease: Duration,
         @Value("\${wrp.notification.batch-size:1}") batch: Int,
