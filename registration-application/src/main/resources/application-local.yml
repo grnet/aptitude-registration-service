@@ -7,6 +7,7 @@ spring:
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
+    default-encoding: UTF-8
     properties:
       mail:
         smtp:
@@ -22,5 +23,8 @@ wrp:
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:local-development-only}
   notification:
     enabled: true
+    poll-ms: 1000
+    batch-size: 10
+    maximum-attempts: 8
   registration-mail:
     from-address: ${REGISTRATION_MAIL_FROM:no-reply@localhost}
