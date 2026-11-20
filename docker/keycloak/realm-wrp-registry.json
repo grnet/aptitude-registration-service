@@ -3,8 +3,18 @@
   "enabled": true,
   "displayName": "WRP Registry (local)",
   "registrationAllowed": false,
+  "resetPasswordAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@localhost",
+    "fromDisplayName": "WRP Registry Local",
+    "auth": false,
+    "starttls": false,
+    "ssl": false
+  },
   "clients": [
     {
       "clientId": "wrp-registration-service",
