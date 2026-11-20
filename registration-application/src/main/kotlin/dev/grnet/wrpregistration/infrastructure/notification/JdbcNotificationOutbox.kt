@@ -20,7 +20,7 @@ class JdbcNotificationOutbox(private val jdbc: NamedParameterJdbcTemplate): Noti
         )
         jdbc.update(
             """
-                UPDATE notifications n SET finished_at=:now,body='',last_error='code_unavailable´,
+                UPDATE notifications n SET finished_at=:now,body='',last_error='code_unavailable',
                     lease_token=NULL,lease_until=NULL
                 WHERE finished_at IS NULL AND code IS NOT NULL
                   AND EXISTS(SELECT 1 FROM codes c WHERE c.id=n.code
