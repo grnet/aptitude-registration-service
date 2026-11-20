@@ -1,0 +1,27 @@
+meta {
+  name: Read registration code from Mailpit
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{mailpitUrl}}/api/v1/message/{{mailMessageId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  mailMessageId: n1UveCn-YCCCN-3WLYhAcPf8UJKPQRx4EaSBiDPunlk
+}
+
+tests {
+  test("registration code is extracted from the email", function () {
+    const body = res.getBody();
+    const text = body.Text || body.text || "";
+    const match = text.match(/validate your registration:\s*([^\s]+)/i);
+  
+    expect(res.getStatus()).to.equal(200);
+    expect(match, "registration code was not found in Mailpit message text").to.not.equal(null);
+    bru.setVar("registrationCode", match[1]);
+  });
+}

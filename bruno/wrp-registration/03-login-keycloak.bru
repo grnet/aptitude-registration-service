@@ -1,0 +1,31 @@
+meta {
+  name: Login through local Keycloak
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{keycloakUrl}}/realms/wrp-registry/protocol/openid-connect/token
+  body: formUrlEncoded
+  auth: none
+}
+
+headers {
+  Content-Type: application/x-www-form-urlencoded
+}
+
+body:form-urlencoded {
+  grant_type: password
+  client_id: wrp-local-cli
+  username: {{email}}
+  password: {{password}}
+}
+
+tests {
+  test("Keycloak returns an access token", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.access_token).to.be.a("string").and.not.be.empty;
+    bru.setVar("accessToken", body.access_token);
+  });
+}

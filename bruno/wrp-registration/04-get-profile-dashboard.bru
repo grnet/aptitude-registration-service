@@ -1,0 +1,15 @@
+meta {
+  name: Get profile and dashboard aggregate
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{appUrl}}/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

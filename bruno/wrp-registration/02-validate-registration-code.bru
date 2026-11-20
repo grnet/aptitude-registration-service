@@ -1,0 +1,21 @@
+meta {
+  name: Validate registration code
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{appUrl}}/codes/validate
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "{{registrationCode}}"
+  }
+}

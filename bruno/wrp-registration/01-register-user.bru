@@ -1,0 +1,37 @@
+meta {
+  name: Register user
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{appUrl}}/representatives
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+script:pre-request {
+    const runId = Date.now().toString();
+    bru.setVar("email", `bruno-user+${runId}@grnet.gr`);
+    bru.setVar("organizationId", `org-bruno-${runId}`);
+    bru.setVar("wrpId", `wrp-bruno-${runId}`);
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "firstName": "{{firstName}}",
+    "lastName": "{{lastName}}",
+    "password": "{{password}}"
+  }
+}
+
+tests {
+    test("registration is accepted", function () {
+        expect(res.getStatus()).to.equal(202);
+    });
+}

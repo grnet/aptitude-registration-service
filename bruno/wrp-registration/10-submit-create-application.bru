@@ -1,0 +1,47 @@
+meta {
+  name: Submit create registration application
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{appUrl}}/organization/applications
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "intent": "create",
+    "wrpId": "{{wrpId}}",
+    "data": {
+      "identifier": [
+        {
+          "identifier": "{{wrpId}}"
+        }
+      ],
+      "legalName": "Bruno Test WRP"
+    }
+  }
+}
+
+tests {
+  test("create application is submitted and its ID is saved", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(201);
+    expect(body.id).to.be.a("string").and.not.be.empty;
+    expect(body.intent).to.equal("create");
+    expect(body.state).to.equal("pending");
+    expect(body.wrpId).to.equal(bru.getVar("wrpId"));
+    expect(body.history).to.be.an("array").with.lengthOf(1);
+    bru.setVar("applicationId", body.id);
+  });
+}
