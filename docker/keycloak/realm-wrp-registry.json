@@ -7,13 +7,15 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "smtpServer": {
-    "host": "mailpit",
-    "port": "1025",
-    "from": "no-reply@localhost",
-    "fromDisplayName": "WRP Registry Local",
-    "auth": false,
-    "starttls": false,
-    "ssl": false
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT}",
+    "from": "${REGISTRATION_MAIL_FROM}",
+    "fromDisplayName": "WRP Registry",
+    "user": "${SMTP_USERNAME}",
+    "password": "${SMTP_PASSWORD}",
+    "auth": "${SMTP_AUTH}",
+    "starttls": "${SMTP_STARTTLS_ENABLED}",
+    "ssl": "${SMTP_SSL_ENABLED}"
   },
   "clients": [
     {

@@ -25,6 +25,15 @@ services:
       KC_HOSTNAME: localhost
       KC_HOSTNAME_PORT: 8081
       KEYCLOAK_SERVICE_CLIENT_SECRET: ${KEYCLOAK_SERVICE_CLIENT_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: "${SMTP_AUTH:-false}"
+      SMTP_STARTTLS_ENABLED: "${SMTP_STARTTLS_ENABLED:-false}"
+      SMTP_STARTTLS_REQUIRED: "${SMTP_STARTTLS_REQUIRED:-false}"
+      SMTP_SSL_ENABLED: "${SMTP_SSL_ENABLED:-false}"
+      REGISTRATION_MAIL_FROM: ${REGISTRATION_MAIL_FROM:-no-reply@localhost}
     ports:
       - "8081:8080"
     volumes:
@@ -44,9 +53,15 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
-      REGISTRATION_MAIL_FROM: ${REGISTRATION_MAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: "${SMTP_AUTH:-false}"
+      SMTP_STARTTLS_ENABLED: "${SMTP_STARTTLS_ENABLED:-false}"
+      SMTP_STARTTLS_REQUIRED: "${SMTP_STARTTLS_REQUIRED:-false}"
+      SMTP_SSL_ENABLED: "${SMTP_SSL_ENABLED:-false}"
+      REGISTRATION_MAIL_FROM: ${REGISTRATION_MAIL_FROM:-no-reply@localhost}
       OIDC_ISSUER_URI: http://localhost:8081/realms/wrp-registry
       OIDC_JWK_SET_URI: http://keycloak:8080/realms/wrp-registry/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_SERVER_URL: http://keycloak:8080
