@@ -68,6 +68,7 @@ class JdbcRegistrationApplicationRepositoryTest @Autowired constructor(
         jdbcTemplate.update("DELETE FROM applications")
         jdbcTemplate.update("DELETE FROM registration_records")
         jdbcTemplate.update("DELETE FROM representatives")
+        jdbcTemplate.update("DELETE FROM organization_domains")
         jdbcTemplate.update("DELETE FROM organizations")
 
         insertOrganization()
