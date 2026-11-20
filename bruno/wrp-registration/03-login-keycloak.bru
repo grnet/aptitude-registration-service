@@ -1,0 +1,22 @@
+meta {
+  name: Login through local Keycloak
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{keycloakUrl}}/realms/wrp-registry/protocol/openid-connect/token
+  body: formUrlEncoded
+  auth: none
+}
+
+headers {
+  Content-Type: application/x-www-form-urlencoded
+}
+
+body:form-urlencoded {
+  grant_type: password
+  client_id: wrp-local-cli
+  username: {{email}}
+  password: {{password}}
+}

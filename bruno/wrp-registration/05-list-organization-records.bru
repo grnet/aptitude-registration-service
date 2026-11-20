@@ -1,0 +1,15 @@
+meta {
+  name: List organization WRP records
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{appUrl}}/organization/records?limit=50&offset=0
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

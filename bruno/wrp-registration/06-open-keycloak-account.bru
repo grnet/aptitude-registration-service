@@ -1,0 +1,11 @@
+meta {
+  name: Password reset entry point
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{keycloakUrl}}/realms/wrp-registry/account/
+  body: none
+  auth: none
+}
