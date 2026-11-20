@@ -37,8 +37,17 @@ interface RepresentativeIdentityProvider {
         identity: NewRepresentativeIdentity,
     ): UUID
 
+    /**
+     * Marks the current email as verified in the identity provider.
+     *
+     * [accountEnabled] decides whether the account can log in afterwards.
+     * It must be false when the registrar has deactivated the
+     * Representative, so that verifying the email never reopens a
+     * deactivated account.
+     */
     fun verifyEmail(
         representativeKeycloakId: UUID,
+        accountEnabled: Boolean,
     )
 
     fun changeNames(

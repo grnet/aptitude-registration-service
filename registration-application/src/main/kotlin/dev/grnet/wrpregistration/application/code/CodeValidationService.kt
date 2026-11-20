@@ -123,7 +123,8 @@ class CodeValidationService(
         validatedAt: Instant,
     ): CodeValidationResult {
         representativeIdentityProvider.verifyEmail(
-            representative.keycloakID,
+            representativeKeycloakId = representative.keycloakID,
+            accountEnabled = representative.active,
         )
 
         representativeRepository.save(

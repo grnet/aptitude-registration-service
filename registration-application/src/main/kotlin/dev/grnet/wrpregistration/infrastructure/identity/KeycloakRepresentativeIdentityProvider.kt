@@ -78,10 +78,13 @@ class KeycloakRepresentativeIdentityProvider(
 
     override fun verifyEmail(
         representativeKeycloakId: UUID,
+        accountEnabled: Boolean,
     ) {
         updateUser(
             representativeKeycloakId = representativeKeycloakId,
-            request = EmailVerificationUpdate(),
+            request = EmailVerificationUpdate(
+                enabled = accountEnabled,
+            ),
         )
     }
 
@@ -144,6 +147,7 @@ class KeycloakRepresentativeIdentityProvider(
 }
 
 private data class EmailVerificationUpdate(
+    val enabled: Boolean,
     val emailVerified: Boolean = true,
 )
 
@@ -162,7 +166,7 @@ private data class KeycloakUserCreation(
     val email: String,
     val firstName: String,
     val lastName: String,
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val emailVerified: Boolean = false,
     val credentials: List<KeycloakPasswordCredential>,
 )

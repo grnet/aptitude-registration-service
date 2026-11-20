@@ -286,6 +286,7 @@ private class FakeRepresentativeIdentityProvider(
 
     override fun verifyEmail(
         representativeKeycloakId: UUID,
+        accountEnabled: Boolean,
     ): Unit = error("Not used by registration")
 
     override fun changeNames(
