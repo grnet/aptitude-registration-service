@@ -10,21 +10,24 @@ spring:
           jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8081/realms/wrp-registry/protocol/openid-connect/certs}
 
   mail:
-    host: ${SMTP_HOST}
-    port: ${SMTP_PORT:587}
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
     properties:
       mail:
         smtp:
-          auth: ${SMTP_AUTH:true}
+          auth: ${SMTP_AUTH:false}
           starttls:
-            enable: ${SMTP_STARTTLS_ENABLED:true}
-            required: ${SMTP_STARTTLS_REQUIRED:true}
+            enable: ${SMTP_STARTTLS_ENABLED:false}
+            required: ${SMTP_STARTTLS_REQUIRED:false}
           ssl:
             enable: ${SMTP_SSL_ENABLED:false}
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -37,12 +40,12 @@ management:
 
 wrp:
   keycloak-admin:
-    server-url: ${KEYCLOAK_ADMIN_SERVER_URL}
-    realm: ${KEYCLOAK_ADMIN_REALM}
-    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID}
-    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+    server-url: ${KEYCLOAK_ADMIN_SERVER_URL:https://identity.test}
+    realm: ${KEYCLOAK_ADMIN_REALM:wrp-registry}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:wrp-registration-test}
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:test-secret}
   notification:
     enabled: true
 
   registration-mail:
-    from-address: ${REGISTRATION_MAIL_FROM}
+    from-address: ${REGISTRATION_MAIL_FROM:no-reply@test.example}

@@ -1,33 +1,29 @@
 package dev.grnet.wrpregistration.presentation.error
 
-import dev.grnet.wrpregistration.application.organization.OrganizationAlreadyInUse
-import dev.grnet.wrpregistration.application.organization.RepresentativeNotInOrganization
-import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
-import dev.grnet.wrpregistration.application.organization.InvalidOrganizationUpdate
-import dev.grnet.wrpregistration.presentation.organization.InvalidOrganizationPatch
-import dev.grnet.wrpregistration.application.registration.ApplicationAccessDenied
-import dev.grnet.wrpregistration.application.registration.RegistrationApplicationNotFound
-import dev.grnet.wrpregistration.application.registration.RegistrationApplicationNotPending
-import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
-import dev.grnet.wrpregistration.application.registration.PublishedRegistrationRecordNotFound
-import dev.grnet.wrpregistration.application.registration.RegistrationApplicationIdentifierMismatch
-import dev.grnet.wrpregistration.application.registration.RegistrationRecordAlreadyPublished
-import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
-import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
-import dev.grnet.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import dev.grnet.wrpregistration.application.code.InvalidValidationCode
-import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
-import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.application.invitation.InvitedRepresentativeAlreadyInOrganization
 import dev.grnet.wrpregistration.application.invitation.InvitedRepresentativeNotFound
 import dev.grnet.wrpregistration.application.invitation.InviterNotInOrganization
+import dev.grnet.wrpregistration.application.organization.InvalidOrganizationUpdate
+import dev.grnet.wrpregistration.application.organization.OrganizationAlreadyInUse
+import dev.grnet.wrpregistration.application.organization.RepresentativeNotInOrganization
+import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
+import dev.grnet.wrpregistration.application.registration.*
 import dev.grnet.wrpregistration.application.representative.InvalidRepresentativeUpdate
+import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessDenied
+import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
+import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
+import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+import dev.grnet.wrpregistration.presentation.organization.InvalidOrganizationPatch
 import dev.grnet.wrpregistration.presentation.profile.InvalidRepresentativePatch
-import java.net.URI
+import dev.grnet.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
+import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
+import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import java.net.URI
 
 @RestControllerAdvice
 class ApiExceptionHandler {
@@ -298,6 +294,16 @@ class ApiExceptionHandler {
                 "The validation code is invalid, expired, " +
                         "already used, or otherwise unavailable.",
         )
+
+    @ExceptionHandler(OrganizationReadAccessDenied::class)
+    fun handleOrganizationReadAccessDenied(
+        exception: OrganizationReadAccessDenied
+    ): ProblemDetail = createProblem(
+        status = HttpStatus.FORBIDDEN,
+        typeUri = "urn:problem:organization-read-access-denied",
+        title = "Organization Read Access Denied",
+        detail = "Active verified organization membership is required",
+    )
 
     private fun createProblem(
         status: HttpStatus,

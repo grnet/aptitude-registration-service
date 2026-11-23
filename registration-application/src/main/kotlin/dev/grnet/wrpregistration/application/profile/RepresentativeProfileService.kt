@@ -7,14 +7,15 @@ import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordQueryRepository
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQuery
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQueryRepository
-import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
+import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessPolicy
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
+import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
-import java.time.Clock
-import java.util.UUID
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.util.*
 
 data class RepresentativeProfile(
     val representative: Representative,
@@ -34,12 +35,17 @@ class RepresentativeProfileService(
     private val controlledRecordQueryRepository:
         ControlledRegistrationRecordQueryRepository,
     private val clock: Clock = Clock.systemUTC(),
+    private val organizationReadAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
 ) {
 
     fun getProfile(
         representativeKeycloakId: UUID,
     ): RepresentativeProfile {
         val representative = findRepresentative(representativeKeycloakId)
+        if (representative.orgInternalId != null){
+            organizationReadAccessPolicy.requireAccess(representative)
+        }
+
         val pendingEmail = validationCodeRepository
             .findPendingEmailChange(
                 representativeInternalId = representative.internalID,

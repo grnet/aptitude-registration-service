@@ -1,8 +1,9 @@
 package dev.grnet.wrpregistration.application.record
 
+import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessPolicy
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
-import java.util.UUID
 import org.springframework.transaction.annotation.Transactional
+import java.util.*
 
 data class ListControlledRegistrationRecordsQuery(
     val representativeKeycloakId: UUID,
@@ -15,6 +16,7 @@ class ControlledRegistrationRecordService(
     private val recordQueryRepository:
     ControlledRegistrationRecordQueryRepository,
     private val representativeRepository: RepresentativeRepository,
+    private val readAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
 ) {
 
     @Transactional(readOnly = true)
@@ -34,6 +36,8 @@ class ControlledRegistrationRecordService(
                 ?: throw ControlledRegistrationRecordAccessDenied(
                     query.representativeKeycloakId,
                 )
+
+        readAccessPolicy.requireAccess(representative)
 
         return recordQueryRepository.findAll(
             ControlledRegistrationRecordQuery(
