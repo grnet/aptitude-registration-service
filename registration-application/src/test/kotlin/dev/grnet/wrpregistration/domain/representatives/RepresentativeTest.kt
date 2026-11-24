@@ -1,5 +1,6 @@
 package dev.grnet.wrpregistration.domain.representatives
 
+import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -7,10 +8,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class RepresentativeTest {
-
     @Test
     fun `registration email can be verified`() {
         val representative = createRepresentative()
@@ -34,10 +33,11 @@ class RepresentativeTest {
         val representative = createRepresentative()
         val changedAt = Instant.parse("2026-10-18T11:00:00Z")
 
-        val changedRepresentative = representative.changeEmail(
-            newEmail = "new@example.com",
-            changedAt = changedAt,
-        )
+        val changedRepresentative =
+            representative.changeEmail(
+                newEmail = "new@example.com",
+                changedAt = changedAt,
+            )
 
         assertEquals(
             "representative@example.com",
@@ -115,13 +115,14 @@ class RepresentativeTest {
 
         val exception =
             assertFailsWith<
-                    RepresentativeAlreadyToOrganization
-                    > {
+                RepresentativeAlreadyToOrganization,
+            > {
                 representative.joinOrganization(
                     orgInternalId = secondOrganizationId,
-                    joinedAt = Instant.parse(
-                        "2026-10-18T13:00:00Z",
-                    ),
+                    joinedAt =
+                        Instant.parse(
+                            "2026-10-18T13:00:00Z",
+                        ),
                 )
             }
 
@@ -143,9 +144,10 @@ class RepresentativeTest {
         assertFailsWith<IllegalArgumentException> {
             createRepresentative(
                 orgInternalId = null,
-                joinedAt = Instant.parse(
-                    "2026-10-18T12:00:00Z",
-                ),
+                joinedAt =
+                    Instant.parse(
+                        "2026-10-18T12:00:00Z",
+                    ),
             )
         }
     }

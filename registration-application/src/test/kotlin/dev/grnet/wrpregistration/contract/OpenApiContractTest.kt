@@ -1,10 +1,10 @@
 package dev.grnet.wrpregistration.contract
 
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
 
 class OpenApiContractTest {
     private val mapper = JsonMapper.builder().build()
@@ -41,11 +41,12 @@ class OpenApiContractTest {
     }
 
     private fun loadDocument(): JsonNode {
-        val resource = requireNotNull(
-            javaClass.classLoader.getResourceAsStream("openapi.json"),
-        ) {
-            "OpenAPI contract resource openapi.json was not found in the proper location"
-        }
+        val resource =
+            requireNotNull(
+                javaClass.classLoader.getResourceAsStream("openapi.json"),
+            ) {
+                "OpenAPI contract resource openapi.json was not found in the proper location"
+            }
 
         return resource.use(mapper::readTree)
     }

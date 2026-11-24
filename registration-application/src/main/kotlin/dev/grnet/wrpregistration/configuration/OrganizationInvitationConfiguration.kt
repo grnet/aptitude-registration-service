@@ -10,7 +10,6 @@ import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
 class OrganizationInvitationConfiguration {
-
     @Bean
     fun organizationInvitationService(
         representativeRepository: RepresentativeRepository,

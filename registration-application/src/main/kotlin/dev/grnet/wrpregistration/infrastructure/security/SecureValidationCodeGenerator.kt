@@ -11,21 +11,22 @@ import java.util.HexFormat
 class SecureValidationCodeGenerator(
     private val secureRandom: SecureRandom = SecureRandom(),
 ) : ValidationCodeGenerator {
-
     override fun generate(): GeneratedValidationCode {
         val randomBytes = ByteArray(CODE_BYTES)
         secureRandom.nextBytes(randomBytes)
 
-        val value = Base64
-            .getUrlEncoder()
-            .withoutPadding()
-            .encodeToString(randomBytes)
+        val value =
+            Base64
+                .getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes)
 
-        val hash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(
-                value.toByteArray(StandardCharsets.UTF_8),
-            )
+        val hash =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(
+                    value.toByteArray(StandardCharsets.UTF_8),
+                )
 
         return GeneratedValidationCode(
             value = value,

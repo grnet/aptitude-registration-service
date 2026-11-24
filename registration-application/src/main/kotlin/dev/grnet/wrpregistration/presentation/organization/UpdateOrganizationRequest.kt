@@ -3,12 +3,10 @@ package dev.grnet.wrpregistration.presentation.organization
 import dev.grnet.wrpregistration.application.organization.AddressUpdate
 import dev.grnet.wrpregistration.application.organization.FieldUpdate
 import dev.grnet.wrpregistration.application.organization.UpdateOrganizationCommand
-import java.util.UUID
 import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
 
-internal fun ObjectNode.toUpdateOrganizationCommand(
-    representativeKeycloakId: UUID,
-): UpdateOrganizationCommand {
+internal fun ObjectNode.toUpdateOrganizationCommand(representativeKeycloakId: UUID): UpdateOrganizationCommand {
     if (isEmpty) {
         throw InvalidOrganizationPatch(
             "Patch must contain at least one field",
@@ -26,16 +24,14 @@ internal fun ObjectNode.toUpdateOrganizationCommand(
     )
 }
 
-
-private fun ObjectNode.stringUpdate(
-    fieldName: String
-): FieldUpdate<String> {
+private fun ObjectNode.stringUpdate(fieldName: String): FieldUpdate<String> {
     val value = get(fieldName) ?: return FieldUpdate.Unchanged
 
-    if (value.isNull)
+    if (value.isNull) {
         return FieldUpdate.Clear
+    }
 
-    if (!value.isString){
+    if (!value.isString) {
         throw InvalidOrganizationPatch(
             "Field '$fieldName' must be a string or null",
         )
@@ -44,17 +40,14 @@ private fun ObjectNode.stringUpdate(
     return FieldUpdate.Set(value = value.stringValue())
 }
 
-
-private fun ObjectNode.addressUpdate(
-    addressField: String
-): FieldUpdate<AddressUpdate> {
+private fun ObjectNode.addressUpdate(addressField: String): FieldUpdate<AddressUpdate> {
     val value = get(addressField) ?: return FieldUpdate.Unchanged
 
     if (value.isNull) {
         return FieldUpdate.Clear
     }
 
-    if (!value.isObject){
+    if (!value.isObject) {
         throw InvalidOrganizationPatch(
             "Field '$addressField' must be an AddressUpdate object or null",
         )
@@ -68,13 +61,11 @@ private fun ObjectNode.addressUpdate(
             city = address.stringUpdate("city"),
             postalCode = address.stringUpdate("postalCode"),
             country = address.stringUpdate("country"),
-        )
+        ),
     )
 }
 
-private fun ObjectNode.nonEmptyStringUpdate(
-    fieldName: String,
-): FieldUpdate<String> {
+private fun ObjectNode.nonEmptyStringUpdate(fieldName: String): FieldUpdate<String> {
     val update = stringUpdate(fieldName)
 
     if (
@@ -88,7 +79,6 @@ private fun ObjectNode.nonEmptyStringUpdate(
 
     return update
 }
-
 
 class InvalidOrganizationPatch(
     val reason: String,

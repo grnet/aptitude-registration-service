@@ -1,18 +1,18 @@
 package dev.grnet.wrpregistration.domain.registration
 
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import org.junit.jupiter.api.Test
 
 class ApplicationStateTest {
-
     @Test
     fun `pending can transition to every final state`() {
-        val finalStates = setOf(
-            ApplicationState.ACCEPTED,
-            ApplicationState.REJECTED,
-            ApplicationState.WITHDRAWN,
-        )
+        val finalStates =
+            setOf(
+                ApplicationState.ACCEPTED,
+                ApplicationState.REJECTED,
+                ApplicationState.WITHDRAWN,
+            )
 
         finalStates.forEach { target ->
             val result = ApplicationState.PENDING.transitionTo(target)
@@ -36,11 +36,12 @@ class ApplicationStateTest {
 
     @Test
     fun `final states cannot transition again`() {
-        val finalStates = setOf(
-            ApplicationState.ACCEPTED,
-            ApplicationState.REJECTED,
-            ApplicationState.WITHDRAWN,
-        )
+        val finalStates =
+            setOf(
+                ApplicationState.ACCEPTED,
+                ApplicationState.REJECTED,
+                ApplicationState.WITHDRAWN,
+            )
 
         finalStates.forEach { current ->
             ApplicationState.entries.forEach { target ->

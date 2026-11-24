@@ -134,23 +134,16 @@ data class PendingEmailChange(
 }
 
 interface ValidationCodeRepository {
-
     /**
      * Stores a new registration code. Any earlier registration code of
      * the same Representative that is still unused is superseded, so
      * that only the newest code can be validated.
      */
-    fun createRegistration(
-        code: NewRegistrationValidationCode,
-    )
+    fun createRegistration(code: NewRegistrationValidationCode)
 
-    fun replaceEmailChange(
-        code: NewEmailChangeValidationCode,
-    )
+    fun replaceEmailChange(code: NewEmailChangeValidationCode)
 
-    fun createInvitation(
-        code: NewInvitationValidationCode,
-    )
+    fun createInvitation(code: NewInvitationValidationCode)
 
     fun findPendingEmailChange(
         representativeInternalId: UUID,

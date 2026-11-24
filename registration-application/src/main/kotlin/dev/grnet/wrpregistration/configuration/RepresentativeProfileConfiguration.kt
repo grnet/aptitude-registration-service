@@ -11,15 +11,13 @@ import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
 class RepresentativeProfileConfiguration {
-
     @Bean
     fun representativeProfileService(
         representativeRepository: RepresentativeRepository,
         validationCodeRepository: ValidationCodeRepository,
         organizationRepository: OrganizationRepository,
         applicationQueryRepository: RegistrationApplicationQueryRepository,
-        controlledRecordQueryRepository:
-            ControlledRegistrationRecordQueryRepository,
+        controlledRecordQueryRepository: ControlledRegistrationRecordQueryRepository,
     ): RepresentativeProfileService =
         RepresentativeProfileService(
             representativeRepository = representativeRepository,

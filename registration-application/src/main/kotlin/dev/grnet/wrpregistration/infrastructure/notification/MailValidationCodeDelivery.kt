@@ -8,7 +8,6 @@ class MailValidationCodeDelivery(
     private val mailSender: JavaMailSender,
     private val fromAddress: String,
 ) : ValidationCodeDelivery {
-
     init {
         require(fromAddress.isNotBlank()) {
             "Validation-code sender address must not be blank"
@@ -64,19 +63,20 @@ class MailValidationCodeDelivery(
             "Registration code must not be blank"
         }
 
-        val message = SimpleMailMessage().apply {
-            from = fromAddress
-            setTo(email)
-            this.subject = subject
-            text =
-                """
-                Use the following code to $purpose:
+        val message =
+            SimpleMailMessage().apply {
+                from = fromAddress
+                setTo(email)
+                this.subject = subject
+                text =
+                    """
+                    Use the following code to $purpose:
 
-                $rawCode
+                    $rawCode
 
-                This code expires in 2 days.
-                """.trimIndent()
-        }
+                    This code expires in 2 days.
+                    """.trimIndent()
+            }
 
         mailSender.send(message)
     }

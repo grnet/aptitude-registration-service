@@ -12,43 +12,34 @@ import org.springframework.security.web.SecurityFilterChain
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 class SecurityConfiguration {
-
     @Bean
-    fun securityFilterChain(
-        http: HttpSecurity,
-    ): SecurityFilterChain {
+    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
             .csrf { csrf ->
                 csrf.disable()
-            }
-            .sessionManagement { sessions ->
+            }.sessionManagement { sessions ->
                 sessions.sessionCreationPolicy(
                     SessionCreationPolicy.STATELESS,
                 )
-            }
-            .authorizeHttpRequests { authorization ->
+            }.authorizeHttpRequests { authorization ->
                 authorization
                     .requestMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
-                    )
-                    .permitAll()
+                    ).permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
                         "/api/v1/wrp",
                         "/api/v1/wrp/**",
-                    )
-                    .permitAll()
+                    ).permitAll()
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/users",
                         "/api/v1/codes/validate",
-                    )
-                    .permitAll()
+                    ).permitAll()
                     .anyRequest()
                     .authenticated()
-            }
-            .oauth2ResourceServer { resourceServer ->
+            }.oauth2ResourceServer { resourceServer ->
                 resourceServer.jwt(
                     Customizer.withDefaults(),
                 )

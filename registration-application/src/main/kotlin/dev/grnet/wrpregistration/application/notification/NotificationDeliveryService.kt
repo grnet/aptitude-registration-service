@@ -5,7 +5,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-
 class PendingNotification(
     val id: Long,
     val lease: UUID,
@@ -13,25 +12,45 @@ class PendingNotification(
     val subject: String,
     val body: String,
     val attempts: Int,
-){
+) {
     override fun toString(): String = "Pending Notification(id=$id)"
 }
 
 interface NotificationOutbox {
-    fun claim(now: Instant, lease: UUID, until: Instant, limit: Int): List<PendingNotification>
-    fun sent(id: Long, lease: UUID, now: Instant)
-    fun failed(id: Long, lease: UUID, next: Instant, exhausted: Boolean)
+    fun claim(
+        now: Instant,
+        lease: UUID,
+        until: Instant,
+        limit: Int,
+    ): List<PendingNotification>
+
+    fun sent(
+        id: Long,
+        lease: UUID,
+        now: Instant,
+    )
+
+    fun failed(
+        id: Long,
+        lease: UUID,
+        next: Instant,
+        exhausted: Boolean,
+    )
 }
 
 fun interface NotificationDelivery {
-    fun send(email: String, subject: String, body: String)
+    fun send(
+        email: String,
+        subject: String,
+        body: String,
+    )
 }
 
-class NotificationDeliveryFailure(cause: Throwable): RuntimeException("Mail delivery failed", cause)
+class NotificationDeliveryFailure(
+    cause: Throwable,
+) : RuntimeException("Mail delivery failed", cause)
 
-
-
-class NotificationDeliveryService (
+class NotificationDeliveryService(
     private val outbox: NotificationOutbox,
     private val delivery: NotificationDelivery,
     private val clock: Clock,
@@ -44,14 +63,15 @@ class NotificationDeliveryService (
         require(!leaseDuration.isNegative && !leaseDuration.isZero)
         require(batchSize in 1..100 && maxAttempts in 1..20)
     }
+
     fun deliverBatch() {
         val now = clock.instant()
-        for (item in outbox.claim(now, id(), now.plus(leaseDuration), batchSize)){
+        for (item in outbox.claim(now, id(), now.plus(leaseDuration), batchSize)) {
             try {
                 delivery.send(item.email, item.subject, item.body)
             } catch (_: NotificationDeliveryFailure) {
                 val delay = Duration.ofSeconds(30L * (1L shl item.attempts.coerceAtMost(10)))
-                outbox.failed(item.id, item.lease, clock.instant().plus(delay), item.attempts>=maxAttempts)
+                outbox.failed(item.id, item.lease, clock.instant().plus(delay), item.attempts >= maxAttempts)
                 continue
             }
             outbox.sent(item.id, item.lease, clock.instant())

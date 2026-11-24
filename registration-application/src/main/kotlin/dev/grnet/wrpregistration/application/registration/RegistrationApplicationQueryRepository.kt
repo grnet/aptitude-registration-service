@@ -2,17 +2,17 @@ package dev.grnet.wrpregistration.application.registration
 
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
-import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
+import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import java.util.UUID
 
-data class RegistrationApplicationQuery (
+data class RegistrationApplicationQuery(
     val organizationInternalId: UUID,
     val state: ApplicationState? = null,
     val intent: ApplicationIntent? = null,
     val limit: Int = 50,
     val offset: Int = 0,
-){
+) {
     init {
         require(limit in 1..200) {
             "Limit must be between 1 and 200"
@@ -31,9 +31,7 @@ data class RegistrationApplicationPage(
 )
 
 interface RegistrationApplicationQueryRepository {
-    fun findAll(
-        query: RegistrationApplicationQuery,
-    ): RegistrationApplicationPage
+    fun findAll(query: RegistrationApplicationQuery): RegistrationApplicationPage
 
     fun findApplicationHistory(
         applicationId: UUID,

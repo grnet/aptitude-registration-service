@@ -10,9 +10,7 @@ data class InviteRepresentativeRequest(
     @field:NotBlank
     val email: String,
 ) {
-    fun toCommand(
-        inviterKeycloakId: UUID,
-    ): InviteRepresentativeCommand =
+    fun toCommand(inviterKeycloakId: UUID): InviteRepresentativeCommand =
         InviteRepresentativeCommand(
             inviterKeycloakId = inviterKeycloakId,
             email = email,

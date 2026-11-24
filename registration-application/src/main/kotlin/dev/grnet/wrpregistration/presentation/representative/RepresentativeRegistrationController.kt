@@ -17,17 +17,13 @@ data class RepresentativeRegistrationRequest(
     @field:NotBlank
     @field:Email
     val email: String,
-
     @field:NotBlank
     val firstName: String,
-
     @field:NotBlank
     val lastName: String,
-
     @field:NotBlank
     val password: String,
 ) {
-
     fun toCommand(): RegisterRepresentativeCommand =
         RegisterRepresentativeCommand(
             email = email,
@@ -40,10 +36,8 @@ data class RepresentativeRegistrationRequest(
 @RestController
 @RequestMapping("/api/v1/users")
 class RepresentativeRegistrationController(
-    private val registrationService:
-        RepresentativeRegistrationService,
+    private val registrationService: RepresentativeRegistrationService,
 ) {
-
     @PostMapping(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
     )

@@ -3,12 +3,13 @@ package dev.grnet.wrpregistration.application.organization
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.organization.Organization
-import dev.grnet.wrpregistration.domain.representatives.Representative
 import dev.grnet.wrpregistration.domain.organization.PostalAddress
+import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
+
 @Transactional
 class OrganizationService(
     private val organizationRepository: OrganizationRepository,
@@ -23,10 +24,11 @@ class OrganizationService(
         val now = clock.instant()
         val organization = buildOrganization(command, now)
 
-        val joinedRepresentative = representative.joinOrganization(
-            orgInternalId = organization.internalId,
-            joinedAt = now,
-        )
+        val joinedRepresentative =
+            representative.joinOrganization(
+                orgInternalId = organization.internalId,
+                joinedAt = now,
+            )
 
         organizationRepository.save(organization)
         representativeRepository.save(joinedRepresentative)
@@ -34,24 +36,23 @@ class OrganizationService(
         return organization
     }
 
-    fun update(
-        command: UpdateOrganizationCommand
-    ): OrganizationDetails{
+    fun update(command: UpdateOrganizationCommand): OrganizationDetails {
         val representative = findRepresentative(command.representativeKeycloakId)
         val orgInternalId = organizationIdFromRepresentative(representative)
         val organization = findOrganization(orgInternalId)
 
-        val updatedOrg = organization.updateDetails(
-            organizationId = resolveRequiredField(update = command.orgId, currentValue = organization.organizationId, fieldName = "id"),
-            name = resolveRequiredField(update= command.name, currentValue = organization.name, fieldName = "name"),
-            legalName = resolveOptionalField(update=command.legalName, currentValue = organization.legalName),
-            address = resolveAddress(update = command.address, currentValue = organization.address),
-            website = resolveOptionalField(update = command.website, currentValue = organization.website),
-            contactEmail = resolveOptionalField(update = command.contactEmail, currentValue = organization.contactEmail),
-            updatedAt = clock.instant()
-        )
+        val updatedOrg =
+            organization.updateDetails(
+                organizationId = resolveRequiredField(update = command.orgId, currentValue = organization.organizationId, fieldName = "id"),
+                name = resolveRequiredField(update = command.name, currentValue = organization.name, fieldName = "name"),
+                legalName = resolveOptionalField(update = command.legalName, currentValue = organization.legalName),
+                address = resolveAddress(update = command.address, currentValue = organization.address),
+                website = resolveOptionalField(update = command.website, currentValue = organization.website),
+                contactEmail = resolveOptionalField(update = command.contactEmail, currentValue = organization.contactEmail),
+                updatedAt = clock.instant(),
+            )
 
-        if (updatedOrg.organizationId != organization.organizationId){
+        if (updatedOrg.organizationId != organization.organizationId) {
             ensureOrganizationDoesNotExist(updatedOrg.organizationId)
         }
 
@@ -59,10 +60,9 @@ class OrganizationService(
 
         return loadOrganizationDetails(updatedOrg)
     }
+
     @Transactional(readOnly = true)
-    fun getOrgDetailsForRepresentative(
-        representativeKeycloakId: UUID,
-    ): OrganizationDetails {
+    fun getOrgDetailsForRepresentative(representativeKeycloakId: UUID): OrganizationDetails {
         val representative = findRepresentative(representativeKeycloakId)
         val organizationInternalId = organizationIdFromRepresentative(representative)
 
@@ -75,17 +75,13 @@ class OrganizationService(
         representativeRepository.findByKeycloakId(keycloakId)
             ?: throw RepresentativeNotFound(keycloakId)
 
-    private fun findOrganization(
-        internalId: UUID
-    ): Organization =
+    private fun findOrganization(internalId: UUID): Organization =
         checkNotNull(organizationRepository.findByInternalId(internalId)) {
             "Representative references missing Organization $internalId"
         }
-    private fun organizationIdFromRepresentative(
-        representative: Representative,
-    ): UUID =
-        representative.orgInternalId ?: throw RepresentativeNotInOrganization(representative.keycloakID)
 
+    private fun organizationIdFromRepresentative(representative: Representative): UUID =
+        representative.orgInternalId ?: throw RepresentativeNotInOrganization(representative.keycloakID)
 
     private fun ensureOrganizationDoesNotExist(orgId: String) {
         if (organizationRepository.exists(orgId)) {
@@ -146,7 +142,7 @@ class OrganizationService(
         update: FieldUpdate<AddressUpdate>,
         currentValue: PostalAddress?,
     ): PostalAddress? =
-        when (update){
+        when (update) {
             FieldUpdate.Unchanged ->
                 currentValue
 
@@ -158,30 +154,28 @@ class OrganizationService(
                     street = resolveOptionalField(update = update.value.street, currentValue = currentValue?.street),
                     city = resolveOptionalField(update = update.value.city, currentValue = currentValue?.city),
                     postalCode = resolveOptionalField(update = update.value.postalCode, currentValue = currentValue?.postalCode),
-                    country = resolveOptionalField(update = update.value.country, currentValue = currentValue?.country)
+                    country = resolveOptionalField(update = update.value.country, currentValue = currentValue?.country),
                 )
         }
 
-    private fun loadOrganizationDetails(
-        organization: Organization
-    ): OrganizationDetails =
+    private fun loadOrganizationDetails(organization: Organization): OrganizationDetails =
         OrganizationDetails(
             organization = organization,
-            members = representativeRepository.findRepresentativesByOrganizationId(orgInternalId = organization.internalId)
+            members = representativeRepository.findRepresentativesByOrganizationId(orgInternalId = organization.internalId),
         )
 }
 
 class OrganizationAlreadyInUse(
     val orgId: String,
 ) : RuntimeException(
-    "Organization ID $orgId is already in use",
-)
+        "Organization ID $orgId is already in use",
+    )
 
 class RepresentativeNotInOrganization(
     val representativeId: UUID,
-): RuntimeException(
-    "Representative $representativeId does not belong to any Organization"
-)
+) : RuntimeException(
+        "Representative $representativeId does not belong to any Organization",
+    )
 
 class InvalidOrganizationUpdate(
     val reason: String,

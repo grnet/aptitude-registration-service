@@ -29,10 +29,8 @@ data class RegistrationMailProperties(
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RegistrationMailProperties::class)
 class RepresentativeRegistrationConfiguration {
-
     @Bean
-    fun validationCodeGenerator(): ValidationCodeGenerator =
-        SecureValidationCodeGenerator()
+    fun validationCodeGenerator(): ValidationCodeGenerator = SecureValidationCodeGenerator()
 
     @Bean
     fun validationCodeDelivery(
@@ -47,8 +45,7 @@ class RepresentativeRegistrationConfiguration {
     @Bean
     fun representativeRegistrationService(
         representativeRepository: RepresentativeRepository,
-        representativeIdentityProvider:
-            RepresentativeIdentityProvider,
+        representativeIdentityProvider: RepresentativeIdentityProvider,
         validationCodeGenerator: ValidationCodeGenerator,
         validationCodeRepository: ValidationCodeRepository,
         validationCodeDelivery: ValidationCodeDelivery,
@@ -56,7 +53,7 @@ class RepresentativeRegistrationConfiguration {
         RepresentativeRegistrationService(
             representativeRepository = representativeRepository,
             representativeIdentityProvider =
-                representativeIdentityProvider,
+            representativeIdentityProvider,
             validationCodeGenerator = validationCodeGenerator,
             validationCodeRepository = validationCodeRepository,
             validationCodeDelivery = validationCodeDelivery,
@@ -65,8 +62,7 @@ class RepresentativeRegistrationConfiguration {
     @Bean
     fun representativeUpdateService(
         representativeRepository: RepresentativeRepository,
-        representativeIdentityProvider:
-            RepresentativeIdentityProvider,
+        representativeIdentityProvider: RepresentativeIdentityProvider,
         validationCodeGenerator: ValidationCodeGenerator,
         validationCodeRepository: ValidationCodeRepository,
         validationCodeDelivery: ValidationCodeDelivery,
@@ -74,7 +70,7 @@ class RepresentativeRegistrationConfiguration {
         RepresentativeUpdateService(
             representativeRepository = representativeRepository,
             representativeIdentityProvider =
-                representativeIdentityProvider,
+            representativeIdentityProvider,
             validationCodeGenerator = validationCodeGenerator,
             validationCodeRepository = validationCodeRepository,
             validationCodeDelivery = validationCodeDelivery,

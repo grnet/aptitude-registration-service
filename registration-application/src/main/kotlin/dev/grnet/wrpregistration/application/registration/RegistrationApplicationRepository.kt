@@ -1,11 +1,10 @@
 package dev.grnet.wrpregistration.application.registration
 
-import dev.grnet.wrpregistration.domain.registration.ApplicationStateChange
-import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
+import dev.grnet.wrpregistration.domain.registration.ApplicationStateChange
+import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import java.util.UUID
-
 
 data class NewRegistrationApplication(
     val stateChange: ApplicationStateChange,
@@ -59,17 +58,14 @@ data class NewRegistrationApplication(
         }
     }
 }
-interface RegistrationApplicationRepository {
 
-    fun create(
-        newApplication: NewRegistrationApplication,
-    )
+interface RegistrationApplicationRepository {
+    fun create(newApplication: NewRegistrationApplication)
+
     fun findByIdForOrganization(
         applicationId: UUID,
         organizationInternalId: UUID,
     ): RegistrationApplication?
 
-    fun applyStateChange(
-        change: ApplicationStateChange
-    ): Boolean
+    fun applyStateChange(change: ApplicationStateChange): Boolean
 }

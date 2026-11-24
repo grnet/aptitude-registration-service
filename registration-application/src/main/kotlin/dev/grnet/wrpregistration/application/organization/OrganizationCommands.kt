@@ -16,12 +16,11 @@ data class OrganizationCommands(
 sealed interface FieldUpdate<out T> {
     data object Unchanged : FieldUpdate<Nothing>
 
-    data class Set<T> (
+    data class Set<T>(
         val value: T,
     ) : FieldUpdate<T>
 
     data object Clear : FieldUpdate<Nothing>
-
 }
 
 data class UpdateOrganizationCommand(

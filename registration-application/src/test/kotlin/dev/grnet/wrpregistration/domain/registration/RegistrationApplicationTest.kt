@@ -1,13 +1,12 @@
 package dev.grnet.wrpregistration.domain.registration
 
+import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import org.junit.jupiter.api.Test
 
 class RegistrationApplicationTest {
-
     private val createdAt =
         Instant.parse("2026-10-30T08:00:00Z")
 
@@ -16,9 +15,10 @@ class RegistrationApplicationTest {
 
     private val representativeActor =
         ApplicationTransitionActor.Representative(
-            internalId = UUID.fromString(
-                "461d58bc-830d-45ad-b81d-e060fb545135",
-            ),
+            internalId =
+                UUID.fromString(
+                    "461d58bc-830d-45ad-b81d-e060fb545135",
+                ),
         )
 
     @Test
@@ -27,10 +27,11 @@ class RegistrationApplicationTest {
         val withdrawnAt =
             Instant.parse("2026-10-30T10:00:00Z")
 
-        val change = application.withdraw(
-            withdrawnAt = withdrawnAt,
-            actor = representativeActor,
-        )
+        val change =
+            application.withdraw(
+                withdrawnAt = withdrawnAt,
+                actor = representativeActor,
+            )
         val result = change.application
 
         assertEquals(
@@ -60,15 +61,17 @@ class RegistrationApplicationTest {
 
     @Test
     fun `final application cannot be withdrawn`() {
-        val application = application(
-            state = ApplicationState.ACCEPTED,
-        )
+        val application =
+            application(
+                state = ApplicationState.ACCEPTED,
+            )
 
         assertFailsWith<InvalidApplicationStateTransition> {
             application.withdraw(
-                withdrawnAt = Instant.parse(
-                    "2026-10-30T10:00:00Z",
-                ),
+                withdrawnAt =
+                    Instant.parse(
+                        "2026-10-30T10:00:00Z",
+                    ),
                 actor = representativeActor,
             )
         }
@@ -78,14 +81,16 @@ class RegistrationApplicationTest {
     fun `withdrawal time cannot be before last update`() {
         val application = application()
 
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application.withdraw(
-                withdrawnAt = Instant.parse(
-                    "2026-10-30T08:30:00Z",
-                ),
-                actor = representativeActor,
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application.withdraw(
+                    withdrawnAt =
+                        Instant.parse(
+                            "2026-10-30T08:30:00Z",
+                        ),
+                    actor = representativeActor,
+                )
+            }
 
         assertEquals(
             "Withdrawal time cannot be before the last update",
@@ -95,9 +100,10 @@ class RegistrationApplicationTest {
 
     @Test
     fun `WRP ID cannot be empty`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application(wrpId = "")
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application(wrpId = "")
+            }
 
         assertEquals(
             "WRP ID must not be empty",
@@ -107,9 +113,10 @@ class RegistrationApplicationTest {
 
     @Test
     fun `submitted-by name cannot be empty`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application(submittedByName = "")
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application(submittedByName = "")
+            }
 
         assertEquals(
             "Submitted-by name must not be empty",
@@ -119,12 +126,13 @@ class RegistrationApplicationTest {
 
     @Test
     fun `updated time cannot be before creation time`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application(
-                createdAt = updatedAt,
-                updatedAt = createdAt,
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application(
+                    createdAt = updatedAt,
+                    updatedAt = createdAt,
+                )
+            }
 
         assertEquals(
             "Updated time cannot be before creation time",
@@ -134,12 +142,13 @@ class RegistrationApplicationTest {
 
     @Test
     fun `rejected application requires rejection reason`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application(
-                state = ApplicationState.REJECTED,
-                rejectionReason = null,
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application(
+                    state = ApplicationState.REJECTED,
+                    rejectionReason = null,
+                )
+            }
 
         assertEquals(
             "Rejection reason must exist only for rejected applications",
@@ -149,12 +158,13 @@ class RegistrationApplicationTest {
 
     @Test
     fun `non-rejected application cannot have rejection reason`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            application(
-                state = ApplicationState.PENDING,
-                rejectionReason = "Not applicable",
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application(
+                    state = ApplicationState.PENDING,
+                    rejectionReason = "Not applicable",
+                )
+            }
 
         assertEquals(
             "Rejection reason must exist only for rejected applications",
@@ -164,25 +174,29 @@ class RegistrationApplicationTest {
 
     @Test
     fun `create produces pending application and initial transition`() {
-        val applicationId = UUID.fromString(
-            "5f789f81-0066-43ef-b753-eb872a97f165",
-        )
-        val organizationInternalId = UUID.fromString(
-            "13b573d1-8577-4c37-b3d3-c434bd40a28d",
-        )
-        val submittedByInternalId = UUID.fromString(
-            "461d58bc-830d-45ad-b81d-e060fb545135",
-        )
+        val applicationId =
+            UUID.fromString(
+                "5f789f81-0066-43ef-b753-eb872a97f165",
+            )
+        val organizationInternalId =
+            UUID.fromString(
+                "13b573d1-8577-4c37-b3d3-c434bd40a28d",
+            )
+        val submittedByInternalId =
+            UUID.fromString(
+                "461d58bc-830d-45ad-b81d-e060fb545135",
+            )
 
-        val change = RegistrationApplication.create(
-            id = applicationId,
-            organizationInternalId = organizationInternalId,
-            intent = ApplicationIntent.CREATE,
-            wrpId = "wrp-acme",
-            submittedByInternalId = submittedByInternalId,
-            submittedByName = "Maria Example",
-            createdAt = createdAt,
-        )
+        val change =
+            RegistrationApplication.create(
+                id = applicationId,
+                organizationInternalId = organizationInternalId,
+                intent = ApplicationIntent.CREATE,
+                wrpId = "wrp-acme",
+                submittedByInternalId = submittedByInternalId,
+                submittedByName = "Maria Example",
+                createdAt = createdAt,
+            )
 
         val application = change.application
         val transition = change.transition
@@ -219,14 +233,15 @@ class RegistrationApplicationTest {
 
     @Test
     fun `initial transition must target pending state`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            ApplicationTransition(
-                from = null,
-                to = ApplicationState.ACCEPTED,
-                at = createdAt,
-                actor = representativeActor,
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                ApplicationTransition(
+                    from = null,
+                    to = ApplicationState.ACCEPTED,
+                    at = createdAt,
+                    actor = representativeActor,
+                )
+            }
 
         assertEquals(
             "Initial transition must create a pending application",
@@ -236,11 +251,12 @@ class RegistrationApplicationTest {
 
     @Test
     fun `registrar actor requires name`() {
-        val exception = assertFailsWith<IllegalArgumentException> {
-            ApplicationTransitionActor.Registrar(
-                name = "",
-            )
-        }
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                ApplicationTransitionActor.Registrar(
+                    name = "",
+                )
+            }
 
         assertEquals(
             "Registrar name must not be empty",
@@ -257,18 +273,21 @@ class RegistrationApplicationTest {
         updatedAt: Instant = this.updatedAt,
     ): RegistrationApplication =
         RegistrationApplication(
-            id = UUID.fromString(
-                "5f789f81-0066-43ef-b753-eb872a97f165",
-            ),
-            organizationInternalId = UUID.fromString(
-                "13b573d1-8577-4c37-b3d3-c434bd40a28d",
-            ),
+            id =
+                UUID.fromString(
+                    "5f789f81-0066-43ef-b753-eb872a97f165",
+                ),
+            organizationInternalId =
+                UUID.fromString(
+                    "13b573d1-8577-4c37-b3d3-c434bd40a28d",
+                ),
             intent = ApplicationIntent.CREATE,
             state = state,
             wrpId = wrpId,
-            submittedByInternalId = UUID.fromString(
-                "461d58bc-830d-45ad-b81d-e060fb545135",
-            ),
+            submittedByInternalId =
+                UUID.fromString(
+                    "461d58bc-830d-45ad-b81d-e060fb545135",
+                ),
             submittedByName = submittedByName,
             rejectionReason = rejectionReason,
             createdAt = createdAt,

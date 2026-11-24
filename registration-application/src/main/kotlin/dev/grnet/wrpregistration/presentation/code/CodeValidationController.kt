@@ -1,10 +1,10 @@
 package dev.grnet.wrpregistration.presentation.code
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.code.CodeValidationResult
 import dev.grnet.wrpregistration.application.code.CodeValidationService
 import dev.grnet.wrpregistration.application.code.ValidateCodeCommand
 import dev.grnet.wrpregistration.application.code.ValidationCodeKind
-import com.fasterxml.jackson.annotation.JsonInclude
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -17,26 +17,23 @@ data class ValidateCodeRequest(
 
 data class CodeValidationResponse(
     val kind: String,
-
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val organizationId: String? = null,
 ) {
     companion object {
-
-        fun from(
-            result: CodeValidationResult,
-        ): CodeValidationResponse =
+        fun from(result: CodeValidationResult): CodeValidationResponse =
             CodeValidationResponse(
-                kind = when (result.kind) {
-                    ValidationCodeKind.REGISTRATION ->
-                        "registration"
+                kind =
+                    when (result.kind) {
+                        ValidationCodeKind.REGISTRATION ->
+                            "registration"
 
-                    ValidationCodeKind.EMAIL_CHANGE ->
-                        "emailChange"
+                        ValidationCodeKind.EMAIL_CHANGE ->
+                            "emailChange"
 
-                    ValidationCodeKind.INVITATION ->
-                        "invitation"
-                },
+                        ValidationCodeKind.INVITATION ->
+                            "invitation"
+                    },
                 organizationId = result.organizationId,
             )
     }
@@ -47,7 +44,6 @@ data class CodeValidationResponse(
 class CodeValidationController(
     private val codeValidationService: CodeValidationService,
 ) {
-
     @PostMapping(
         path = ["/validate"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
@@ -56,11 +52,12 @@ class CodeValidationController(
     fun validateCode(
         @RequestBody request: ValidateCodeRequest,
     ): CodeValidationResponse {
-        val result = codeValidationService.validate(
-            ValidateCodeCommand(
-                code = request.code,
-            ),
-        )
+        val result =
+            codeValidationService.validate(
+                ValidateCodeCommand(
+                    code = request.code,
+                ),
+            )
 
         return CodeValidationResponse.from(result)
     }

@@ -5,10 +5,10 @@ import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import org.springframework.transaction.annotation.Transactional
 
 class RegisterRepresentativeCommand(
     val email: String,
@@ -42,15 +42,13 @@ class RegisterRepresentativeCommand(
 @Transactional
 class RepresentativeRegistrationService(
     private val representativeRepository: RepresentativeRepository,
-    private val representativeIdentityProvider:
-        RepresentativeIdentityProvider,
+    private val representativeIdentityProvider: RepresentativeIdentityProvider,
     private val validationCodeGenerator: ValidationCodeGenerator,
     private val validationCodeRepository: ValidationCodeRepository,
     private val validationCodeDelivery: ValidationCodeDelivery,
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
-
     /**
      * Registers a Representative, or replaces a registration that has
      * not been completed yet.
@@ -61,9 +59,7 @@ class RepresentativeRegistrationService(
      * registered again: names and password are replaced, the previous
      * code is invalidated and a new code is emailed.
      */
-    fun register(
-        command: RegisterRepresentativeCommand,
-    ) {
+    fun register(command: RegisterRepresentativeCommand) {
         val existing = representativeRepository.findByEmail(command.email)
         if (existing == null) {
             registerNew(command)
@@ -81,13 +77,14 @@ class RepresentativeRegistrationService(
     ) {
         // Lock the row so that concurrent re-registrations of the same
         // email address cannot leave two valid codes behind.
-        val representative = checkNotNull(
-            representativeRepository.findByInternalIdForUpdate(
-                existing.internalID,
-            ),
-        ) {
-            "Representative ${existing.internalID} disappeared during registration"
-        }
+        val representative =
+            checkNotNull(
+                representativeRepository.findByInternalIdForUpdate(
+                    existing.internalID,
+                ),
+            ) {
+                "Representative ${existing.internalID} disappeared during registration"
+            }
         if (representative.emailVerified) {
             throw RepresentativeEmailAlreadyExists(command.email)
         }
@@ -118,10 +115,11 @@ class RepresentativeRegistrationService(
                 representativeInternalId = representative.internalID,
                 codeHashHex = generatedCode.hashHex,
                 createdAt = replacedAt,
-                expiresAt = replacedAt.plus(
-                    CODE_VALIDITY_DAYS,
-                    ChronoUnit.DAYS,
-                ),
+                expiresAt =
+                    replacedAt.plus(
+                        CODE_VALIDITY_DAYS,
+                        ChronoUnit.DAYS,
+                    ),
             ),
         )
 
@@ -131,9 +129,7 @@ class RepresentativeRegistrationService(
         )
     }
 
-    private fun registerNew(
-        command: RegisterRepresentativeCommand,
-    ) {
+    private fun registerNew(command: RegisterRepresentativeCommand) {
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
@@ -168,13 +164,14 @@ class RepresentativeRegistrationService(
             NewRegistrationValidationCode(
                 id = validationCodeId,
                 representativeInternalId =
-                    representativeInternalId,
+                representativeInternalId,
                 codeHashHex = generatedCode.hashHex,
                 createdAt = registeredAt,
-                expiresAt = registeredAt.plus(
-                    CODE_VALIDITY_DAYS,
-                    ChronoUnit.DAYS,
-                ),
+                expiresAt =
+                    registeredAt.plus(
+                        CODE_VALIDITY_DAYS,
+                        ChronoUnit.DAYS,
+                    ),
             ),
         )
 
@@ -192,5 +189,5 @@ class RepresentativeRegistrationService(
 class RepresentativeEmailAlreadyExists(
     val email: String,
 ) : RuntimeException(
-    "A Representative with email $email already exists",
-)
+        "A Representative with email $email already exists",
+    )

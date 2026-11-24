@@ -2,13 +2,11 @@ package dev.grnet.wrpregistration.presentation.registration
 
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationData
 import dev.grnet.wrpregistration.application.registration.SubmitRegistrationApplicationCommand
-import java.util.UUID
 import tools.jackson.databind.JsonNode
+import java.util.UUID
 
 fun interface RegistrationApplicationJsonCanonicalizer {
-    fun canonicalize(
-        value: JsonNode,
-    ): String
+    fun canonicalize(value: JsonNode): String
 }
 
 fun SubmitRegistrationApplicationRequest.toCommand(
@@ -25,7 +23,7 @@ fun SubmitRegistrationApplicationRequest.toCommand(
         is CreateRegistrationApplicationRequest ->
             SubmitRegistrationApplicationCommand.Create(
                 representativeKeycloakId =
-                    representativeKeycloakId,
+                representativeKeycloakId,
                 wrpId = wrpId,
                 data = data.toApplicationData(canonicalizer),
             )
@@ -33,7 +31,7 @@ fun SubmitRegistrationApplicationRequest.toCommand(
         is EditRegistrationApplicationRequest ->
             SubmitRegistrationApplicationCommand.Edit(
                 representativeKeycloakId =
-                    representativeKeycloakId,
+                representativeKeycloakId,
                 wrpId = wrpId,
                 data = data.toApplicationData(canonicalizer),
             )
@@ -47,16 +45,14 @@ fun SubmitRegistrationApplicationRequest.toCommand(
 
             SubmitRegistrationApplicationCommand.Revoke(
                 representativeKeycloakId =
-                    representativeKeycloakId,
+                representativeKeycloakId,
                 wrpId = wrpId,
             )
         }
     }
 }
 
-private fun JsonNode.toApplicationData(
-    canonicalizer: RegistrationApplicationJsonCanonicalizer,
-): RegistrationApplicationData {
+private fun JsonNode.toApplicationData(canonicalizer: RegistrationApplicationJsonCanonicalizer): RegistrationApplicationData {
     if (!isObject) {
         throw InvalidRegistrationApplicationRequest(
             "Application data must be a JSON object",
@@ -71,21 +67,24 @@ private fun JsonNode.toApplicationData(
         )
     }
 
-    val identifiers = identifierArray.values().map { identifierNode ->
-        val identifier = identifierNode.get("identifier")
+    val identifiers =
+        identifierArray
+            .values()
+            .map { identifierNode ->
+                val identifier = identifierNode.get("identifier")
 
-        if (
-            identifier == null ||
-            !identifier.isString ||
-            identifier.asString().isBlank()
-        ) {
-            throw InvalidRegistrationApplicationRequest(
-                "Each identifier entry must contain a non-blank identifier",
-            )
-        }
+                if (
+                    identifier == null ||
+                    !identifier.isString ||
+                    identifier.asString().isBlank()
+                ) {
+                    throw InvalidRegistrationApplicationRequest(
+                        "Each identifier entry must contain a non-blank identifier",
+                    )
+                }
 
-        identifier.asString()
-    }.toSet()
+                identifier.asString()
+            }.toSet()
 
     if (identifiers.isEmpty()) {
         throw InvalidRegistrationApplicationRequest(

@@ -32,10 +32,7 @@ class NewRepresentativeIdentity(
 }
 
 interface RepresentativeIdentityProvider {
-
-    fun createUnverifiedRepresentative(
-        identity: NewRepresentativeIdentity,
-    ): UUID
+    fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID
 
     /**
      * Replaces the names and password of a Representative whose

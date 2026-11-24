@@ -4,12 +4,12 @@ import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.springframework.transaction.annotation.Transactional
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.util.HexFormat
-import org.springframework.transaction.annotation.Transactional
 
 data class ValidateCodeCommand(
     val code: String,
@@ -33,31 +33,29 @@ data class CodeValidationResult(
 class CodeValidationService(
     private val validationCodeRepository: ValidationCodeRepository,
     private val representativeRepository: RepresentativeRepository,
-    private val representativeIdentityProvider:
-        RepresentativeIdentityProvider,
+    private val representativeIdentityProvider: RepresentativeIdentityProvider,
     private val organizationRepository: OrganizationRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-
-    fun validate(
-        command: ValidateCodeCommand,
-    ): CodeValidationResult {
+    fun validate(command: ValidateCodeCommand): CodeValidationResult {
         if (command.code.isBlank()) {
             throw InvalidValidationCode()
         }
 
         val validatedAt = clock.instant()
-        val code = findValidCode(
-            rawCode = command.code,
-            validatedAt = validatedAt,
-        )
+        val code =
+            findValidCode(
+                rawCode = command.code,
+                validatedAt = validatedAt,
+            )
         val representative = findRepresentative(code)
 
-        val result = applyCodeAction(
-            code = code,
-            representative = representative,
-            validatedAt = validatedAt,
-        )
+        val result =
+            applyCodeAction(
+                code = code,
+                representative = representative,
+                validatedAt = validatedAt,
+            )
 
         check(
             validationCodeRepository.markUsed(
@@ -80,9 +78,7 @@ class CodeValidationService(
             validatedAt = validatedAt,
         ) ?: throw InvalidValidationCode()
 
-    private fun findRepresentative(
-        code: PendingValidationCode,
-    ): Representative =
+    private fun findRepresentative(code: PendingValidationCode): Representative =
         checkNotNull(
             representativeRepository.findByInternalIdForUpdate(
                 code.representativeInternalId,
@@ -141,9 +137,10 @@ class CodeValidationService(
         representative: Representative,
         validatedAt: Instant,
     ): CodeValidationResult {
-        val newEmail = checkNotNull(code.newEmail) {
-            "Email-change code does not contain a new email"
-        }
+        val newEmail =
+            checkNotNull(code.newEmail) {
+                "Email-change code does not contain a new email"
+            }
 
         representativeIdentityProvider.changeVerifiedEmail(
             representativeKeycloakId = representative.keycloakID,
@@ -172,13 +169,14 @@ class CodeValidationService(
                 "Invitation code does not contain an Organization"
             }
 
-        val organization = checkNotNull(
-            organizationRepository.findByInternalId(
-                organizationInternalId,
-            ),
-        ) {
-            "Invitation code references a missing Organization"
-        }
+        val organization =
+            checkNotNull(
+                organizationRepository.findByInternalId(
+                    organizationInternalId,
+                ),
+            ) {
+                "Invitation code references a missing Organization"
+            }
 
         representativeRepository.save(
             representative.joinOrganization(
@@ -193,18 +191,16 @@ class CodeValidationService(
         )
     }
 
-    private fun sha256Hex(
-        rawCode: String,
-    ): String {
-        val digest = MessageDigest
-            .getInstance("SHA-256")
-            .digest(
-                rawCode.toByteArray(StandardCharsets.UTF_8),
-            )
+    private fun sha256Hex(rawCode: String): String {
+        val digest =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(
+                    rawCode.toByteArray(StandardCharsets.UTF_8),
+                )
 
         return HexFormat.of().formatHex(digest)
     }
 }
 
-class InvalidValidationCode :
-    RuntimeException("The validation code is invalid or unavailable")
+class InvalidValidationCode : RuntimeException("The validation code is invalid or unavailable")

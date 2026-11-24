@@ -12,7 +12,7 @@ data class Organization(
     val website: String? = null,
     val contactEmail: String? = null,
     val createdAt: Instant,
-    val updatedAt: Instant
+    val updatedAt: Instant,
 ) {
     init {
         require(organizationId.isNotEmpty()) { "Organization id must not be empty" }
@@ -39,14 +39,12 @@ data class Organization(
         )
 }
 
-
 data class PostalAddress(
     val street: String? = null,
     val city: String? = null,
     val postalCode: String? = null,
     val country: String? = null,
 ) {
-
     init {
         require(country == null || COUNTRY_FORMAT.matches(country)) {
             "Country code must contain exactly two uppercase letters"
