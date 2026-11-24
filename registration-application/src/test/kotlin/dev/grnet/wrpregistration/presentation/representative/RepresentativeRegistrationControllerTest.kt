@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @Import(
     SecurityConfiguration::class,
     ApiExceptionHandler::class,
+    RegistrationRequestExceptionHandler::class,
 )
 class RepresentativeRegistrationControllerTest @Autowired constructor(
     private val mockMvc: MockMvc,
@@ -33,7 +34,7 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
     @Test
     fun `accepts public representative registration without a response body`() {
         mockMvc.perform(
-            post("/api/v1/representatives")
+            post("/api/v1/users")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validRequest),
         )
@@ -59,7 +60,10 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
                 "not-an-email",
             ),
         )
-            .andExpect(status().isBadRequest)
+            .andExpectInvalidRegistrationRequest()
+            .andExpect(
+                jsonPath("$.detail").value("Invalid or missing fields: email."),
+            )
 
         Mockito.verifyNoInteractions(registrationService)
     }
@@ -73,8 +77,17 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
             validRequest.replace("secret-password", " "),
         ).forEach { requestJson ->
             performRegistration(requestJson)
-                .andExpect(status().isBadRequest)
+                .andExpectInvalidRegistrationRequest()
         }
+
+        performRegistration(validRequest.replace("secret-password", " "))
+            .andExpect(
+                jsonPath("$.detail").value("Invalid or missing fields: password."),
+            )
+        performRegistration(validRequest.replace("Maria", " "))
+            .andExpect(
+                jsonPath("$.detail").value("Invalid or missing fields: firstName."),
+            )
 
         Mockito.verifyNoInteractions(registrationService)
     }
@@ -90,7 +103,10 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
             }
             """.trimIndent(),
         )
-            .andExpect(status().isBadRequest)
+            .andExpectInvalidRegistrationRequest()
+            .andExpect(
+                jsonPath("$.detail").value("Missing or invalid field: lastName."),
+            )
 
         Mockito.verifyNoInteractions(registrationService)
     }
@@ -98,7 +114,10 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
     @Test
     fun `rejects malformed JSON before registration`() {
         performRegistration("{not-json")
-            .andExpect(status().isBadRequest)
+            .andExpectInvalidRegistrationRequest()
+            .andExpect(
+                jsonPath("$.detail").value("The request body is not valid JSON."),
+            )
 
         Mockito.verifyNoInteractions(registrationService)
     }
@@ -106,7 +125,7 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
     @Test
     fun `rejects non JSON content before registration`() {
         mockMvc.perform(
-            post("/api/v1/representatives")
+            post("/api/v1/users")
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("registration"),
         )
@@ -154,11 +173,37 @@ class RepresentativeRegistrationControllerTest @Autowired constructor(
             )
     }
 
+    private fun org.springframework.test.web.servlet.ResultActions
+        .andExpectInvalidRegistrationRequest() =
+        andExpect(status().isBadRequest)
+            .andExpect(
+                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+            )
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(
+                jsonPath("$.type").value(
+                    RegistrationRequestExceptionHandler
+                        .INVALID_REGISTRATION_REQUEST,
+                ),
+            )
+            .andExpect(
+                jsonPath("$.title").value("Invalid registration request"),
+            )
+            .andExpect(
+                content().string(
+                    org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString(
+                            "secret-password",
+                        ),
+                    ),
+                ),
+            )
+
     private fun performRegistration(
         requestJson: String,
     ) =
         mockMvc.perform(
-            post("/api/v1/representatives")
+            post("/api/v1/users")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestJson),
         )
