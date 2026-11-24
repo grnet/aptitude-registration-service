@@ -205,6 +205,74 @@ class KeycloakRepresentativeIdentityProviderTest {
     }
 
     @Test
+    fun `replaces names and password of an unverified representative`() {
+        val keycloakId = UUID.fromString(
+            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+        )
+        expectUserUpdate(
+            keycloakId = keycloakId,
+            expectedJson =
+                """
+                {
+                  "firstName": "Maria New",
+                  "lastName": "Example New"
+                }
+                """.trimIndent(),
+        )
+        server.expect(
+            requestTo(
+                "https://identity.example.org/admin/realms/" +
+                    "wrp-registry/users/$keycloakId/reset-password",
+            ),
+        )
+            .andExpect(method(HttpMethod.PUT))
+            .andExpect(
+                header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer admin-access-token",
+                ),
+            )
+            .andExpect(
+                content().json(
+                    """
+                    {
+                      "value": "new-secret-password",
+                      "type": "password",
+                      "temporary": false
+                    }
+                    """.trimIndent(),
+                    JsonCompareMode.STRICT,
+                ),
+            )
+            .andRespond(withNoContent())
+
+        provider.replaceUnverifiedRepresentative(
+            representativeKeycloakId = keycloakId,
+            firstName = "Maria New",
+            lastName = "Example New",
+            password = "new-secret-password",
+        )
+
+        server.verify()
+        assertEquals(2, tokenRequests)
+    }
+
+    @Test
+    fun `rejects blank replacement password before requesting token or HTTP call`() {
+        assertFailsWith<IllegalArgumentException> {
+            provider.replaceUnverifiedRepresentative(
+                representativeKeycloakId = UUID.randomUUID(),
+                firstName = "Maria",
+                lastName = "Example",
+                password = " ",
+            )
+        }
+
+        server.verify()
+        assertEquals(0, tokenRequests)
+    }
+
+    @Test
     fun `changes email and marks it verified through Keycloak Admin API`() {
         val keycloakId = UUID.fromString(
             "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",

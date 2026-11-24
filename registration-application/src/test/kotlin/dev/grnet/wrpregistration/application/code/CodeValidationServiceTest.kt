@@ -445,6 +445,13 @@ private class FakeRepresentativeIdentityProvider(
         identity: NewRepresentativeIdentity,
     ): UUID = error("Not used by code validation")
 
+    override fun replaceUnverifiedRepresentative(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+        password: String,
+    ): Unit = error("Not used by code validation")
+
     override fun verifyEmail(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,

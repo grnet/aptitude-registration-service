@@ -38,6 +38,21 @@ interface RepresentativeIdentityProvider {
     ): UUID
 
     /**
+     * Replaces the names and password of a Representative whose
+     * registration has not been completed yet (email not verified).
+     *
+     * Used when the same email address registers again before
+     * validating its code. The account stays disabled until the new
+     * code is validated.
+     */
+    fun replaceUnverifiedRepresentative(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+        password: String,
+    )
+
+    /**
      * Marks the current email as verified in the identity provider.
      *
      * [accountEnabled] decides whether the account can log in afterwards.

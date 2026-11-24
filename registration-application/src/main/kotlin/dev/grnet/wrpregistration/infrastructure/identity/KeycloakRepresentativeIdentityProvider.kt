@@ -76,6 +76,46 @@ class KeycloakRepresentativeIdentityProvider(
             }
     }
 
+    override fun replaceUnverifiedRepresentative(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+        password: String,
+    ) {
+        require(firstName.isNotBlank()) {
+            "New Keycloak first name must not be blank"
+        }
+        require(lastName.isNotBlank()) {
+            "New Keycloak last name must not be blank"
+        }
+        require(password.isNotBlank()) {
+            "New Keycloak password must not be blank"
+        }
+
+        updateUser(
+            representativeKeycloakId = representativeKeycloakId,
+            request = NameUpdate(
+                firstName = firstName,
+                lastName = lastName,
+            ),
+        )
+
+        restClient
+            .put()
+            .uri(
+                "/admin/realms/{realm}/users/{userId}/reset-password",
+                realm,
+                representativeKeycloakId,
+            )
+            .headers { headers ->
+                headers.setBearerAuth(accessTokenProvider())
+            }
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(KeycloakPasswordCredential(value = password))
+            .retrieve()
+            .toBodilessEntity()
+    }
+
     override fun verifyEmail(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,

@@ -162,6 +162,12 @@ private class FakeRepresentatives(
 private class FakeIdentity : RepresentativeIdentityProvider {
     var changedNames: Triple<UUID, String, String>? = null
     override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID = error("Not used")
+    override fun replaceUnverifiedRepresentative(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+        password: String,
+    ) = error("Not used")
     override fun verifyEmail(representativeKeycloakId: UUID, accountEnabled: Boolean) = error("Not used")
     override fun changeNames(representativeKeycloakId: UUID, firstName: String, lastName: String) {
         changedNames = Triple(representativeKeycloakId, firstName, lastName)
