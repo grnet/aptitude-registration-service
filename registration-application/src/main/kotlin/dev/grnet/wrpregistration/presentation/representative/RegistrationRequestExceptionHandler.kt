@@ -1,0 +1,94 @@
+package dev.grnet.wrpregistration.presentation.representative
+
+import java.net.URI
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import tools.jackson.core.exc.StreamReadException
+import tools.jackson.databind.exc.MismatchedInputException
+
+/**
+ * Turns invalid registration requests into `400` problem responses.
+ *
+ * Without these handlers Spring reports the error through the `/error`
+ * dispatch. That path requires authentication, so the anonymous caller
+ * of the public registration endpoint received `401` with an empty body
+ * instead of `400`.
+ *
+ * The detail never echoes submitted values (the body contains a password).
+ */
+@RestControllerAdvice(
+    assignableTypes = [RepresentativeRegistrationController::class],
+)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class RegistrationRequestExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException::class)
+    fun handleInvalidFields(
+        exception: MethodArgumentNotValidException,
+    ): ProblemDetail {
+        val fields = exception.bindingResult.fieldErrors
+            .map { it.field }
+            .distinct()
+            .sorted()
+
+        return invalidRegistrationRequest(
+            detail = "Invalid or missing fields: ${fields.joinToString(", ")}.",
+        )
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleUnreadableBody(
+        exception: HttpMessageNotReadableException,
+    ): ProblemDetail =
+        invalidRegistrationRequest(
+            detail = describeUnreadableBody(exception),
+        )
+
+    /**
+     * Describes what is wrong with the body using only the names of the
+     * fields, never their values (the body contains a password).
+     */
+    private fun describeUnreadableBody(
+        exception: HttpMessageNotReadableException,
+    ): String {
+        val causes = generateSequence<Throwable>(exception) { it.cause }
+
+        if (causes.any { it is StreamReadException }) {
+            return "The request body is not valid JSON."
+        }
+
+        val mismatch = causes
+            .filterIsInstance<MismatchedInputException>()
+            .firstOrNull()
+        val field = mismatch?.path
+            ?.mapNotNull { it.propertyName }
+            ?.takeIf { it.isNotEmpty() }
+            ?.joinToString(".")
+
+        return if (field != null) {
+            "Missing or invalid field: $field."
+        } else {
+            "The request body could not be read."
+        }
+    }
+
+    private fun invalidRegistrationRequest(
+        detail: String,
+    ): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+            .apply {
+                type = URI.create(INVALID_REGISTRATION_REQUEST)
+                title = "Invalid registration request"
+            }
+
+    companion object {
+        const val INVALID_REGISTRATION_REQUEST =
+            "urn:problem:invalid-registration-request"
+    }
+}

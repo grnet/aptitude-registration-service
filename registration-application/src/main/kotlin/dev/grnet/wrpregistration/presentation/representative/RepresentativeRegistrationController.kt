@@ -38,7 +38,7 @@ data class RepresentativeRegistrationRequest(
 }
 
 @RestController
-@RequestMapping("/api/v1/representatives")
+@RequestMapping("/api/v1/users")
 class RepresentativeRegistrationController(
     private val registrationService:
         RepresentativeRegistrationService,

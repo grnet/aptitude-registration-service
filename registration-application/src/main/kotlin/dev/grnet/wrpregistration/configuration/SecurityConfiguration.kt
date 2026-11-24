@@ -41,7 +41,7 @@ class SecurityConfiguration {
                     .permitAll()
                     .requestMatchers(
                         HttpMethod.POST,
-                        "/api/v1/representatives",
+                        "/api/v1/users",
                         "/api/v1/codes/validate",
                     )
                     .permitAll()
