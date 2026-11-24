@@ -1,6 +1,7 @@
 package dev.grnet.wrpregistration.infrastructure.security
 
 import dev.grnet.wrpregistration.application.code.GeneratedValidationCode
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
@@ -9,19 +10,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class SecureValidationCodeGeneratorTest {
-
     private val generator = SecureValidationCodeGenerator()
 
     @Test
     fun `generated code contains 256 random bits`() {
         val generated = generator.generate()
 
-        val decoded = Base64
-            .getUrlDecoder()
-            .decode(generated.value)
+        val decoded =
+            Base64
+                .getUrlDecoder()
+                .decode(generated.value)
 
         assertEquals(32, decoded.size)
     }
@@ -37,15 +37,16 @@ class SecureValidationCodeGeneratorTest {
     @Test
     fun `generated hash is SHA256 of delivered code value`() {
         val generated = generator.generate()
-        val expectedHash = HexFormat.of().formatHex(
-            MessageDigest
-                .getInstance("SHA-256")
-                .digest(
-                    generated.value.toByteArray(
-                        StandardCharsets.UTF_8,
+        val expectedHash =
+            HexFormat.of().formatHex(
+                MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(
+                        generated.value.toByteArray(
+                            StandardCharsets.UTF_8,
+                        ),
                     ),
-                ),
-        )
+            )
 
         assertEquals(expectedHash, generated.hashHex)
     }

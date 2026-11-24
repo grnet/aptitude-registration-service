@@ -3,7 +3,7 @@ package dev.grnet.wrpregistration.application.record
 import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessPolicy
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import org.springframework.transaction.annotation.Transactional
-import java.util.*
+import java.util.UUID
 
 data class ListControlledRegistrationRecordsQuery(
     val representativeKeycloakId: UUID,
@@ -13,16 +13,12 @@ data class ListControlledRegistrationRecordsQuery(
 
 @Transactional
 class ControlledRegistrationRecordService(
-    private val recordQueryRepository:
-    ControlledRegistrationRecordQueryRepository,
+    private val recordQueryRepository: ControlledRegistrationRecordQueryRepository,
     private val representativeRepository: RepresentativeRepository,
     private val readAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
 ) {
-
     @Transactional(readOnly = true)
-    fun list(
-        query: ListControlledRegistrationRecordsQuery,
-    ): ControlledRegistrationRecordPage {
+    fun list(query: ListControlledRegistrationRecordsQuery): ControlledRegistrationRecordPage {
         val representative =
             representativeRepository.findByKeycloakId(
                 query.representativeKeycloakId,
@@ -52,5 +48,5 @@ class ControlledRegistrationRecordService(
 class ControlledRegistrationRecordAccessDenied(
     val representativeKeycloakId: UUID,
 ) : RuntimeException(
-    "Representative cannot access controlled registration records",
-)
+        "Representative cannot access controlled registration records",
+    )

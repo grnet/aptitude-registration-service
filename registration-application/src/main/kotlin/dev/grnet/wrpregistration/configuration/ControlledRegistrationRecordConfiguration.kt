@@ -8,11 +8,9 @@ import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
 class ControlledRegistrationRecordConfiguration {
-
     @Bean
     fun controlledRegistrationRecordService(
-        recordQueryRepository:
-        ControlledRegistrationRecordQueryRepository,
+        recordQueryRepository: ControlledRegistrationRecordQueryRepository,
         representativeRepository: RepresentativeRepository,
     ): ControlledRegistrationRecordService =
         ControlledRegistrationRecordService(

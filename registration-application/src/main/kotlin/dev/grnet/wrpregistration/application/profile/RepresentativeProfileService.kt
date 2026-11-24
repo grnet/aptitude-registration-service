@@ -15,7 +15,7 @@ import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.util.*
+import java.util.UUID
 
 data class RepresentativeProfile(
     val representative: Representative,
@@ -30,105 +30,99 @@ class RepresentativeProfileService(
     private val representativeRepository: RepresentativeRepository,
     private val validationCodeRepository: ValidationCodeRepository,
     private val organizationRepository: OrganizationRepository,
-    private val applicationQueryRepository:
-        RegistrationApplicationQueryRepository,
-    private val controlledRecordQueryRepository:
-        ControlledRegistrationRecordQueryRepository,
+    private val applicationQueryRepository: RegistrationApplicationQueryRepository,
+    private val controlledRecordQueryRepository: ControlledRegistrationRecordQueryRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val organizationReadAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
 ) {
-
-    fun getProfile(
-        representativeKeycloakId: UUID,
-    ): RepresentativeProfile {
+    fun getProfile(representativeKeycloakId: UUID): RepresentativeProfile {
         val representative = findRepresentative(representativeKeycloakId)
-        if (representative.orgInternalId != null){
+        if (representative.orgInternalId != null) {
             organizationReadAccessPolicy.requireAccess(representative)
         }
 
-        val pendingEmail = validationCodeRepository
-            .findPendingEmailChange(
-                representativeInternalId = representative.internalID,
-                queriedAt = clock.instant(),
-            )
-            ?.email
+        val pendingEmail =
+            validationCodeRepository
+                .findPendingEmailChange(
+                    representativeInternalId = representative.internalID,
+                    queriedAt = clock.instant(),
+                )?.email
 
-        val organizationInternalId = representative.orgInternalId
-            ?: return RepresentativeProfile(
-                representative = representative,
-                pendingEmail = pendingEmail,
-                organization = null,
-                applications = emptyList(),
-                controlledRecords = emptyList(),
-            )
+        val organizationInternalId =
+            representative.orgInternalId
+                ?: return RepresentativeProfile(
+                    representative = representative,
+                    pendingEmail = pendingEmail,
+                    organization = null,
+                    applications = emptyList(),
+                    controlledRecords = emptyList(),
+                )
 
-        val organization = checkNotNull(
-            organizationRepository.findByInternalId(organizationInternalId),
-        ) {
-            "Representative references missing Organization"
-        }
+        val organization =
+            checkNotNull(
+                organizationRepository.findByInternalId(organizationInternalId),
+            ) {
+                "Representative references missing Organization"
+            }
 
         return RepresentativeProfile(
             representative = representative,
             pendingEmail = pendingEmail,
             organization = organization,
             applications = findAllApplications(organizationInternalId),
-            controlledRecords = findAllControlledRecords(
-                organizationInternalId,
-            ),
+            controlledRecords =
+                findAllControlledRecords(
+                    organizationInternalId,
+                ),
         )
     }
 
-    private fun findRepresentative(
-        representativeKeycloakId: UUID,
-    ): Representative =
+    private fun findRepresentative(representativeKeycloakId: UUID): Representative =
         representativeRepository.findByKeycloakId(
             representativeKeycloakId,
         ) ?: throw RepresentativeNotFound(representativeKeycloakId)
 
-    private fun findAllApplications(
-        organizationInternalId: UUID,
-    ): List<RegistrationApplication> {
+    private fun findAllApplications(organizationInternalId: UUID): List<RegistrationApplication> {
         val applications = mutableListOf<RegistrationApplication>()
         var offset = 0
 
         do {
-            val page = applicationQueryRepository.findAll(
-                RegistrationApplicationQuery(
-                    organizationInternalId = organizationInternalId,
-                    limit = PAGE_SIZE,
-                    offset = offset,
-                ),
-            )
+            val page =
+                applicationQueryRepository.findAll(
+                    RegistrationApplicationQuery(
+                        organizationInternalId = organizationInternalId,
+                        limit = PAGE_SIZE,
+                        offset = offset,
+                    ),
+                )
             applications += page.items
             offset += page.items.size
         } while (
             applications.size.toLong() < page.total &&
-                page.items.isNotEmpty()
+            page.items.isNotEmpty()
         )
 
         return applications
     }
 
-    private fun findAllControlledRecords(
-        organizationInternalId: UUID,
-    ): List<ControlledRegistrationRecord> {
+    private fun findAllControlledRecords(organizationInternalId: UUID): List<ControlledRegistrationRecord> {
         val records = mutableListOf<ControlledRegistrationRecord>()
         var offset = 0
 
         do {
-            val page = controlledRecordQueryRepository.findAll(
-                ControlledRegistrationRecordQuery(
-                    organizationInternalId = organizationInternalId,
-                    limit = PAGE_SIZE,
-                    offset = offset,
-                ),
-            )
+            val page =
+                controlledRecordQueryRepository.findAll(
+                    ControlledRegistrationRecordQuery(
+                        organizationInternalId = organizationInternalId,
+                        limit = PAGE_SIZE,
+                        offset = offset,
+                    ),
+                )
             records += page.items
             offset += page.items.size
         } while (
             records.size.toLong() < page.total &&
-                page.items.isNotEmpty()
+            page.items.isNotEmpty()
         )
 
         return records

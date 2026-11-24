@@ -3,8 +3,7 @@ package dev.grnet.wrpregistration.domain.representatives
 import java.time.Instant
 import java.util.UUID
 
-
-data class Representative (
+data class Representative(
     val internalID: UUID,
     val keycloakID: UUID,
     val email: String,
@@ -17,17 +16,15 @@ data class Representative (
     val active: Boolean = true,
     val orgInternalId: UUID? = null,
     val joinedAt: Instant? = null,
-){
+) {
     init {
         require(email.isNotEmpty()) { "Email must not be empty" }
         require(firstName.isNotEmpty()) { "First name must not be empty" }
         require(lastName.isNotEmpty()) { "Last name must not be empty" }
-        require((orgInternalId == null) == (joinedAt == null)) {"Organization and joinedAt must either both exist or both be null"}
+        require((orgInternalId == null) == (joinedAt == null)) { "Organization and joinedAt must either both exist or both be null" }
     }
 
-    fun verifyEmail(
-        verifiedAt: Instant,
-    ): Representative {
+    fun verifyEmail(verifiedAt: Instant): Representative {
         requireValidChangeTime(verifiedAt)
 
         return copy(
@@ -84,22 +81,19 @@ data class Representative (
         }
 
         return copy(
-            orgInternalId=orgInternalId,
+            orgInternalId = orgInternalId,
             joinedAt = joinedAt,
             updatedAt = joinedAt,
         )
     }
 
-    private fun requireValidChangeTime(
-        changedAt: Instant,
-    ) {
+    private fun requireValidChangeTime(changedAt: Instant) {
         require(!changedAt.isBefore(updatedAt)) {
             "Representative change cannot happen before the previous update"
         }
     }
 }
 
-
 class RepresentativeAlreadyToOrganization(
     val representativeId: UUID,
-): RuntimeException("Representative $representativeId already belongs to an Organization",)
+) : RuntimeException("Representative $representativeId already belongs to an Organization")

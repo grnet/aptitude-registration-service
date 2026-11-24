@@ -5,15 +5,19 @@ import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import org.springframework.transaction.annotation.Transactional
 
 sealed interface RepresentativeFieldUpdate<out T> {
     data object Unchanged : RepresentativeFieldUpdate<Nothing>
+
     data object Clear : RepresentativeFieldUpdate<Nothing>
-    data class Set<T>(val value: T) : RepresentativeFieldUpdate<T>
+
+    data class Set<T>(
+        val value: T,
+    ) : RepresentativeFieldUpdate<T>
 }
 
 data class UpdateRepresentativeCommand(
@@ -29,38 +33,38 @@ data class UpdateRepresentativeCommand(
 @Transactional
 class RepresentativeUpdateService(
     private val representativeRepository: RepresentativeRepository,
-    private val representativeIdentityProvider:
-        RepresentativeIdentityProvider,
+    private val representativeIdentityProvider: RepresentativeIdentityProvider,
     private val validationCodeGenerator: ValidationCodeGenerator,
     private val validationCodeRepository: ValidationCodeRepository,
     private val validationCodeDelivery: ValidationCodeDelivery,
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
-
-    fun update(
-        command: UpdateRepresentativeCommand,
-    ): Representative {
-        val current = representativeRepository.findByKeycloakId(
-            command.representativeKeycloakId,
-        ) ?: throw RepresentativeNotFound(command.representativeKeycloakId)
+    fun update(command: UpdateRepresentativeCommand): Representative {
+        val current =
+            representativeRepository.findByKeycloakId(
+                command.representativeKeycloakId,
+            ) ?: throw RepresentativeNotFound(command.representativeKeycloakId)
         val updatedAt = clock.instant()
-        val firstName = requiredValue(
-            update = command.firstName,
-            current = current.firstName,
-            fieldName = "firstName",
-        )
-        val lastName = requiredValue(
-            update = command.lastName,
-            current = current.lastName,
-            fieldName = "lastName",
-        )
-        val updatedRepresentative = updateNamesIfNeeded(
-            current = current,
-            firstName = firstName,
-            lastName = lastName,
-            updatedAt = updatedAt,
-        )
+        val firstName =
+            requiredValue(
+                update = command.firstName,
+                current = current.firstName,
+                fieldName = "firstName",
+            )
+        val lastName =
+            requiredValue(
+                update = command.lastName,
+                current = current.lastName,
+                fieldName = "lastName",
+            )
+        val updatedRepresentative =
+            updateNamesIfNeeded(
+                current = current,
+                firstName = firstName,
+                lastName = lastName,
+                updatedAt = updatedAt,
+            )
 
         requestEmailChangeIfNeeded(
             command = command,
@@ -86,11 +90,12 @@ class RepresentativeUpdateService(
             firstName = firstName,
             lastName = lastName,
         )
-        return current.changeNames(
-            firstName = firstName,
-            lastName = lastName,
-            changedAt = updatedAt,
-        ).also(representativeRepository::save)
+        return current
+            .changeNames(
+                firstName = firstName,
+                lastName = lastName,
+                changedAt = updatedAt,
+            ).also(representativeRepository::save)
     }
 
     private fun requestEmailChangeIfNeeded(
@@ -114,10 +119,11 @@ class RepresentativeUpdateService(
                 newEmail = email,
                 codeHashHex = generatedCode.hashHex,
                 createdAt = requestedAt,
-                expiresAt = requestedAt.plus(
-                    CODE_VALIDITY_DAYS,
-                    ChronoUnit.DAYS,
-                ),
+                expiresAt =
+                    requestedAt.plus(
+                        CODE_VALIDITY_DAYS,
+                        ChronoUnit.DAYS,
+                    ),
             ),
         )
         validationCodeDelivery.sendEmailChangeCode(
@@ -145,9 +151,7 @@ class RepresentativeUpdateService(
                     )
         }
 
-    private fun requestedEmail(
-        update: RepresentativeFieldUpdate<String>,
-    ): String? =
+    private fun requestedEmail(update: RepresentativeFieldUpdate<String>): String? =
         when (update) {
             RepresentativeFieldUpdate.Unchanged -> null
             RepresentativeFieldUpdate.Clear ->

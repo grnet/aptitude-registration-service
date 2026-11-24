@@ -1,21 +1,21 @@
 package dev.grnet.wrpregistration.infrastructure.notification
 
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.Test
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSenderImpl
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class MailValidationCodeDeliveryTest {
-
     @Test
     fun `sends the registration code in the expected email`() {
         val mailSender = CapturingMailSender()
-        val delivery = MailValidationCodeDelivery(
-            mailSender = mailSender,
-            fromAddress = "registration@example.com",
-        )
+        val delivery =
+            MailValidationCodeDelivery(
+                mailSender = mailSender,
+                fromAddress = "registration@example.com",
+            )
 
         delivery.sendRegistrationCode(
             email = "maria@example.com",
@@ -48,10 +48,11 @@ class MailValidationCodeDeliveryTest {
     @Test
     fun `sends the email change code in the expected email`() {
         val mailSender = CapturingMailSender()
-        val delivery = MailValidationCodeDelivery(
-            mailSender = mailSender,
-            fromAddress = "registration@example.com",
-        )
+        val delivery =
+            MailValidationCodeDelivery(
+                mailSender = mailSender,
+                fromAddress = "registration@example.com",
+            )
 
         delivery.sendEmailChangeCode(
             email = "new-maria@example.com",
@@ -93,10 +94,11 @@ class MailValidationCodeDeliveryTest {
     @Test
     fun `rejects blank delivery values without sending`() {
         val mailSender = CapturingMailSender()
-        val delivery = MailValidationCodeDelivery(
-            mailSender = mailSender,
-            fromAddress = "registration@example.com",
-        )
+        val delivery =
+            MailValidationCodeDelivery(
+                mailSender = mailSender,
+                fromAddress = "registration@example.com",
+            )
 
         assertFailsWith<IllegalArgumentException> {
             delivery.sendRegistrationCode(
@@ -116,15 +118,12 @@ class MailValidationCodeDeliveryTest {
 }
 
 private class CapturingMailSender : JavaMailSenderImpl() {
-
     var sentMessage: SimpleMailMessage? = null
         private set
     var sendCount: Int = 0
         private set
 
-    override fun send(
-        vararg simpleMessages: SimpleMailMessage,
-    ) {
+    override fun send(vararg simpleMessages: SimpleMailMessage) {
         require(simpleMessages.size == 1)
         sentMessage = SimpleMailMessage(simpleMessages.single())
         sendCount += 1

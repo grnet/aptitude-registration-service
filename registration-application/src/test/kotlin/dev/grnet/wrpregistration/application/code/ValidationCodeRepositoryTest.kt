@@ -1,14 +1,13 @@
 package dev.grnet.wrpregistration.application.code
 
+import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class ValidationCodeRepositoryTest {
-
     private val createdAt = Instant.parse("2026-11-01T10:00:00Z")
     private val expiresAt = Instant.parse("2026-11-03T10:00:00Z")
 
@@ -22,10 +21,11 @@ class ValidationCodeRepositoryTest {
 
     @Test
     fun `email change code requires new email only`() {
-        val code = code(
-            kind = ValidationCodeKind.EMAIL_CHANGE,
-            newEmail = "new@example.com",
-        )
+        val code =
+            code(
+                kind = ValidationCodeKind.EMAIL_CHANGE,
+                newEmail = "new@example.com",
+            )
 
         assertEquals("new@example.com", code.newEmail)
         assertNull(code.organizationInternalId)
@@ -34,10 +34,11 @@ class ValidationCodeRepositoryTest {
     @Test
     fun `invitation code requires organization only`() {
         val organizationInternalId = UUID.randomUUID()
-        val code = code(
-            kind = ValidationCodeKind.INVITATION,
-            organizationInternalId = organizationInternalId,
-        )
+        val code =
+            code(
+                kind = ValidationCodeKind.INVITATION,
+                organizationInternalId = organizationInternalId,
+            )
 
         assertNull(code.newEmail)
         assertEquals(
@@ -110,13 +111,14 @@ class ValidationCodeRepositoryTest {
 
     @Test
     fun `new registration code accepts a lowercase SHA-256 hash`() {
-        val code = NewRegistrationValidationCode(
-            id = UUID.randomUUID(),
-            representativeInternalId = UUID.randomUUID(),
-            codeHashHex = "ab".repeat(32),
-            createdAt = createdAt,
-            expiresAt = expiresAt,
-        )
+        val code =
+            NewRegistrationValidationCode(
+                id = UUID.randomUUID(),
+                representativeInternalId = UUID.randomUUID(),
+                codeHashHex = "ab".repeat(32),
+                createdAt = createdAt,
+                expiresAt = expiresAt,
+            )
 
         assertEquals("ab".repeat(32), code.codeHashHex)
     }

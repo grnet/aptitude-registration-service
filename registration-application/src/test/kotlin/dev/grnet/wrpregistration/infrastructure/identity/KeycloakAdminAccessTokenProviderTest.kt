@@ -1,12 +1,5 @@
 package dev.grnet.wrpregistration.infrastructure.identity
 
-import java.net.URI
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
@@ -21,9 +14,15 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.RestClient
+import java.net.URI
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class KeycloakAdminAccessTokenProviderTest {
-
     private val initialTime = Instant.parse("2026-11-01T12:00:00Z")
     private lateinit var clock: MutableClock
     private lateinit var server: MockRestServiceServer
@@ -32,14 +31,17 @@ class KeycloakAdminAccessTokenProviderTest {
     @BeforeEach
     fun setUp() {
         clock = MutableClock(initialTime)
-        val builder = RestClient.builder()
-            .baseUrl("https://identity.example.org")
+        val builder =
+            RestClient
+                .builder()
+                .baseUrl("https://identity.example.org")
         server = MockRestServiceServer.bindTo(builder).build()
-        provider = KeycloakAdminAccessTokenProvider(
-            restClient = builder.build(),
-            properties = properties(),
-            clock = clock,
-        )
+        provider =
+            KeycloakAdminAccessTokenProvider(
+                restClient = builder.build(),
+                properties = properties(),
+                clock = clock,
+            )
     }
 
     @Test
@@ -90,7 +92,8 @@ class KeycloakAdminAccessTokenProviderTest {
 
     @Test
     fun `rejects empty token response`() {
-        server.expect(tokenEndpoint())
+        server
+            .expect(tokenEndpoint())
             .andRespond(withNoContent())
 
         assertFailsWith<IllegalStateException> {
@@ -144,21 +147,22 @@ class KeycloakAdminAccessTokenProviderTest {
         token: String,
         expiresIn: Long,
     ) {
-        val expectedForm = LinkedMultiValueMap<String, String>().apply {
-            add("grant_type", "client_credentials")
-            add("client_id", "wrp-registration-service")
-            add("client_secret", "test-client-secret")
-        }
+        val expectedForm =
+            LinkedMultiValueMap<String, String>().apply {
+                add("grant_type", "client_credentials")
+                add("client_id", "wrp-registration-service")
+                add("client_secret", "test-client-secret")
+            }
 
-        server.expect(tokenEndpoint())
+        server
+            .expect(tokenEndpoint())
             .andExpect(method(HttpMethod.POST))
             .andExpect(
                 header(
                     HttpHeaders.CONTENT_TYPE,
                     MediaType.APPLICATION_FORM_URLENCODED_VALUE,
                 ),
-            )
-            .andExpect(content().formData(expectedForm))
+            ).andExpect(content().formData(expectedForm))
             .andRespond(
                 withSuccess(
                     """
@@ -193,13 +197,11 @@ class KeycloakAdminAccessTokenProviderTest {
 private class MutableClock(
     private var current: Instant,
 ) : Clock() {
-
     override fun instant(): Instant = current
 
     override fun getZone(): ZoneId = ZoneOffset.UTC
 
-    override fun withZone(zone: ZoneId): Clock =
-        Clock.fixed(current, zone)
+    override fun withZone(zone: ZoneId): Clock = Clock.fixed(current, zone)
 
     fun advanceSeconds(seconds: Long) {
         current = current.plusSeconds(seconds)

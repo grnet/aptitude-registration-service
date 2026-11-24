@@ -17,7 +17,6 @@ import org.springframework.web.client.RestClient
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(KeycloakAdminProperties::class)
 class CodeValidationConfiguration {
-
     @Bean("keycloakAdminRestClient")
     fun keycloakAdminRestClient(
         builder: RestClient.Builder,
@@ -55,15 +54,14 @@ class CodeValidationConfiguration {
     fun codeValidationService(
         validationCodeRepository: ValidationCodeRepository,
         representativeRepository: RepresentativeRepository,
-        representativeIdentityProvider:
-            RepresentativeIdentityProvider,
+        representativeIdentityProvider: RepresentativeIdentityProvider,
         organizationRepository: OrganizationRepository,
     ): CodeValidationService =
         CodeValidationService(
             validationCodeRepository = validationCodeRepository,
             representativeRepository = representativeRepository,
             representativeIdentityProvider =
-                representativeIdentityProvider,
+            representativeIdentityProvider,
             organizationRepository = organizationRepository,
         )
 }

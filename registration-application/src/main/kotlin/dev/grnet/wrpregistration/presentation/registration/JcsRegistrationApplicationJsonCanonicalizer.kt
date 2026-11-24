@@ -1,17 +1,13 @@
 package dev.grnet.wrpregistration.presentation.registration
 
-import java.io.IOException
 import org.erdtman.jcs.JsonCanonicalizer
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
+import java.io.IOException
 
 @Component
-class JcsRegistrationApplicationJsonCanonicalizer :
-    RegistrationApplicationJsonCanonicalizer {
-
-    override fun canonicalize(
-        value: JsonNode,
-    ): String =
+class JcsRegistrationApplicationJsonCanonicalizer : RegistrationApplicationJsonCanonicalizer {
+    override fun canonicalize(value: JsonNode): String =
         try {
             JsonCanonicalizer(
                 value.toString(),

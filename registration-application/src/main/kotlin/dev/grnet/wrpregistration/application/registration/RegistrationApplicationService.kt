@@ -1,18 +1,17 @@
 package dev.grnet.wrpregistration.application.registration
 
-
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
+import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
+import dev.grnet.wrpregistration.domain.registration.ApplicationState
 import dev.grnet.wrpregistration.domain.registration.ApplicationStateChange
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransitionActor
 import dev.grnet.wrpregistration.domain.registration.InvalidApplicationStateTransition
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
-import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
-import dev.grnet.wrpregistration.domain.registration.ApplicationState
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.util.UUID
-import org.springframework.transaction.annotation.Transactional
 
 data class WithdrawRegistrationApplicationCommand(
     val representativeKeycloakId: UUID,
@@ -78,59 +77,59 @@ data class RegistrationApplicationDetails(
 )
 
 @Transactional
-class RegistrationApplicationService (
+class RegistrationApplicationService(
     private val applicationRepository: RegistrationApplicationRepository,
     private val applicationQueryRepository: RegistrationApplicationQueryRepository,
     private val representativeRepository: RepresentativeRepository,
     private val publishedRegistrationRecordRepository: PublishedRegistrationRecordRepository,
-    private val clock : Clock = Clock.systemUTC(),
+    private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
-    ){
-    fun withdraw(
-        command: WithdrawRegistrationApplicationCommand
-    ): RegistrationApplication {
+) {
+    fun withdraw(command: WithdrawRegistrationApplicationCommand): RegistrationApplication {
         val representative = findRepresentative(command.representativeKeycloakId)
 
         val organizationInternalId = organizationInternalId(representative)
 
-        val application = findApplication(
-            applicationId = command.applicationId,
-            organizationInternalId = organizationInternalId,
-        )
+        val application =
+            findApplication(
+                applicationId = command.applicationId,
+                organizationInternalId = organizationInternalId,
+            )
 
         val applicationChange = withdrawApplication(application, representative)
 
-        if (!applicationRepository.applyStateChange(applicationChange)){
+        if (!applicationRepository.applyStateChange(applicationChange)) {
             throw RegistrationApplicationNotPending(applicationId = application.id)
         }
 
         return applicationChange.application
     }
 
-    fun submit(
-        command: SubmitRegistrationApplicationCommand,
-    ): RegistrationApplicationDetails {
-        val representative = findRepresentative(
-            command.representativeKeycloakId,
-        )
+    fun submit(command: SubmitRegistrationApplicationCommand): RegistrationApplicationDetails {
+        val representative =
+            findRepresentative(
+                command.representativeKeycloakId,
+            )
         val organizationInternalId =
             organizationInternalId(representative)
 
-        val submission = resolveSubmission(
-            command = command,
-            organizationInternalId = organizationInternalId,
-        )
+        val submission =
+            resolveSubmission(
+                command = command,
+                organizationInternalId = organizationInternalId,
+            )
 
-        val stateChange = RegistrationApplication.create(
-            id = idGenerator(),
-            organizationInternalId = organizationInternalId,
-            intent = submission.intent,
-            wrpId = command.wrpId,
-            submittedByInternalId = representative.internalID,
-            submittedByName =
-                "${representative.firstName} ${representative.lastName}",
-            createdAt = clock.instant(),
-        )
+        val stateChange =
+            RegistrationApplication.create(
+                id = idGenerator(),
+                organizationInternalId = organizationInternalId,
+                intent = submission.intent,
+                wrpId = command.wrpId,
+                submittedByInternalId = representative.internalID,
+                submittedByName =
+                    "${representative.firstName} ${representative.lastName}",
+                createdAt = clock.instant(),
+            )
 
         applicationRepository.create(
             NewRegistrationApplication(
@@ -148,12 +147,11 @@ class RegistrationApplicationService (
     }
 
     @Transactional(readOnly = true)
-    fun list(
-        query: ListRegistrationApplicationsQuery,
-    ): RegistrationApplicationPage {
-        val representative = findRepresentative(
-            query.representativeKeycloakId,
-        )
+    fun list(query: ListRegistrationApplicationsQuery): RegistrationApplicationPage {
+        val representative =
+            findRepresentative(
+                query.representativeKeycloakId,
+            )
         val organizationInternalId =
             organizationInternalId(representative)
 
@@ -169,19 +167,19 @@ class RegistrationApplicationService (
     }
 
     @Transactional(readOnly = true)
-    fun get(
-        query: GetRegistrationApplicationQuery,
-    ): RegistrationApplicationDetails {
-        val representative = findRepresentative(
-            query.representativeKeycloakId,
-        )
+    fun get(query: GetRegistrationApplicationQuery): RegistrationApplicationDetails {
+        val representative =
+            findRepresentative(
+                query.representativeKeycloakId,
+            )
         val organizationInternalId =
             organizationInternalId(representative)
 
-        val application = findApplication(
-            applicationId = query.applicationId,
-            organizationInternalId = organizationInternalId,
-        )
+        val application =
+            findApplication(
+                applicationId = query.applicationId,
+                organizationInternalId = organizationInternalId,
+            )
 
         val history =
             applicationQueryRepository.findApplicationHistory(
@@ -189,10 +187,11 @@ class RegistrationApplicationService (
                 organizationInternalId = organizationInternalId,
             )
 
-        val dataJson = applicationQueryRepository.findApplicationDataJson(
-            applicationId = application.id,
-            organizationInternalId = organizationInternalId,
-        )
+        val dataJson =
+            applicationQueryRepository.findApplicationDataJson(
+                applicationId = application.id,
+                organizationInternalId = organizationInternalId,
+            )
 
         return RegistrationApplicationDetails(
             application = application,
@@ -201,10 +200,8 @@ class RegistrationApplicationService (
         )
     }
 
-    private fun findRepresentative(
-        keycloakId: UUID,
-        ): Representative =
-        representativeRepository.findByKeycloakId(keycloakId)?: throw ApplicationAccessDenied(keycloakId)
+    private fun findRepresentative(keycloakId: UUID): Representative =
+        representativeRepository.findByKeycloakId(keycloakId) ?: throw ApplicationAccessDenied(keycloakId)
 
     private fun withdrawApplication(
         application: RegistrationApplication,
@@ -214,17 +211,14 @@ class RegistrationApplicationService (
             application.withdraw(
                 withdrawnAt = clock.instant(),
                 actor = ApplicationTransitionActor.Representative(internalId = representative.internalID),
-                )
-        }
-        catch (
-            exception: InvalidApplicationStateTransition
-        ){
+            )
+        } catch (
+            exception: InvalidApplicationStateTransition,
+        ) {
             throw RegistrationApplicationNotPending(applicationId = application.id, cause = exception)
         }
 
-    private fun organizationInternalId(
-        representative: Representative,
-    ): UUID =
+    private fun organizationInternalId(representative: Representative): UUID =
         representative.orgInternalId
             ?: throw ApplicationAccessDenied(
                 representative.keycloakID,
@@ -281,10 +275,11 @@ class RegistrationApplicationService (
                     data = command.data,
                 )
 
-                val record = findOwnedPublishedRecord(
-                    wrpId = command.wrpId,
-                    organizationInternalId = organizationInternalId,
-                )
+                val record =
+                    findOwnedPublishedRecord(
+                        wrpId = command.wrpId,
+                        organizationInternalId = organizationInternalId,
+                    )
 
                 ResolvedSubmission(
                     intent = ApplicationIntent.EDIT,
@@ -294,10 +289,11 @@ class RegistrationApplicationService (
             }
 
             is SubmitRegistrationApplicationCommand.Revoke -> {
-                val record = findOwnedPublishedRecord(
-                    wrpId = command.wrpId,
-                    organizationInternalId = organizationInternalId,
-                )
+                val record =
+                    findOwnedPublishedRecord(
+                        wrpId = command.wrpId,
+                        organizationInternalId = organizationInternalId,
+                    )
 
                 ResolvedSubmission(
                     intent = ApplicationIntent.REVOKE,
@@ -337,37 +333,37 @@ class RegistrationApplicationService (
 class ApplicationAccessDenied(
     val representativeKeycloakId: UUID,
 ) : RuntimeException(
-    "Representative cannot access registration applications",
-)
+        "Representative cannot access registration applications",
+    )
 
 class RegistrationApplicationNotFound(
     val applicationId: UUID,
 ) : RuntimeException(
-    "Registration application $applicationId was not found",
-)
+        "Registration application $applicationId was not found",
+    )
 
 class RegistrationApplicationNotPending(
     val applicationId: UUID,
     cause: Throwable? = null,
 ) : RuntimeException(
-    "Registration application $applicationId is not pending",
-    cause,
-)
+        "Registration application $applicationId is not pending",
+        cause,
+    )
 
 class RegistrationRecordAlreadyPublished(
     val wrpId: String,
 ) : RuntimeException(
-    "A published registration record already exists for WRP ID $wrpId",
-)
+        "A published registration record already exists for WRP ID $wrpId",
+    )
 
 class PublishedRegistrationRecordNotFound(
     val wrpId: String,
 ) : RuntimeException(
-    "Published registration record $wrpId was not found",
-)
+        "Published registration record $wrpId was not found",
+    )
 
 class RegistrationApplicationIdentifierMismatch(
     val wrpId: String,
 ) : RuntimeException(
-    "Application data does not contain WRP ID $wrpId",
-)
+        "Application data does not contain WRP ID $wrpId",
+    )

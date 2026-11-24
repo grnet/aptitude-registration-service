@@ -1,13 +1,12 @@
 package dev.grnet.wrpregistration.presentation.profile
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfile
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfileService
 import dev.grnet.wrpregistration.application.representative.RepresentativeUpdateService
 import dev.grnet.wrpregistration.presentation.organization.OrganizationResponse
 import dev.grnet.wrpregistration.presentation.record.ControlledRegistrationRecordResponse
 import dev.grnet.wrpregistration.presentation.registration.RegistrationApplicationResponse
-import com.fasterxml.jackson.annotation.JsonInclude
-import java.util.UUID
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
 
 data class RepresentativeResponse(
     val id: UUID,
@@ -44,8 +44,7 @@ data class RepresentativeProfileResponse(
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val organization: OrganizationResponse?,
     val applications: List<RegistrationApplicationResponse>,
-    val controlledRecords:
-        List<ControlledRegistrationRecordResponse>,
+    val controlledRecords: List<ControlledRegistrationRecordResponse>,
 ) {
     companion object {
         fun from(
@@ -54,18 +53,21 @@ data class RepresentativeProfileResponse(
         ): RepresentativeProfileResponse =
             RepresentativeProfileResponse(
                 representative = RepresentativeResponse.from(profile),
-                organization = profile.organization?.let(
-                    OrganizationResponse::from,
-                ),
-                applications = profile.applications.map(
-                    RegistrationApplicationResponse::from,
-                ),
-                controlledRecords = profile.controlledRecords.map { record ->
-                    ControlledRegistrationRecordResponse.from(
-                        record = record,
-                        jsonMapper = jsonMapper,
-                    )
-                },
+                organization =
+                    profile.organization?.let(
+                        OrganizationResponse::from,
+                    ),
+                applications =
+                    profile.applications.map(
+                        RegistrationApplicationResponse::from,
+                    ),
+                controlledRecords =
+                    profile.controlledRecords.map { record ->
+                        ControlledRegistrationRecordResponse.from(
+                            record = record,
+                            jsonMapper = jsonMapper,
+                        )
+                    },
             )
     }
 }
@@ -77,15 +79,15 @@ class RepresentativeProfileController(
     private val updateService: RepresentativeUpdateService,
     private val jsonMapper: JsonMapper,
 ) {
-
     @GetMapping(produces = [MediaType.APPLICATION_JSON_VALUE])
     fun getProfile(
         @AuthenticationPrincipal jwt: Jwt,
     ): RepresentativeProfileResponse =
         RepresentativeProfileResponse.from(
-            profile = profileService.getProfile(
-                UUID.fromString(jwt.subject),
-            ),
+            profile =
+                profileService.getProfile(
+                    UUID.fromString(jwt.subject),
+                ),
             jsonMapper = jsonMapper,
         )
 

@@ -7,5 +7,5 @@ import org.springframework.boot.runApplication
 class RegistrationApplication
 
 fun main(args: Array<String>) {
-	runApplication<dev.grnet.wrpregistration.RegistrationApplication>(*args)
+    runApplication<dev.grnet.wrpregistration.RegistrationApplication>(*args)
 }

@@ -6,6 +6,7 @@ import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.organization.PostalAddress
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -14,10 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import org.junit.jupiter.api.Test
 
 class OrganizationServiceTest {
-
     private val now = Instant.parse("2026-10-18T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val organizationInternalId =
@@ -30,13 +29,14 @@ class OrganizationServiceTest {
         val representativeRepository = FakeRepresentativeRepository(representative)
         val service = createService(organizationRepository, representativeRepository)
 
-        val result = service.create(
-            OrganizationCommands(
-                representativeKeycloakId = representative.keycloakID,
-                orgId = "org-acme",
-                name = "ACME Greece",
-            ),
-        )
+        val result =
+            service.create(
+                OrganizationCommands(
+                    representativeKeycloakId = representative.keycloakID,
+                    orgId = "org-acme",
+                    name = "ACME Greece",
+                ),
+            )
 
         assertEquals(organizationInternalId, result.internalId)
         assertEquals("org-acme", result.organizationId)
@@ -72,10 +72,11 @@ class OrganizationServiceTest {
 
     @Test
     fun `rejects representative who already belongs to organization`() {
-        val representative = createRepresentative().joinOrganization(
-            orgInternalId = UUID.randomUUID(),
-            joinedAt = now,
-        )
+        val representative =
+            createRepresentative().joinOrganization(
+                orgInternalId = UUID.randomUUID(),
+                joinedAt = now,
+            )
         val organizationRepository = FakeOrganizationRepository()
         val representativeRepository = FakeRepresentativeRepository(representative)
         val service = createService(organizationRepository, representativeRepository)
@@ -117,24 +118,28 @@ class OrganizationServiceTest {
     @Test
     fun `gets organization and members for representative`() {
         val organization = existingOrganization()
-        val representative = createRepresentative()
-            .joinOrganization(
-                orgInternalId = organization.internalId,
-                joinedAt = now,
+        val representative =
+            createRepresentative()
+                .joinOrganization(
+                    orgInternalId = organization.internalId,
+                    joinedAt = now,
+                )
+        val organizationRepository =
+            FakeOrganizationRepository(
+                organization = organization,
             )
-        val organizationRepository = FakeOrganizationRepository(
-            organization = organization,
-        )
         val representativeRepository =
             FakeRepresentativeRepository(representative)
-        val service = createService(
-            organizationRepository,
-            representativeRepository,
-        )
+        val service =
+            createService(
+                organizationRepository,
+                representativeRepository,
+            )
 
-        val result = service.getOrgDetailsForRepresentative(
-            representative.keycloakID,
-        )
+        val result =
+            service.getOrgDetailsForRepresentative(
+                representative.keycloakID,
+            )
 
         assertSame(organization, result.organization)
         assertEquals(
@@ -149,10 +154,11 @@ class OrganizationServiceTest {
         val organizationRepository = FakeOrganizationRepository()
         val representativeRepository =
             FakeRepresentativeRepository(representative)
-        val service = createService(
-            organizationRepository,
-            representativeRepository,
-        )
+        val service =
+            createService(
+                organizationRepository,
+                representativeRepository,
+            )
 
         assertFailsWith<RepresentativeNotInOrganization> {
             service.getOrgDetailsForRepresentative(
@@ -164,42 +170,50 @@ class OrganizationServiceTest {
     @Test
     fun `updates organization fields using merge semantics`() {
         val organization = existingOrganization()
-        val representative = createRepresentative()
-            .joinOrganization(
-                orgInternalId = organization.internalId,
-                joinedAt = now,
+        val representative =
+            createRepresentative()
+                .joinOrganization(
+                    orgInternalId = organization.internalId,
+                    joinedAt = now,
+                )
+        val organizationRepository =
+            FakeOrganizationRepository(
+                organization = organization,
             )
-        val organizationRepository = FakeOrganizationRepository(
-            organization = organization,
-        )
         val representativeRepository =
             FakeRepresentativeRepository(representative)
-        val service = createService(
-            organizationRepository,
-            representativeRepository,
-        )
+        val service =
+            createService(
+                organizationRepository,
+                representativeRepository,
+            )
 
-        val details = service.update(
-            UpdateOrganizationCommand(
-                representativeKeycloakId =
-                    representative.keycloakID,
-                name = FieldUpdate.Set(
-                    "ACME Greece Updated",
-                ),
-                legalName = FieldUpdate.Clear,
-                address = FieldUpdate.Set(
-                    AddressUpdate(
-                        street = FieldUpdate.Clear,
-                        city = FieldUpdate.Set(
-                            "Thessaloniki",
+        val details =
+            service.update(
+                UpdateOrganizationCommand(
+                    representativeKeycloakId =
+                        representative.keycloakID,
+                    name =
+                        FieldUpdate.Set(
+                            "ACME Greece Updated",
                         ),
-                    ),
+                    legalName = FieldUpdate.Clear,
+                    address =
+                        FieldUpdate.Set(
+                            AddressUpdate(
+                                street = FieldUpdate.Clear,
+                                city =
+                                    FieldUpdate.Set(
+                                        "Thessaloniki",
+                                    ),
+                            ),
+                        ),
+                    contactEmail =
+                        FieldUpdate.Set(
+                            "new@example.com",
+                        ),
                 ),
-                contactEmail = FieldUpdate.Set(
-                    "new@example.com",
-                ),
-            ),
-        )
+            )
 
         val result = details.organization
 
@@ -250,20 +264,23 @@ class OrganizationServiceTest {
     @Test
     fun `rejects clearing required organization ID`() {
         val organization = existingOrganization()
-        val representative = createRepresentative()
-            .joinOrganization(
-                orgInternalId = organization.internalId,
-                joinedAt = now,
+        val representative =
+            createRepresentative()
+                .joinOrganization(
+                    orgInternalId = organization.internalId,
+                    joinedAt = now,
+                )
+        val organizationRepository =
+            FakeOrganizationRepository(
+                organization = organization,
             )
-        val organizationRepository = FakeOrganizationRepository(
-            organization = organization,
-        )
         val representativeRepository =
             FakeRepresentativeRepository(representative)
-        val service = createService(
-            organizationRepository,
-            representativeRepository,
-        )
+        val service =
+            createService(
+                organizationRepository,
+                representativeRepository,
+            )
 
         val exception =
             assertFailsWith<InvalidOrganizationUpdate> {
@@ -283,30 +300,34 @@ class OrganizationServiceTest {
     @Test
     fun `rejects updated organization ID that is already in use`() {
         val organization = existingOrganization()
-        val representative = createRepresentative()
-            .joinOrganization(
-                orgInternalId = organization.internalId,
-                joinedAt = now,
+        val representative =
+            createRepresentative()
+                .joinOrganization(
+                    orgInternalId = organization.internalId,
+                    joinedAt = now,
+                )
+        val organizationRepository =
+            FakeOrganizationRepository(
+                exists = true,
+                organization = organization,
             )
-        val organizationRepository = FakeOrganizationRepository(
-            exists = true,
-            organization = organization,
-        )
         val representativeRepository =
             FakeRepresentativeRepository(representative)
-        val service = createService(
-            organizationRepository,
-            representativeRepository,
-        )
+        val service =
+            createService(
+                organizationRepository,
+                representativeRepository,
+            )
 
         assertFailsWith<OrganizationAlreadyInUse> {
             service.update(
                 UpdateOrganizationCommand(
                     representativeKeycloakId =
                         representative.keycloakID,
-                    orgId = FieldUpdate.Set(
-                        "another-organization",
-                    ),
+                    orgId =
+                        FieldUpdate.Set(
+                            "another-organization",
+                        ),
                 ),
             )
         }
@@ -341,21 +362,23 @@ class OrganizationServiceTest {
     }
 
     private fun existingOrganization(): Organization {
-        val createdAt = Instant.parse(
-            "2026-10-18T10:00:00Z",
-        )
+        val createdAt =
+            Instant.parse(
+                "2026-10-18T10:00:00Z",
+            )
 
         return Organization(
             internalId = organizationInternalId,
             organizationId = "org-acme",
             name = "ACME Greece",
             legalName = "ACME Greece S.A.",
-            address = PostalAddress(
-                street = "Old Street 10",
-                city = "Athens",
-                postalCode = "10558",
-                country = "GR",
-            ),
+            address =
+                PostalAddress(
+                    street = "Old Street 10",
+                    city = "Athens",
+                    postalCode = "10558",
+                    country = "GR",
+                ),
             website = "https://example.com",
             contactEmail = "contact@example.com",
             createdAt = createdAt,
@@ -366,9 +389,8 @@ class OrganizationServiceTest {
 
 private class FakeOrganizationRepository(
     private val exists: Boolean = false,
-    private val organization: Organization? = null
+    private val organization: Organization? = null,
 ) : OrganizationRepository {
-
     var savedOrganization: Organization? = null
         private set
 
@@ -389,26 +411,19 @@ private class FakeOrganizationRepository(
 private class FakeRepresentativeRepository(
     private val representative: Representative?,
 ) : RepresentativeRepository {
-
     var savedRepresentative: Representative? = null
         private set
 
-    override fun existsByEmail(
-        email: String,
-    ): Boolean = error("Not used by organization creation")
+    override fun existsByEmail(email: String): Boolean = error("Not used by organization creation")
 
     override fun findByEmail(email: String): Representative? = error("Not used by organization creation")
 
-    override fun findByKeycloakId(keycloakId: UUID): Representative? =
-        representative?.takeIf { it.keycloakID == keycloakId }
+    override fun findByKeycloakId(keycloakId: UUID): Representative? = representative?.takeIf { it.keycloakID == keycloakId }
 
     override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> =
         listOfNotNull(representative).filter { it.orgInternalId == orgInternalId }
 
-    override fun findByInternalIdForUpdate(
-        internalId: UUID,
-    ): Representative? =
-        representative?.takeIf { it.internalID == internalId }
+    override fun findByInternalIdForUpdate(internalId: UUID): Representative? = representative?.takeIf { it.internalID == internalId }
 
     override fun save(representative: Representative) {
         savedRepresentative = representative

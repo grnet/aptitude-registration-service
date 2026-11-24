@@ -8,10 +8,9 @@ import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
 class OrganizationConfiguration {
-
     @Bean
     fun organizationService(
         organizationRepository: OrganizationRepository,
         representativeRepository: RepresentativeRepository,
-    ) : OrganizationService = OrganizationService(organizationRepository, representativeRepository)
+    ): OrganizationService = OrganizationService(organizationRepository, representativeRepository)
 }

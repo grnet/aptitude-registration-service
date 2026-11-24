@@ -2,12 +2,10 @@ package dev.grnet.wrpregistration.presentation.profile
 
 import dev.grnet.wrpregistration.application.representative.RepresentativeFieldUpdate
 import dev.grnet.wrpregistration.application.representative.UpdateRepresentativeCommand
-import java.util.UUID
 import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
 
-internal fun ObjectNode.toUpdateRepresentativeCommand(
-    representativeKeycloakId: UUID,
-): UpdateRepresentativeCommand {
+internal fun ObjectNode.toUpdateRepresentativeCommand(representativeKeycloakId: UUID): UpdateRepresentativeCommand {
     if (isEmpty) {
         throw InvalidRepresentativePatch(
             "Patch must contain at least one field",
@@ -31,9 +29,7 @@ internal fun ObjectNode.toUpdateRepresentativeCommand(
     )
 }
 
-private fun ObjectNode.stringUpdate(
-    fieldName: String,
-): RepresentativeFieldUpdate<String> {
+private fun ObjectNode.stringUpdate(fieldName: String): RepresentativeFieldUpdate<String> {
     val value = get(fieldName) ?: return RepresentativeFieldUpdate.Unchanged
     if (value.isNull) {
         return RepresentativeFieldUpdate.Clear

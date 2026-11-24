@@ -3,7 +3,7 @@ package dev.grnet.wrpregistration.domain.registration
 import java.time.Instant
 import java.util.UUID
 
-data class RegistrationApplication (
+data class RegistrationApplication(
     val id: UUID,
     val organizationInternalId: UUID,
     val intent: ApplicationIntent,
@@ -14,7 +14,7 @@ data class RegistrationApplication (
     val rejectionReason: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
-){
+) {
     init {
         require(wrpId.isNotEmpty()) {
             "WRP ID must not be empty"
@@ -27,7 +27,7 @@ data class RegistrationApplication (
         }
         require(
             (state == ApplicationState.REJECTED) ==
-                    (rejectionReason != null),
+                (rejectionReason != null),
         ) {
             "Rejection reason must exist only for rejected applications"
         }
@@ -43,17 +43,19 @@ data class RegistrationApplication (
             "Withdrawal time cannot be before the last update"
         }
 
-        val withdrawnApplication = copy(
-            state = targetState,
-            updatedAt = withdrawnAt,
-        )
+        val withdrawnApplication =
+            copy(
+                state = targetState,
+                updatedAt = withdrawnAt,
+            )
 
-        val transition = ApplicationTransition(
-            from = state,
-            to = targetState,
-            at = withdrawnAt,
-            actor = actor,
-        )
+        val transition =
+            ApplicationTransition(
+                from = state,
+                to = targetState,
+                at = withdrawnAt,
+                actor = actor,
+            )
         return ApplicationStateChange(
             application = withdrawnApplication,
             transition = transition,
@@ -70,25 +72,27 @@ data class RegistrationApplication (
             submittedByName: String,
             createdAt: Instant,
         ): ApplicationStateChange {
-            val application = RegistrationApplication(
-                id = id,
-                organizationInternalId = organizationInternalId,
-                intent = intent,
-                state = ApplicationState.PENDING,
-                wrpId = wrpId,
-                submittedByInternalId = submittedByInternalId,
-                submittedByName = submittedByName,
-                rejectionReason = null,
-                createdAt = createdAt,
-                updatedAt = createdAt,
-            )
+            val application =
+                RegistrationApplication(
+                    id = id,
+                    organizationInternalId = organizationInternalId,
+                    intent = intent,
+                    state = ApplicationState.PENDING,
+                    wrpId = wrpId,
+                    submittedByInternalId = submittedByInternalId,
+                    submittedByName = submittedByName,
+                    rejectionReason = null,
+                    createdAt = createdAt,
+                    updatedAt = createdAt,
+                )
 
-            val transition = ApplicationTransition(
-                from = null,
-                to = ApplicationState.PENDING,
-                at = createdAt,
-                actor = ApplicationTransitionActor.Representative(internalId = submittedByInternalId)
-            )
+            val transition =
+                ApplicationTransition(
+                    from = null,
+                    to = ApplicationState.PENDING,
+                    at = createdAt,
+                    actor = ApplicationTransitionActor.Representative(internalId = submittedByInternalId),
+                )
 
             return ApplicationStateChange(
                 application = application,
@@ -98,37 +102,34 @@ data class RegistrationApplication (
     }
 }
 
-
-sealed interface ApplicationTransitionActor{
+sealed interface ApplicationTransitionActor {
     data class Representative(
         val internalId: UUID,
-    ): ApplicationTransitionActor
+    ) : ApplicationTransitionActor
 
     data class Registrar(
-        val name: String
-    ): ApplicationTransitionActor {
+        val name: String,
+    ) : ApplicationTransitionActor {
         init {
-            require(name.isNotEmpty()){
+            require(name.isNotEmpty()) {
                 "Registrar name must not be empty"
             }
         }
     }
 }
 
-
-data class ApplicationTransition (
+data class ApplicationTransition(
     val from: ApplicationState?,
     val to: ApplicationState,
     val at: Instant,
     val actor: ApplicationTransitionActor,
-){
+) {
     init {
         if (from == null) {
-            require(to == ApplicationState.PENDING){
+            require(to == ApplicationState.PENDING) {
                 "Initial transition must create a pending application"
             }
-        }
-        else{
+        } else {
             from.transitionTo(to)
         }
     }

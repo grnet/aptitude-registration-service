@@ -1,12 +1,12 @@
 package dev.grnet.wrpregistration.presentation.record
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordPage
 import dev.grnet.wrpregistration.application.record.RegistrationCertificate
-import com.fasterxml.jackson.annotation.JsonInclude
-import java.time.Instant
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 
 data class RegistrationCertificateResponse(
     val intendedUseIdentifier: String,
@@ -20,10 +20,7 @@ data class RegistrationCertificateResponse(
     val revokedAt: Instant?,
 ) {
     companion object {
-
-        fun from(
-            certificate: RegistrationCertificate,
-        ): RegistrationCertificateResponse =
+        fun from(certificate: RegistrationCertificate): RegistrationCertificateResponse =
             RegistrationCertificateResponse(
                 intendedUseIdentifier =
                     certificate.intendedUseIdentifier,
@@ -42,13 +39,11 @@ data class ControlledRegistrationRecordResponse(
     val wrpId: String,
     val organizationId: String,
     val data: JsonNode,
-    val registrationCertificates:
-    List<RegistrationCertificateResponse>,
+    val registrationCertificates: List<RegistrationCertificateResponse>,
     val publishedAt: Instant,
     val updatedAt: Instant,
 ) {
     companion object {
-
         fun from(
             record: ControlledRegistrationRecord,
             jsonMapper: JsonMapper,
@@ -74,18 +69,18 @@ data class ControlledRegistrationRecordPageResponse(
     val offset: Int,
 ) {
     companion object {
-
         fun from(
             page: ControlledRegistrationRecordPage,
             jsonMapper: JsonMapper,
         ): ControlledRegistrationRecordPageResponse =
             ControlledRegistrationRecordPageResponse(
-                items = page.items.map { record ->
-                    ControlledRegistrationRecordResponse.from(
-                        record = record,
-                        jsonMapper = jsonMapper,
-                    )
-                },
+                items =
+                    page.items.map { record ->
+                        ControlledRegistrationRecordResponse.from(
+                            record = record,
+                            jsonMapper = jsonMapper,
+                        )
+                    },
                 total = page.total,
                 limit = page.limit,
                 offset = page.offset,

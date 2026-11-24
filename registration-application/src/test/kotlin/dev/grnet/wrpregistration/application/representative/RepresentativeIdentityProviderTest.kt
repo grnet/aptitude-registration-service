@@ -1,21 +1,21 @@
 package dev.grnet.wrpregistration.application.representative
 
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class RepresentativeIdentityProviderTest {
-
     @Test
     fun `new identity retains required registration values`() {
-        val identity = NewRepresentativeIdentity(
-            email = "representative@example.com",
-            firstName = "Maria",
-            lastName = "Example",
-            password = "secret-password",
-        )
+        val identity =
+            NewRepresentativeIdentity(
+                email = "representative@example.com",
+                firstName = "Maria",
+                lastName = "Example",
+                password = "secret-password",
+            )
 
         assertEquals("representative@example.com", identity.email)
         assertEquals("Maria", identity.firstName)
@@ -25,12 +25,13 @@ class RepresentativeIdentityProviderTest {
 
     @Test
     fun `new identity redacts password from string representation`() {
-        val identity = NewRepresentativeIdentity(
-            email = "representative@example.com",
-            firstName = "Maria",
-            lastName = "Example",
-            password = "secret-password",
-        )
+        val identity =
+            NewRepresentativeIdentity(
+                email = "representative@example.com",
+                firstName = "Maria",
+                lastName = "Example",
+                password = "secret-password",
+            )
 
         val representation = identity.toString()
 

@@ -1,10 +1,10 @@
 package dev.grnet.wrpregistration.configuration
 
 import dev.grnet.wrpregistration.application.registration.PublishedRegistrationRecordRepository
+import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationRepository
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationService
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
-import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQueryRepository
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 

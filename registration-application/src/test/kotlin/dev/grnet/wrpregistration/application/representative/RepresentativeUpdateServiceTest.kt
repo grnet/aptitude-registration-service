@@ -9,6 +9,7 @@ import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -16,10 +17,8 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class RepresentativeUpdateServiceTest {
-
     private val now = Instant.parse("2026-11-02T11:00:00Z")
     private val keycloakId = UUID.randomUUID()
     private val representativeId = UUID.randomUUID()
@@ -29,12 +28,13 @@ class RepresentativeUpdateServiceTest {
     fun `updates names in Keycloak and persistence`() {
         val fixture = fixture()
 
-        val result = fixture.service.update(
-            UpdateRepresentativeCommand(
-                representativeKeycloakId = keycloakId,
-                firstName = RepresentativeFieldUpdate.Set("Maria Updated"),
-            ),
-        )
+        val result =
+            fixture.service.update(
+                UpdateRepresentativeCommand(
+                    representativeKeycloakId = keycloakId,
+                    firstName = RepresentativeFieldUpdate.Set("Maria Updated"),
+                ),
+            )
 
         assertEquals("Maria Updated", result.firstName)
         assertEquals("Example", result.lastName)
@@ -52,12 +52,13 @@ class RepresentativeUpdateServiceTest {
     fun `issues an email change code without replacing current email`() {
         val fixture = fixture()
 
-        val result = fixture.service.update(
-            UpdateRepresentativeCommand(
-                representativeKeycloakId = keycloakId,
-                email = RepresentativeFieldUpdate.Set("new@example.com"),
-            ),
-        )
+        val result =
+            fixture.service.update(
+                UpdateRepresentativeCommand(
+                    representativeKeycloakId = keycloakId,
+                    email = RepresentativeFieldUpdate.Set("new@example.com"),
+                ),
+            )
 
         assertEquals("maria@example.com", result.email)
         assertNull(fixture.representatives.saved)
@@ -82,14 +83,15 @@ class RepresentativeUpdateServiceTest {
     fun `duplicate new email stops before code generation or delivery`() {
         val fixture = fixture(emailExists = true)
 
-        val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
-            fixture.service.update(
-                UpdateRepresentativeCommand(
-                    representativeKeycloakId = keycloakId,
-                    email = RepresentativeFieldUpdate.Set("new@example.com"),
-                ),
-            )
-        }
+        val failure =
+            assertFailsWith<RepresentativeEmailAlreadyExists> {
+                fixture.service.update(
+                    UpdateRepresentativeCommand(
+                        representativeKeycloakId = keycloakId,
+                        email = RepresentativeFieldUpdate.Set("new@example.com"),
+                    ),
+                )
+            }
 
         assertEquals("new@example.com", failure.email)
         assertNull(fixture.codes.emailChange)
@@ -97,27 +99,27 @@ class RepresentativeUpdateServiceTest {
         assertNull(fixture.identity.changedNames)
     }
 
-    private fun fixture(
-        emailExists: Boolean = false,
-    ): Fixture {
-        val representatives = FakeRepresentatives(
-            representative = representative(),
-            emailExists = emailExists,
-        )
+    private fun fixture(emailExists: Boolean = false): Fixture {
+        val representatives =
+            FakeRepresentatives(
+                representative = representative(),
+                emailExists = emailExists,
+            )
         val codes = FakeCodes()
         val delivery = FakeDelivery()
         val identity = FakeIdentity()
 
         return Fixture(
-            service = RepresentativeUpdateService(
-                representativeRepository = representatives,
-                representativeIdentityProvider = identity,
-                validationCodeGenerator = FakeGenerator(),
-                validationCodeRepository = codes,
-                validationCodeDelivery = delivery,
-                clock = Clock.fixed(now, ZoneOffset.UTC),
-                idGenerator = { codeId },
-            ),
+            service =
+                RepresentativeUpdateService(
+                    representativeRepository = representatives,
+                    representativeIdentityProvider = identity,
+                    validationCodeGenerator = FakeGenerator(),
+                    validationCodeRepository = codes,
+                    validationCodeDelivery = delivery,
+                    clock = Clock.fixed(now, ZoneOffset.UTC),
+                    idGenerator = { codeId },
+                ),
             representatives = representatives,
             identity = identity,
             codes = codes,
@@ -151,28 +153,51 @@ private class FakeRepresentatives(
     private val emailExists: Boolean,
 ) : RepresentativeRepository {
     var saved: Representative? = null
+
     override fun existsByEmail(email: String): Boolean = emailExists
+
     override fun findByEmail(email: String): Representative? = error("Not used")
+
     override fun findByKeycloakId(keycloakId: UUID): Representative? = representative
+
     override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = error("Not used")
+
     override fun findByInternalIdForUpdate(internalId: UUID): Representative? = error("Not used")
-    override fun save(representative: Representative) { saved = representative }
+
+    override fun save(representative: Representative) {
+        saved = representative
+    }
 }
 
 private class FakeIdentity : RepresentativeIdentityProvider {
     var changedNames: Triple<UUID, String, String>? = null
+
     override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID = error("Not used")
+
     override fun replaceUnverifiedRepresentative(
         representativeKeycloakId: UUID,
         firstName: String,
         lastName: String,
         password: String,
     ) = error("Not used")
-    override fun verifyEmail(representativeKeycloakId: UUID, accountEnabled: Boolean) = error("Not used")
-    override fun changeNames(representativeKeycloakId: UUID, firstName: String, lastName: String) {
+
+    override fun verifyEmail(
+        representativeKeycloakId: UUID,
+        accountEnabled: Boolean,
+    ) = error("Not used")
+
+    override fun changeNames(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+    ) {
         changedNames = Triple(representativeKeycloakId, firstName, lastName)
     }
-    override fun changeVerifiedEmail(representativeKeycloakId: UUID, newEmail: String) = error("Not used")
+
+    override fun changeVerifiedEmail(
+        representativeKeycloakId: UUID,
+        newEmail: String,
+    ) = error("Not used")
 }
 
 private class FakeGenerator : ValidationCodeGenerator {
@@ -181,17 +206,48 @@ private class FakeGenerator : ValidationCodeGenerator {
 
 private class FakeCodes : ValidationCodeRepository {
     var emailChange: NewEmailChangeValidationCode? = null
+
     override fun createRegistration(code: NewRegistrationValidationCode) = error("Not used")
-    override fun replaceEmailChange(code: NewEmailChangeValidationCode) { emailChange = code }
+
+    override fun replaceEmailChange(code: NewEmailChangeValidationCode) {
+        emailChange = code
+    }
+
     override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode) = error("Not used")
-    override fun findPendingEmailChange(representativeInternalId: UUID, queriedAt: Instant): PendingEmailChange? = error("Not used")
-    override fun findValidForUpdate(codeHashHex: String, validatedAt: Instant): PendingValidationCode? = error("Not used")
-    override fun markUsed(codeId: UUID, usedAt: Instant): Boolean = error("Not used")
+
+    override fun findPendingEmailChange(
+        representativeInternalId: UUID,
+        queriedAt: Instant,
+    ): PendingEmailChange? = error("Not used")
+
+    override fun findValidForUpdate(
+        codeHashHex: String,
+        validatedAt: Instant,
+    ): PendingValidationCode? = error("Not used")
+
+    override fun markUsed(
+        codeId: UUID,
+        usedAt: Instant,
+    ): Boolean = error("Not used")
 }
 
 private class FakeDelivery : ValidationCodeDelivery {
     var emailChange: Pair<String, String>? = null
-    override fun sendRegistrationCode(email: String, rawCode: String) = error("Not used")
-    override fun sendEmailChangeCode(email: String, rawCode: String) { emailChange = email to rawCode }
-    override fun sendInvitationCode(email: String, rawCode: String) = error("Not used")
+
+    override fun sendRegistrationCode(
+        email: String,
+        rawCode: String,
+    ) = error("Not used")
+
+    override fun sendEmailChangeCode(
+        email: String,
+        rawCode: String,
+    ) {
+        emailChange = email to rawCode
+    }
+
+    override fun sendInvitationCode(
+        email: String,
+        rawCode: String,
+    ) = error("Not used")
 }

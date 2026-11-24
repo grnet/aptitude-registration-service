@@ -4,17 +4,15 @@ import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.junit.AnalyzeClasses
 import com.tngtech.archunit.junit.ArchTest
 import com.tngtech.archunit.lang.ArchRule
-import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
+import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
 
 @AnalyzeClasses(
     packages = ["dev.grnet.wrpregistration"],
     importOptions = [ImportOption.DoNotIncludeTests::class],
 )
 class LayeredArchitectureTest {
-
     companion object {
-
         @ArchTest
         @JvmField
         val domainMustNotDependOnOuterLayers: ArchRule =
@@ -33,10 +31,9 @@ class LayeredArchitectureTest {
                     "com.fasterxml.jackson..",
                     "java.sql..",
                     "jakarta.persistence..",
-                )
-                .because(
+                ).because(
                     "the domain must contain pure business logic " +
-                            "and must not depend on frameworks or outer layers",
+                        "and must not depend on frameworks or outer layers",
                 )
 
         @ArchTest
@@ -51,8 +48,7 @@ class LayeredArchitectureTest {
                     "..presentation..",
                     "..infrastructure..",
                     "..configuration..",
-                )
-                .because(
+                ).because(
                     "the application layer must not depend on outer layers",
                 )
 

@@ -6,10 +6,10 @@ import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import org.springframework.transaction.annotation.Transactional
 
 data class InviteRepresentativeCommand(
     val inviterKeycloakId: UUID,
@@ -25,15 +25,17 @@ class OrganizationInvitationService(
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
-
     fun invite(command: InviteRepresentativeCommand) {
-        val inviter = representativeRepository.findByKeycloakId(
-            command.inviterKeycloakId,
-        ) ?: throw RepresentativeNotFound(command.inviterKeycloakId)
-        val organizationInternalId = inviter.orgInternalId
-            ?: throw InviterNotInOrganization(command.inviterKeycloakId)
-        val invitee = representativeRepository.findByEmail(command.email)
-            ?: throw InvitedRepresentativeNotFound(command.email)
+        val inviter =
+            representativeRepository.findByKeycloakId(
+                command.inviterKeycloakId,
+            ) ?: throw RepresentativeNotFound(command.inviterKeycloakId)
+        val organizationInternalId =
+            inviter.orgInternalId
+                ?: throw InviterNotInOrganization(command.inviterKeycloakId)
+        val invitee =
+            representativeRepository.findByEmail(command.email)
+                ?: throw InvitedRepresentativeNotFound(command.email)
 
         if (invitee.orgInternalId != null) {
             throw InvitedRepresentativeAlreadyInOrganization(command.email)
@@ -66,8 +68,8 @@ class OrganizationInvitationService(
 class InviterNotInOrganization(
     inviterKeycloakId: UUID,
 ) : RuntimeException(
-    "Representative $inviterKeycloakId does not belong to an Organization",
-)
+        "Representative $inviterKeycloakId does not belong to an Organization",
+    )
 
 class InvitedRepresentativeNotFound(
     val email: String,
@@ -76,5 +78,5 @@ class InvitedRepresentativeNotFound(
 class InvitedRepresentativeAlreadyInOrganization(
     val email: String,
 ) : RuntimeException(
-    "Representative with email $email already belongs to an Organization",
-)
+        "Representative with email $email already belongs to an Organization",
+    )

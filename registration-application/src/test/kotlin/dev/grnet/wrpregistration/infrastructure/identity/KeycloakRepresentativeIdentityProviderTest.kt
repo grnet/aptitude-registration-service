@@ -2,10 +2,6 @@ package dev.grnet.wrpregistration.infrastructure.identity
 
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
-import java.net.URI
-import java.util.UUID
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
@@ -18,52 +14,58 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.content
 import org.springframework.test.web.client.match.MockRestRequestMatchers.header
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
-import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
 import org.springframework.test.web.client.response.MockRestResponseCreators.withCreatedEntity
+import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
+import java.net.URI
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class KeycloakRepresentativeIdentityProviderTest {
-
     private lateinit var server: MockRestServiceServer
     private lateinit var provider: KeycloakRepresentativeIdentityProvider
     private var tokenRequests = 0
 
     @BeforeEach
     fun setUp() {
-        val builder = RestClient.builder()
-            .baseUrl("https://identity.example.org")
+        val builder =
+            RestClient
+                .builder()
+                .baseUrl("https://identity.example.org")
         server = MockRestServiceServer.bindTo(builder).build()
-        provider = KeycloakRepresentativeIdentityProvider(
-            restClient = builder.build(),
-            realm = "wrp-registry",
-            accessTokenProvider = {
-                tokenRequests += 1
-                "admin-access-token"
-            },
-        )
+        provider =
+            KeycloakRepresentativeIdentityProvider(
+                restClient = builder.build(),
+                realm = "wrp-registry",
+                accessTokenProvider = {
+                    tokenRequests += 1
+                    "admin-access-token"
+                },
+            )
     }
 
     @Test
     fun `creates disabled unverified representative with permanent password`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
-        server.expect(
-            requestTo(
-                "https://identity.example.org/admin/realms/" +
-                    "wrp-registry/users",
-            ),
-        )
-            .andExpect(method(HttpMethod.POST))
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users",
+                ),
+            ).andExpect(method(HttpMethod.POST))
             .andExpect(
                 header(
                     HttpHeaders.AUTHORIZATION,
                     "Bearer admin-access-token",
                 ),
-            )
-            .andExpect(
+            ).andExpect(
                 content().json(
                     """
                     {
@@ -84,8 +86,7 @@ class KeycloakRepresentativeIdentityProviderTest {
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
                 ),
-            )
-            .andRespond(
+            ).andRespond(
                 withCreatedEntity(
                     URI.create(
                         "https://identity.example.org/admin/realms/" +
@@ -94,14 +95,15 @@ class KeycloakRepresentativeIdentityProviderTest {
                 ),
             )
 
-        val result = provider.createUnverifiedRepresentative(
-            NewRepresentativeIdentity(
-                email = "representative@example.com",
-                firstName = "Maria",
-                lastName = "Example",
-                password = "secret-password",
-            ),
-        )
+        val result =
+            provider.createUnverifiedRepresentative(
+                NewRepresentativeIdentity(
+                    email = "representative@example.com",
+                    firstName = "Maria",
+                    lastName = "Example",
+                    password = "secret-password",
+                ),
+            )
 
         assertEquals(keycloakId, result)
         assertEquals(1, tokenRequests)
@@ -112,9 +114,10 @@ class KeycloakRepresentativeIdentityProviderTest {
     fun `maps Keycloak creation conflict to existing email`() {
         expectUserCreationFailure(HttpStatus.CONFLICT)
 
-        val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
-            provider.createUnverifiedRepresentative(newIdentity())
-        }
+        val failure =
+            assertFailsWith<RepresentativeEmailAlreadyExists> {
+                provider.createUnverifiedRepresentative(newIdentity())
+            }
 
         assertEquals("representative@example.com", failure.email)
         assertEquals(1, tokenRequests)
@@ -125,9 +128,10 @@ class KeycloakRepresentativeIdentityProviderTest {
     fun `preserves non conflict Keycloak creation errors`() {
         expectUserCreationFailure(HttpStatus.INTERNAL_SERVER_ERROR)
 
-        val failure = assertFailsWith<RestClientResponseException> {
-            provider.createUnverifiedRepresentative(newIdentity())
-        }
+        val failure =
+            assertFailsWith<RestClientResponseException> {
+                provider.createUnverifiedRepresentative(newIdentity())
+            }
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.statusCode)
         assertEquals(1, tokenRequests)
@@ -136,9 +140,10 @@ class KeycloakRepresentativeIdentityProviderTest {
 
     @Test
     fun `verifies current email and enables the account through Keycloak Admin API`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
         expectUserUpdate(
             keycloakId = keycloakId,
             expectedJson =
@@ -158,9 +163,10 @@ class KeycloakRepresentativeIdentityProviderTest {
 
     @Test
     fun `verifies email without enabling a deactivated account`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
         expectUserUpdate(
             keycloakId = keycloakId,
             expectedJson =
@@ -180,9 +186,10 @@ class KeycloakRepresentativeIdentityProviderTest {
 
     @Test
     fun `changes names through Keycloak Admin API`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
         expectUserUpdate(
             keycloakId = keycloakId,
             expectedJson =
@@ -206,9 +213,10 @@ class KeycloakRepresentativeIdentityProviderTest {
 
     @Test
     fun `replaces names and password of an unverified representative`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
         expectUserUpdate(
             keycloakId = keycloakId,
             expectedJson =
@@ -219,20 +227,19 @@ class KeycloakRepresentativeIdentityProviderTest {
                 }
                 """.trimIndent(),
         )
-        server.expect(
-            requestTo(
-                "https://identity.example.org/admin/realms/" +
-                    "wrp-registry/users/$keycloakId/reset-password",
-            ),
-        )
-            .andExpect(method(HttpMethod.PUT))
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users/$keycloakId/reset-password",
+                ),
+            ).andExpect(method(HttpMethod.PUT))
             .andExpect(
                 header(
                     HttpHeaders.AUTHORIZATION,
                     "Bearer admin-access-token",
                 ),
-            )
-            .andExpect(
+            ).andExpect(
                 content().json(
                     """
                     {
@@ -243,8 +250,7 @@ class KeycloakRepresentativeIdentityProviderTest {
                     """.trimIndent(),
                     JsonCompareMode.STRICT,
                 ),
-            )
-            .andRespond(withNoContent())
+            ).andRespond(withNoContent())
 
         provider.replaceUnverifiedRepresentative(
             representativeKeycloakId = keycloakId,
@@ -274,9 +280,10 @@ class KeycloakRepresentativeIdentityProviderTest {
 
     @Test
     fun `changes email and marks it verified through Keycloak Admin API`() {
-        val keycloakId = UUID.fromString(
-            "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-        )
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
         expectUserUpdate(
             keycloakId = keycloakId,
             expectedJson =
@@ -325,44 +332,39 @@ class KeycloakRepresentativeIdentityProviderTest {
         keycloakId: UUID,
         expectedJson: String,
     ) {
-        server.expect(
-            requestTo(
-                "https://identity.example.org/admin/realms/" +
-                    "wrp-registry/users/$keycloakId",
-            ),
-        )
-            .andExpect(method(HttpMethod.PUT))
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users/$keycloakId",
+                ),
+            ).andExpect(method(HttpMethod.PUT))
             .andExpect(
                 header(
                     HttpHeaders.AUTHORIZATION,
                     "Bearer admin-access-token",
                 ),
-            )
-            .andExpect(
+            ).andExpect(
                 header(
                     HttpHeaders.CONTENT_TYPE,
                     MediaType.APPLICATION_JSON_VALUE,
                 ),
-            )
-            .andExpect(
+            ).andExpect(
                 content().json(
                     expectedJson,
                     JsonCompareMode.STRICT,
                 ),
-            )
-            .andRespond(withNoContent())
+            ).andRespond(withNoContent())
     }
 
-    private fun expectUserCreationFailure(
-        status: HttpStatus,
-    ) {
-        server.expect(
-            requestTo(
-                "https://identity.example.org/admin/realms/" +
-                    "wrp-registry/users",
-            ),
-        )
-            .andExpect(method(HttpMethod.POST))
+    private fun expectUserCreationFailure(status: HttpStatus) {
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users",
+                ),
+            ).andExpect(method(HttpMethod.POST))
             .andRespond(withStatus(status))
     }
 

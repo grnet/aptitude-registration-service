@@ -24,202 +24,195 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
     ApiExceptionHandler::class,
     RegistrationRequestExceptionHandler::class,
 )
-class RepresentativeRegistrationControllerTest @Autowired constructor(
-    private val mockMvc: MockMvc,
-) {
+class RepresentativeRegistrationControllerTest
+    @Autowired
+    constructor(
+        private val mockMvc: MockMvc,
+    ) {
+        @MockitoBean
+        lateinit var registrationService: RepresentativeRegistrationService
 
-    @MockitoBean
-    lateinit var registrationService: RepresentativeRegistrationService
+        @Test
+        fun `accepts public representative registration without a response body`() {
+            mockMvc
+                .perform(
+                    post("/api/v1/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validRequest),
+                ).andExpect(status().isAccepted)
+                .andExpect(content().string(""))
 
-    @Test
-    fun `accepts public representative registration without a response body`() {
-        mockMvc.perform(
-            post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validRequest),
-        )
-            .andExpect(status().isAccepted)
-            .andExpect(content().string(""))
-
-        val invocation = Mockito.mockingDetails(registrationService)
-            .invocations
-            .single()
-        val command =
-            invocation.arguments.single() as RegisterRepresentativeCommand
-        kotlin.test.assertEquals("maria@example.com", command.email)
-        kotlin.test.assertEquals("Maria", command.firstName)
-        kotlin.test.assertEquals("Example", command.lastName)
-        kotlin.test.assertEquals("secret-password", command.password)
-    }
-
-    @Test
-    fun `rejects invalid email before registration`() {
-        performRegistration(
-            validRequest.replace(
-                "maria@example.com",
-                "not-an-email",
-            ),
-        )
-            .andExpectInvalidRegistrationRequest()
-            .andExpect(
-                jsonPath("$.detail").value("Invalid or missing fields: email."),
-            )
-
-        Mockito.verifyNoInteractions(registrationService)
-    }
-
-    @Test
-    fun `rejects blank required fields before registration`() {
-        listOf(
-            validRequest.replace("maria@example.com", " "),
-            validRequest.replace("Maria", " "),
-            validRequest.replace("Example", " "),
-            validRequest.replace("secret-password", " "),
-        ).forEach { requestJson ->
-            performRegistration(requestJson)
-                .andExpectInvalidRegistrationRequest()
+            val invocation =
+                Mockito
+                    .mockingDetails(registrationService)
+                    .invocations
+                    .single()
+            val command =
+                invocation.arguments.single() as RegisterRepresentativeCommand
+            kotlin.test.assertEquals("maria@example.com", command.email)
+            kotlin.test.assertEquals("Maria", command.firstName)
+            kotlin.test.assertEquals("Example", command.lastName)
+            kotlin.test.assertEquals("secret-password", command.password)
         }
 
-        performRegistration(validRequest.replace("secret-password", " "))
-            .andExpect(
-                jsonPath("$.detail").value("Invalid or missing fields: password."),
-            )
-        performRegistration(validRequest.replace("Maria", " "))
-            .andExpect(
-                jsonPath("$.detail").value("Invalid or missing fields: firstName."),
-            )
+        @Test
+        fun `rejects invalid email before registration`() {
+            performRegistration(
+                validRequest.replace(
+                    "maria@example.com",
+                    "not-an-email",
+                ),
+            ).andExpectInvalidRegistrationRequest()
+                .andExpect(
+                    jsonPath("$.detail").value("Invalid or missing fields: email."),
+                )
 
-        Mockito.verifyNoInteractions(registrationService)
-    }
+            Mockito.verifyNoInteractions(registrationService)
+        }
 
-    @Test
-    fun `rejects missing required field before registration`() {
-        performRegistration(
-            """
-            {
-              "email": "maria@example.com",
-              "firstName": "Maria",
-              "password": "secret-password"
+        @Test
+        fun `rejects blank required fields before registration`() {
+            listOf(
+                validRequest.replace("maria@example.com", " "),
+                validRequest.replace("Maria", " "),
+                validRequest.replace("Example", " "),
+                validRequest.replace("secret-password", " "),
+            ).forEach { requestJson ->
+                performRegistration(requestJson)
+                    .andExpectInvalidRegistrationRequest()
             }
-            """.trimIndent(),
-        )
-            .andExpectInvalidRegistrationRequest()
-            .andExpect(
-                jsonPath("$.detail").value("Missing or invalid field: lastName."),
-            )
 
-        Mockito.verifyNoInteractions(registrationService)
-    }
+            performRegistration(validRequest.replace("secret-password", " "))
+                .andExpect(
+                    jsonPath("$.detail").value("Invalid or missing fields: password."),
+                )
+            performRegistration(validRequest.replace("Maria", " "))
+                .andExpect(
+                    jsonPath("$.detail").value("Invalid or missing fields: firstName."),
+                )
 
-    @Test
-    fun `rejects malformed JSON before registration`() {
-        performRegistration("{not-json")
-            .andExpectInvalidRegistrationRequest()
-            .andExpect(
-                jsonPath("$.detail").value("The request body is not valid JSON."),
-            )
+            Mockito.verifyNoInteractions(registrationService)
+        }
 
-        Mockito.verifyNoInteractions(registrationService)
-    }
+        @Test
+        fun `rejects missing required field before registration`() {
+            performRegistration(
+                """
+                {
+                  "email": "maria@example.com",
+                  "firstName": "Maria",
+                  "password": "secret-password"
+                }
+                """.trimIndent(),
+            ).andExpectInvalidRegistrationRequest()
+                .andExpect(
+                    jsonPath("$.detail").value("Missing or invalid field: lastName."),
+                )
 
-    @Test
-    fun `rejects non JSON content before registration`() {
-        mockMvc.perform(
-            post("/api/v1/users")
-                .contentType(MediaType.TEXT_PLAIN)
-                .content("registration"),
-        )
-            .andExpect(status().isUnsupportedMediaType)
+            Mockito.verifyNoInteractions(registrationService)
+        }
 
-        Mockito.verifyNoInteractions(registrationService)
-    }
+        @Test
+        fun `rejects malformed JSON before registration`() {
+            performRegistration("{not-json")
+                .andExpectInvalidRegistrationRequest()
+                .andExpect(
+                    jsonPath("$.detail").value("The request body is not valid JSON."),
+                )
 
-    @Test
-    fun `existing representative email returns conflict problem`() {
-        Mockito.doThrow(
-            RepresentativeEmailAlreadyExists("maria@example.com"),
-        ).`when`(registrationService).register(anyNonNull())
+            Mockito.verifyNoInteractions(registrationService)
+        }
 
-        performRegistration(validRequest)
-            .andExpect(status().isConflict)
-            .andExpect(
-                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
-            )
-            .andExpect(jsonPath("$.status").value(409))
-            .andExpect(
-                jsonPath("$.type").value(
-                    "urn:problem:representative-email-already-exists",
-                ),
-            )
-            .andExpect(
-                jsonPath("$.title").value(
-                    "Representative email already exists",
-                ),
-            )
-            .andExpect(
-                jsonPath("$.detail").value(
-                    "A Representative with this email address " +
-                        "already exists.",
-                ),
-            )
-            .andExpect(
-                content().string(
-                    org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString(
-                            "maria@example.com",
+        @Test
+        fun `rejects non JSON content before registration`() {
+            mockMvc
+                .perform(
+                    post("/api/v1/users")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("registration"),
+                ).andExpect(status().isUnsupportedMediaType)
+
+            Mockito.verifyNoInteractions(registrationService)
+        }
+
+        @Test
+        fun `existing representative email returns conflict problem`() {
+            Mockito
+                .doThrow(
+                    RepresentativeEmailAlreadyExists("maria@example.com"),
+                ).`when`(registrationService)
+                .register(anyNonNull())
+
+            performRegistration(validRequest)
+                .andExpect(status().isConflict)
+                .andExpect(
+                    content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+                ).andExpect(jsonPath("$.status").value(409))
+                .andExpect(
+                    jsonPath("$.type").value(
+                        "urn:problem:representative-email-already-exists",
+                    ),
+                ).andExpect(
+                    jsonPath("$.title").value(
+                        "Representative email already exists",
+                    ),
+                ).andExpect(
+                    jsonPath("$.detail").value(
+                        "A Representative with this email address " +
+                            "already exists.",
+                    ),
+                ).andExpect(
+                    content().string(
+                        org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString(
+                                "maria@example.com",
+                            ),
                         ),
                     ),
-                ),
-            )
-    }
+                )
+        }
 
-    private fun org.springframework.test.web.servlet.ResultActions
-        .andExpectInvalidRegistrationRequest() =
-        andExpect(status().isBadRequest)
-            .andExpect(
-                content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
-            )
-            .andExpect(jsonPath("$.status").value(400))
-            .andExpect(
-                jsonPath("$.type").value(
-                    RegistrationRequestExceptionHandler
-                        .INVALID_REGISTRATION_REQUEST,
-                ),
-            )
-            .andExpect(
-                jsonPath("$.title").value("Invalid registration request"),
-            )
-            .andExpect(
-                content().string(
-                    org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString(
-                            "secret-password",
+        private fun org.springframework.test.web.servlet.ResultActions.andExpectInvalidRegistrationRequest() =
+            andExpect(status().isBadRequest)
+                .andExpect(
+                    content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+                ).andExpect(jsonPath("$.status").value(400))
+                .andExpect(
+                    jsonPath("$.type").value(
+                        RegistrationRequestExceptionHandler
+                            .INVALID_REGISTRATION_REQUEST,
+                    ),
+                ).andExpect(
+                    jsonPath("$.title").value("Invalid registration request"),
+                ).andExpect(
+                    content().string(
+                        org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString(
+                                "secret-password",
+                            ),
                         ),
                     ),
-                ),
+                )
+
+        private fun performRegistration(requestJson: String) =
+            mockMvc.perform(
+                post("/api/v1/users")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestJson),
             )
 
-    private fun performRegistration(
-        requestJson: String,
-    ) =
-        mockMvc.perform(
-            post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestJson),
-        )
-
-    private companion object {
-        val validRequest =
-            """
-            {
-              "email": "maria@example.com",
-              "firstName": "Maria",
-              "lastName": "Example",
-              "password": "secret-password"
-            }
-            """.trimIndent()
+        private companion object {
+            val validRequest =
+                """
+                {
+                  "email": "maria@example.com",
+                  "firstName": "Maria",
+                  "lastName": "Example",
+                  "password": "secret-password"
+                }
+                """.trimIndent()
+        }
     }
-}
 
 @Suppress("UNCHECKED_CAST")
 private fun <T> anyNonNull(): T {

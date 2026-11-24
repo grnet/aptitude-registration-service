@@ -1,23 +1,23 @@
 package dev.grnet.wrpregistration.application.record
 
+import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class ControlledRegistrationRecordQueryRepositoryTest {
-
     private val issuedAt =
         Instant.parse("2026-10-30T10:00:00Z")
 
     @Test
     fun `valid certificate does not have revoked timestamp`() {
-        val certificate = certificate(
-            status = RegistrationCertificateStatus.VALID,
-            revokedAt = null,
-        )
+        val certificate =
+            certificate(
+                status = RegistrationCertificateStatus.VALID,
+                revokedAt = null,
+            )
 
         assertEquals(
             RegistrationCertificateStatus.VALID,
@@ -29,10 +29,11 @@ class ControlledRegistrationRecordQueryRepositoryTest {
     @Test
     fun `revoked certificate requires revoked timestamp`() {
         val revokedAt = Instant.parse("2026-10-31T10:00:00Z")
-        val certificate = certificate(
-            status = RegistrationCertificateStatus.REVOKED,
-            revokedAt = revokedAt,
-        )
+        val certificate =
+            certificate(
+                status = RegistrationCertificateStatus.REVOKED,
+                revokedAt = revokedAt,
+            )
 
         assertEquals(revokedAt, certificate.revokedAt)
     }
@@ -82,16 +83,18 @@ class ControlledRegistrationRecordQueryRepositoryTest {
 
     @Test
     fun `query accepts pagination boundaries`() {
-        val minimum = ControlledRegistrationRecordQuery(
-            organizationInternalId = UUID.randomUUID(),
-            limit = 1,
-            offset = 0,
-        )
-        val maximum = ControlledRegistrationRecordQuery(
-            organizationInternalId = UUID.randomUUID(),
-            limit = 200,
-            offset = 10,
-        )
+        val minimum =
+            ControlledRegistrationRecordQuery(
+                organizationInternalId = UUID.randomUUID(),
+                limit = 1,
+                offset = 0,
+            )
+        val maximum =
+            ControlledRegistrationRecordQuery(
+                organizationInternalId = UUID.randomUUID(),
+                limit = 200,
+                offset = 10,
+            )
 
         assertEquals(1, minimum.limit)
         assertEquals(200, maximum.limit)

@@ -8,6 +8,7 @@ import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransitionActor
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -16,49 +17,54 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class RegistrationApplicationServiceTest {
-
     private val now =
         Instant.parse("2026-10-30T12:00:00Z")
 
     private val clock =
         Clock.fixed(now, ZoneOffset.UTC)
 
-    private val applicationId = UUID.fromString(
-        "5f789f81-0066-43ef-b753-eb872a97f165",
-    )
+    private val applicationId =
+        UUID.fromString(
+            "5f789f81-0066-43ef-b753-eb872a97f165",
+        )
 
-    private val organizationInternalId = UUID.fromString(
-        "13b573d1-8577-4c37-b3d3-c434bd40a28d",
-    )
+    private val organizationInternalId =
+        UUID.fromString(
+            "13b573d1-8577-4c37-b3d3-c434bd40a28d",
+        )
 
-    private val representativeInternalId = UUID.fromString(
-        "461d58bc-830d-45ad-b81d-e060fb545135",
-    )
+    private val representativeInternalId =
+        UUID.fromString(
+            "461d58bc-830d-45ad-b81d-e060fb545135",
+        )
 
-    private val representativeKeycloakId = UUID.fromString(
-        "b86f2680-6b7c-4830-9025-0358724ab12f",
-    )
+    private val representativeKeycloakId =
+        UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
 
-    private val recordId = UUID.fromString(
-        "37641dd0-83b0-4aa0-878f-9cafcb558791",
-    )
+    private val recordId =
+        UUID.fromString(
+            "37641dd0-83b0-4aa0-878f-9cafcb558791",
+        )
 
     @Test
     fun `withdraws pending application`() {
-        val representative = representative(
-            organizationInternalId,
-        )
+        val representative =
+            representative(
+                organizationInternalId,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = application(),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         val result = service.withdraw(command())
 
@@ -76,9 +82,10 @@ class RegistrationApplicationServiceTest {
             applicationRepository.requestedOrganizationId,
         )
 
-        val appliedChange = assertNotNull(
-            applicationRepository.appliedChange,
-        )
+        val appliedChange =
+            assertNotNull(
+                applicationRepository.appliedChange,
+            )
 
         assertEquals(
             ApplicationState.PENDING,
@@ -99,17 +106,19 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `denies representative without organization`() {
-        val representative = representative(
-            organizationInternalId = null,
-        )
+        val representative =
+            representative(
+                organizationInternalId = null,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = application(),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         assertFailsWith<ApplicationAccessDenied> {
             service.withdraw(command())
@@ -127,12 +136,13 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(
                 application = application(),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative = null,
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative = null,
+                ),
+            )
 
         assertFailsWith<ApplicationAccessDenied> {
             service.withdraw(command())
@@ -146,17 +156,19 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `rejects application outside representative organization`() {
-        val representative = representative(
-            organizationInternalId,
-        )
+        val representative =
+            representative(
+                organizationInternalId,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = null,
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         assertFailsWith<RegistrationApplicationNotFound> {
             service.withdraw(command())
@@ -167,19 +179,22 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `rejects application that is already final`() {
-        val representative = representative(
-            organizationInternalId,
-        )
+        val representative =
+            representative(
+                organizationInternalId,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
-                application = application(
-                    state = ApplicationState.ACCEPTED,
-                ),
+                application =
+                    application(
+                        state = ApplicationState.ACCEPTED,
+                    ),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         assertFailsWith<RegistrationApplicationNotPending> {
             service.withdraw(command())
@@ -190,18 +205,20 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `rejects concurrent state change`() {
-        val representative = representative(
-            organizationInternalId,
-        )
+        val representative =
+            representative(
+                organizationInternalId,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = application(),
                 applyResult = false,
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         assertFailsWith<RegistrationApplicationNotPending> {
             service.withdraw(command())
@@ -212,41 +229,45 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `lists applications of representative organization`() {
-        val representative = representative(
-            organizationInternalId,
-        )
-        val expectedPage = RegistrationApplicationPage(
-            items = listOf(application()),
-            total = 1,
-            limit = 20,
-            offset = 5,
-        )
+        val representative =
+            representative(
+                organizationInternalId,
+            )
+        val expectedPage =
+            RegistrationApplicationPage(
+                items = listOf(application()),
+                total = 1,
+                limit = 20,
+                offset = 5,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = application(),
                 queryResult = expectedPage,
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
-        val result = service.list(
-            ListRegistrationApplicationsQuery(
-                representativeKeycloakId =
+        val result =
+            service.list(
+                ListRegistrationApplicationsQuery(
+                    representativeKeycloakId =
                     representativeKeycloakId,
-                state = ApplicationState.PENDING,
-                intent = ApplicationIntent.CREATE,
-                limit = 20,
-                offset = 5,
-            ),
-        )
+                    state = ApplicationState.PENDING,
+                    intent = ApplicationIntent.CREATE,
+                    limit = 20,
+                    offset = 5,
+                ),
+            )
 
         assertEquals(expectedPage, result)
         assertEquals(
             RegistrationApplicationQuery(
                 organizationInternalId =
-                    organizationInternalId,
+                organizationInternalId,
                 state = ApplicationState.PENDING,
                 intent = ApplicationIntent.CREATE,
                 limit = 20,
@@ -258,23 +279,25 @@ class RegistrationApplicationServiceTest {
 
     @Test
     fun `denies application listing without organization`() {
-        val representative = representative(
-            organizationInternalId = null,
-        )
+        val representative =
+            representative(
+                organizationInternalId = null,
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = application(),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(representative),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative),
+            )
 
         assertFailsWith<ApplicationAccessDenied> {
             service.list(
                 ListRegistrationApplicationsQuery(
                     representativeKeycloakId =
-                        representativeKeycloakId,
+                    representativeKeycloakId,
                 ),
             )
         }
@@ -287,36 +310,40 @@ class RegistrationApplicationServiceTest {
         val expectedApplication = application()
         val expectedDataJson =
             "{\"identifier\":[{\"identifier\":\"example-wrp\"}]}"
-        val expectedHistory = listOf(
-            ApplicationTransition(
-                from = null,
-                to = ApplicationState.PENDING,
-                at = expectedApplication.createdAt,
-                actor = ApplicationTransitionActor.Representative(
-                    representativeInternalId,
+        val expectedHistory =
+            listOf(
+                ApplicationTransition(
+                    from = null,
+                    to = ApplicationState.PENDING,
+                    at = expectedApplication.createdAt,
+                    actor =
+                        ApplicationTransitionActor.Representative(
+                            representativeInternalId,
+                        ),
                 ),
-            ),
-        )
+            )
         val applicationRepository =
             FakeRegistrationApplicationRepository(
                 application = expectedApplication,
                 history = expectedHistory,
                 dataJson = expectedDataJson,
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+            )
 
-        val result = service.get(
-            GetRegistrationApplicationQuery(
-                representativeKeycloakId =
+        val result =
+            service.get(
+                GetRegistrationApplicationQuery(
+                    representativeKeycloakId =
                     representativeKeycloakId,
-                applicationId = applicationId,
-            ),
-        )
+                    applicationId = applicationId,
+                ),
+            )
 
         assertEquals(
             RegistrationApplicationDetails(
@@ -358,18 +385,19 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(
                 application = null,
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+            )
 
         assertFailsWith<RegistrationApplicationNotFound> {
             service.get(
                 GetRegistrationApplicationQuery(
                     representativeKeycloakId =
-                        representativeKeycloakId,
+                    representativeKeycloakId,
                     applicationId = applicationId,
                 ),
             )
@@ -391,18 +419,19 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(
                 application = application(),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId = null),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId = null),
+                ),
+            )
 
         assertFailsWith<ApplicationAccessDenied> {
             service.get(
                 GetRegistrationApplicationQuery(
                     representativeKeycloakId =
-                        representativeKeycloakId,
+                    representativeKeycloakId,
                     applicationId = applicationId,
                 ),
             )
@@ -418,21 +447,24 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(application = null)
         val recordRepository =
             FakePublishedRegistrationRecordRepository(record = null)
-        val service = service(
-            applicationRepository = applicationRepository,
-            representativeRepository = FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            publishedRecordRepository = recordRepository,
-        )
+        val service =
+            service(
+                applicationRepository = applicationRepository,
+                representativeRepository =
+                    FakeRepresentativeRepository(
+                        representative(organizationInternalId),
+                    ),
+                publishedRecordRepository = recordRepository,
+            )
 
-        val result = service.submit(
-            SubmitRegistrationApplicationCommand.Create(
-                representativeKeycloakId = representativeKeycloakId,
-                wrpId = "wrp-acme",
-                data = submissionData(),
-            ),
-        )
+        val result =
+            service.submit(
+                SubmitRegistrationApplicationCommand.Create(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                    data = submissionData(),
+                ),
+            )
         val submittedApplication = result.application
 
         assertEquals(applicationId, submittedApplication.id)
@@ -452,9 +484,10 @@ class RegistrationApplicationServiceTest {
         assertEquals(submissionData().canonicalJson, result.dataJson)
         assertEquals("wrp-acme", recordRepository.requestedWrpId)
 
-        val persisted = assertNotNull(
-            applicationRepository.createdApplication,
-        )
+        val persisted =
+            assertNotNull(
+                applicationRepository.createdApplication,
+            )
         assertEquals(submittedApplication, persisted.stateChange.application)
         assertEquals(null, persisted.targetRecordId)
         assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
@@ -475,28 +508,31 @@ class RegistrationApplicationServiceTest {
             FakePublishedRegistrationRecordRepository(
                 record = publishedRecord(organizationInternalId),
             )
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            recordRepository,
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                recordRepository,
+            )
 
-        val result = service.submit(
-            SubmitRegistrationApplicationCommand.Edit(
-                representativeKeycloakId = representativeKeycloakId,
-                wrpId = "wrp-acme",
-                data = submissionData(),
-            ),
-        )
+        val result =
+            service.submit(
+                SubmitRegistrationApplicationCommand.Edit(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                    data = submissionData(),
+                ),
+            )
 
         assertEquals(ApplicationIntent.EDIT, result.application.intent)
         assertEquals(submissionData().canonicalJson, result.dataJson)
         assertEquals(1, result.history.size)
-        val persisted = assertNotNull(
-            applicationRepository.createdApplication,
-        )
+        val persisted =
+            assertNotNull(
+                applicationRepository.createdApplication,
+            )
         assertEquals(recordId, persisted.targetRecordId)
         assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
     }
@@ -505,29 +541,32 @@ class RegistrationApplicationServiceTest {
     fun `submits revoke application without data`() {
         val applicationRepository =
             FakeRegistrationApplicationRepository(application = null)
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            FakePublishedRegistrationRecordRepository(
-                publishedRecord(organizationInternalId),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                FakePublishedRegistrationRecordRepository(
+                    publishedRecord(organizationInternalId),
+                ),
+            )
 
-        val result = service.submit(
-            SubmitRegistrationApplicationCommand.Revoke(
-                representativeKeycloakId = representativeKeycloakId,
-                wrpId = "wrp-acme",
-            ),
-        )
+        val result =
+            service.submit(
+                SubmitRegistrationApplicationCommand.Revoke(
+                    representativeKeycloakId = representativeKeycloakId,
+                    wrpId = "wrp-acme",
+                ),
+            )
 
         assertEquals(ApplicationIntent.REVOKE, result.application.intent)
         assertNull(result.dataJson)
         assertEquals(1, result.history.size)
-        val persisted = assertNotNull(
-            applicationRepository.createdApplication,
-        )
+        val persisted =
+            assertNotNull(
+                applicationRepository.createdApplication,
+            )
         assertEquals(recordId, persisted.targetRecordId)
         assertNull(persisted.canonicalDataJson)
     }
@@ -536,15 +575,16 @@ class RegistrationApplicationServiceTest {
     fun `rejects create when published record already exists`() {
         val applicationRepository =
             FakeRegistrationApplicationRepository(application = null)
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            FakePublishedRegistrationRecordRepository(
-                publishedRecord(organizationInternalId),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                FakePublishedRegistrationRecordRepository(
+                    publishedRecord(organizationInternalId),
+                ),
+            )
 
         assertFailsWith<RegistrationRecordAlreadyPublished> {
             service.submit(
@@ -563,15 +603,16 @@ class RegistrationApplicationServiceTest {
     fun `hides record belonging to another organization`() {
         val applicationRepository =
             FakeRegistrationApplicationRepository(application = null)
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            FakePublishedRegistrationRecordRepository(
-                publishedRecord(UUID.randomUUID()),
-            ),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                FakePublishedRegistrationRecordRepository(
+                    publishedRecord(UUID.randomUUID()),
+                ),
+            )
 
         assertFailsWith<PublishedRegistrationRecordNotFound> {
             service.submit(
@@ -590,13 +631,14 @@ class RegistrationApplicationServiceTest {
     fun `rejects revoke when published record does not exist`() {
         val applicationRepository =
             FakeRegistrationApplicationRepository(application = null)
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            FakePublishedRegistrationRecordRepository(record = null),
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                FakePublishedRegistrationRecordRepository(record = null),
+            )
 
         assertFailsWith<PublishedRegistrationRecordNotFound> {
             service.submit(
@@ -616,23 +658,25 @@ class RegistrationApplicationServiceTest {
             FakeRegistrationApplicationRepository(application = null)
         val recordRepository =
             FakePublishedRegistrationRecordRepository(record = null)
-        val service = service(
-            applicationRepository,
-            FakeRepresentativeRepository(
-                representative(organizationInternalId),
-            ),
-            recordRepository,
-        )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(
+                    representative(organizationInternalId),
+                ),
+                recordRepository,
+            )
 
         assertFailsWith<RegistrationApplicationIdentifierMismatch> {
             service.submit(
                 SubmitRegistrationApplicationCommand.Create(
                     representativeKeycloakId = representativeKeycloakId,
                     wrpId = "wrp-acme",
-                    data = RegistrationApplicationData(
-                        canonicalJson = "{}",
-                        identifiers = setOf("wrp-other"),
-                    ),
+                    data =
+                        RegistrationApplicationData(
+                            canonicalJson = "{}",
+                            identifiers = setOf("wrp-other"),
+                        ),
                 ),
             )
         }
@@ -644,27 +688,24 @@ class RegistrationApplicationServiceTest {
     private fun command() =
         WithdrawRegistrationApplicationCommand(
             representativeKeycloakId =
-                representativeKeycloakId,
+            representativeKeycloakId,
             applicationId = applicationId,
         )
 
     private fun service(
-        applicationRepository:
-            FakeRegistrationApplicationRepository,
+        applicationRepository: FakeRegistrationApplicationRepository,
         representativeRepository: RepresentativeRepository,
-        publishedRecordRepository:
-            PublishedRegistrationRecordRepository =
-                FakePublishedRegistrationRecordRepository(null),
-    ) =
-        RegistrationApplicationService(
-            applicationRepository = applicationRepository,
-            applicationQueryRepository = applicationRepository,
-            representativeRepository = representativeRepository,
-            publishedRegistrationRecordRepository =
-                publishedRecordRepository,
-            clock = clock,
-            idGenerator = { applicationId },
-        )
+        publishedRecordRepository: PublishedRegistrationRecordRepository =
+            FakePublishedRegistrationRecordRepository(null),
+    ) = RegistrationApplicationService(
+        applicationRepository = applicationRepository,
+        applicationQueryRepository = applicationRepository,
+        representativeRepository = representativeRepository,
+        publishedRegistrationRecordRepository =
+        publishedRecordRepository,
+        clock = clock,
+        idGenerator = { applicationId },
+    )
 
     private fun submissionData() =
         RegistrationApplicationData(
@@ -673,9 +714,7 @@ class RegistrationApplicationServiceTest {
             identifiers = setOf("wrp-acme"),
         )
 
-    private fun publishedRecord(
-        ownerOrganizationInternalId: UUID,
-    ) =
+    private fun publishedRecord(ownerOrganizationInternalId: UUID) =
         PublishedRegistrationRecord(
             id = recordId,
             wrpId = "wrp-acme",
@@ -685,26 +724,23 @@ class RegistrationApplicationServiceTest {
     private fun application(
         state: ApplicationState =
             ApplicationState.PENDING,
-    ) =
-        RegistrationApplication(
-            id = applicationId,
-            organizationInternalId =
-                organizationInternalId,
-            intent = ApplicationIntent.CREATE,
-            state = state,
-            wrpId = "wrp-acme",
-            submittedByInternalId =
-                representativeInternalId,
-            submittedByName = "Maria Example",
-            createdAt =
-                Instant.parse("2026-10-30T10:00:00Z"),
-            updatedAt =
-                Instant.parse("2026-10-30T11:00:00Z"),
-        )
+    ) = RegistrationApplication(
+        id = applicationId,
+        organizationInternalId =
+        organizationInternalId,
+        intent = ApplicationIntent.CREATE,
+        state = state,
+        wrpId = "wrp-acme",
+        submittedByInternalId =
+        representativeInternalId,
+        submittedByName = "Maria Example",
+        createdAt =
+            Instant.parse("2026-10-30T10:00:00Z"),
+        updatedAt =
+            Instant.parse("2026-10-30T11:00:00Z"),
+    )
 
-    private fun representative(
-        organizationInternalId: UUID?,
-    ) =
+    private fun representative(organizationInternalId: UUID?) =
         Representative(
             internalID = representativeInternalId,
             keycloakID = representativeKeycloakId,
@@ -713,9 +749,10 @@ class RegistrationApplicationServiceTest {
             lastName = "Example",
             active = true,
             orgInternalId = organizationInternalId,
-            joinedAt = organizationInternalId?.let {
-                Instant.parse("2026-10-30T09:00:00Z")
-            },
+            joinedAt =
+                organizationInternalId?.let {
+                    Instant.parse("2026-10-30T09:00:00Z")
+                },
             createdAt =
                 Instant.parse("2026-10-30T08:00:00Z"),
             updatedAt =
@@ -733,7 +770,6 @@ private class FakeRegistrationApplicationRepository(
     private val dataJson: String? = null,
 ) : RegistrationApplicationRepository,
     RegistrationApplicationQueryRepository {
-
     var requestedApplicationId: UUID? = null
         private set
 
@@ -761,9 +797,7 @@ private class FakeRegistrationApplicationRepository(
     var createdApplication: NewRegistrationApplication? = null
         private set
 
-    override fun create(
-        newApplication: NewRegistrationApplication,
-    ) {
+    override fun create(newApplication: NewRegistrationApplication) {
         createdApplication = newApplication
     }
 
@@ -781,16 +815,12 @@ private class FakeRegistrationApplicationRepository(
         }
     }
 
-    override fun applyStateChange(
-        change: ApplicationStateChange,
-    ): Boolean {
+    override fun applyStateChange(change: ApplicationStateChange): Boolean {
         appliedChange = change
         return applyResult
     }
 
-    override fun findAll(
-        query: RegistrationApplicationQuery,
-    ): RegistrationApplicationPage {
+    override fun findAll(query: RegistrationApplicationQuery): RegistrationApplicationPage {
         requestedQuery = query
 
         return queryResult
@@ -824,13 +854,10 @@ private class FakeRegistrationApplicationRepository(
 private class FakePublishedRegistrationRecordRepository(
     private val record: PublishedRegistrationRecord?,
 ) : PublishedRegistrationRecordRepository {
-
     var requestedWrpId: String? = null
         private set
 
-    override fun findByWrpId(
-        wrpId: String,
-    ): PublishedRegistrationRecord? {
+    override fun findByWrpId(wrpId: String): PublishedRegistrationRecord? {
         requestedWrpId = wrpId
         return record?.takeIf { it.wrpId == wrpId }
     }
@@ -839,30 +866,18 @@ private class FakePublishedRegistrationRecordRepository(
 private class FakeRepresentativeRepository(
     private val representative: Representative?,
 ) : RepresentativeRepository {
-
-    override fun existsByEmail(
-        email: String,
-    ): Boolean = error("Not used by registration applications")
+    override fun existsByEmail(email: String): Boolean = error("Not used by registration applications")
 
     override fun findByEmail(email: String): Representative? = error("Not used by registration applications")
 
-    override fun findByKeycloakId(
-        keycloakId: UUID,
-    ): Representative? =
+    override fun findByKeycloakId(keycloakId: UUID): Representative? =
         representative?.takeIf {
             it.keycloakID == keycloakId
         }
 
-    override fun findRepresentativesByOrganizationId(
-        orgInternalId: UUID,
-    ): List<Representative> = emptyList()
+    override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = emptyList()
 
-    override fun findByInternalIdForUpdate(
-        internalId: UUID,
-    ): Representative? =
-        representative?.takeIf { it.internalID == internalId }
+    override fun findByInternalIdForUpdate(internalId: UUID): Representative? = representative?.takeIf { it.internalID == internalId }
 
-    override fun save(
-        representative: Representative,
-    ) = Unit
+    override fun save(representative: Representative) = Unit
 }

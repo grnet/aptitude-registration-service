@@ -5,64 +5,69 @@ import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.RegistrationCertificate
 import dev.grnet.wrpregistration.application.record.RegistrationCertificateFormat
 import dev.grnet.wrpregistration.application.record.RegistrationCertificateStatus
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.module.kotlin.KotlinModule
 
 class ControlledRegistrationRecordResponseTest {
-
-    private val jsonMapper = JsonMapper.builder()
-        .addModule(KotlinModule.Builder().build())
-        .build()
+    private val jsonMapper =
+        JsonMapper
+            .builder()
+            .addModule(KotlinModule.Builder().build())
+            .build()
 
     @Test
     fun `maps page with nested data and certificate history`() {
         val publishedAt = Instant.parse("2026-10-30T10:00:00Z")
         val revokedAt = Instant.parse("2026-10-31T10:00:00Z")
-        val page = ControlledRegistrationRecordPage(
-            items = listOf(
-                ControlledRegistrationRecord(
-                    wrpId = "wrp-acme",
-                    organizationId = "org-acme",
-                    dataJson =
-                        """
-                        {
-                          "identifier": [
-                            {"identifier": "wrp-acme"}
-                          ],
-                          "legalName": "ACME WRP"
-                        }
-                        """.trimIndent(),
-                    registrationCertificates = listOf(
-                        certificate(
-                            identifier = "certificate-valid",
-                            status = RegistrationCertificateStatus.VALID,
-                            revokedAt = null,
-                        ),
-                        certificate(
-                            identifier = "certificate-revoked",
-                            status = RegistrationCertificateStatus.REVOKED,
-                            revokedAt = revokedAt,
+        val page =
+            ControlledRegistrationRecordPage(
+                items =
+                    listOf(
+                        ControlledRegistrationRecord(
+                            wrpId = "wrp-acme",
+                            organizationId = "org-acme",
+                            dataJson =
+                                """
+                                {
+                                  "identifier": [
+                                    {"identifier": "wrp-acme"}
+                                  ],
+                                  "legalName": "ACME WRP"
+                                }
+                                """.trimIndent(),
+                            registrationCertificates =
+                                listOf(
+                                    certificate(
+                                        identifier = "certificate-valid",
+                                        status = RegistrationCertificateStatus.VALID,
+                                        revokedAt = null,
+                                    ),
+                                    certificate(
+                                        identifier = "certificate-revoked",
+                                        status = RegistrationCertificateStatus.REVOKED,
+                                        revokedAt = revokedAt,
+                                    ),
+                                ),
+                            publishedAt = publishedAt,
+                            updatedAt = revokedAt,
                         ),
                     ),
-                    publishedAt = publishedAt,
-                    updatedAt = revokedAt,
-                ),
-            ),
-            total = 1,
-            limit = 20,
-            offset = 5,
-        )
+                total = 1,
+                limit = 20,
+                offset = 5,
+            )
 
-        val response = ControlledRegistrationRecordPageResponse.from(
-            page = page,
-            jsonMapper = jsonMapper,
-        )
+        val response =
+            ControlledRegistrationRecordPageResponse.from(
+                page = page,
+                jsonMapper = jsonMapper,
+            )
 
         assertEquals(1L, response.total)
         assertEquals(20, response.limit)
@@ -92,13 +97,14 @@ class ControlledRegistrationRecordResponseTest {
 
     @Test
     fun `serialization omits absent certificate fields`() {
-        val response = RegistrationCertificateResponse.from(
-            certificate(
-                identifier = null,
-                status = RegistrationCertificateStatus.VALID,
-                revokedAt = null,
-            ),
-        )
+        val response =
+            RegistrationCertificateResponse.from(
+                certificate(
+                    identifier = null,
+                    status = RegistrationCertificateStatus.VALID,
+                    revokedAt = null,
+                ),
+            )
 
         val json = jsonMapper.writeValueAsString(response)
 

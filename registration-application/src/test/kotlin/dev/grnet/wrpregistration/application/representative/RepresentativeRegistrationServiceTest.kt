@@ -1,8 +1,8 @@
 package dev.grnet.wrpregistration.application.representative
 
 import dev.grnet.wrpregistration.application.code.GeneratedValidationCode
-import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
+import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.PendingEmailChange
 import dev.grnet.wrpregistration.application.code.PendingValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
@@ -21,16 +21,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class RepresentativeRegistrationServiceTest {
-
     private val registeredAt =
         Instant.parse("2026-11-01T10:00:00Z")
     private val representativeInternalId = UUID.randomUUID()
     private val validationCodeId = UUID.randomUUID()
     private val keycloakId = UUID.randomUUID()
-    private val generatedCode = GeneratedValidationCode(
-        value = "raw-registration-code",
-        hashHex = "ab".repeat(32),
-    )
+    private val generatedCode =
+        GeneratedValidationCode(
+            value = "raw-registration-code",
+            hashHex = "ab".repeat(32),
+        )
 
     @Test
     fun `registers an unverified representative and delivers the raw code`() {
@@ -145,9 +145,10 @@ class RepresentativeRegistrationServiceTest {
     fun `verified email stops registration before external effects`() {
         val fixture = fixture(existing = existingRepresentative(emailVerified = true))
 
-        val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
-            fixture.service.register(command())
-        }
+        val failure =
+            assertFailsWith<RepresentativeEmailAlreadyExists> {
+                fixture.service.register(command())
+            }
 
         assertEquals("maria@example.com", failure.email)
         assertEquals(
@@ -220,10 +221,11 @@ class RepresentativeRegistrationServiceTest {
 
     @Test
     fun `email verified concurrently stops the re-registration`() {
-        val fixture = fixture(
-            existing = existingRepresentative(emailVerified = false),
-            lockedEmailVerified = true,
-        )
+        val fixture =
+            fixture(
+                existing = existingRepresentative(emailVerified = false),
+                lockedEmailVerified = true,
+            )
 
         assertFailsWith<RepresentativeEmailAlreadyExists> {
             fixture.service.register(command())
@@ -242,9 +244,7 @@ class RepresentativeRegistrationServiceTest {
         assertNull(fixture.delivery.email)
     }
 
-    private fun existingRepresentative(
-        emailVerified: Boolean,
-    ): Representative =
+    private fun existingRepresentative(emailVerified: Boolean): Representative =
         Representative(
             internalID = UUID.randomUUID(),
             keycloakID = UUID.randomUUID(),
@@ -269,34 +269,38 @@ class RepresentativeRegistrationServiceTest {
                 lockedEmailVerified = lockedEmailVerified,
                 events = events,
             )
-        val identityProvider = FakeRepresentativeIdentityProvider(
-            keycloakId = keycloakId,
-            failure = identityFailure,
-            events = events,
-        )
-        val generator = FakeValidationCodeGenerator(
-            generatedCode = generatedCode,
-            events = events,
-        )
+        val identityProvider =
+            FakeRepresentativeIdentityProvider(
+                keycloakId = keycloakId,
+                failure = identityFailure,
+                events = events,
+            )
+        val generator =
+            FakeValidationCodeGenerator(
+                generatedCode = generatedCode,
+                events = events,
+            )
         val codeRepository = FakeValidationCodeRepository(events)
         val delivery = FakeValidationCodeDelivery(events)
-        val ids = ArrayDeque(
-            listOf(
-                representativeInternalId,
-                validationCodeId,
-            ),
-        )
+        val ids =
+            ArrayDeque(
+                listOf(
+                    representativeInternalId,
+                    validationCodeId,
+                ),
+            )
 
         return Fixture(
-            service = RepresentativeRegistrationService(
-                representativeRepository = representativeRepository,
-                representativeIdentityProvider = identityProvider,
-                validationCodeGenerator = generator,
-                validationCodeRepository = codeRepository,
-                validationCodeDelivery = delivery,
-                clock = Clock.fixed(registeredAt, ZoneOffset.UTC),
-                idGenerator = ids::removeFirst,
-            ),
+            service =
+                RepresentativeRegistrationService(
+                    representativeRepository = representativeRepository,
+                    representativeIdentityProvider = identityProvider,
+                    validationCodeGenerator = generator,
+                    validationCodeRepository = codeRepository,
+                    validationCodeDelivery = delivery,
+                    clock = Clock.fixed(registeredAt, ZoneOffset.UTC),
+                    idGenerator = ids::removeFirst,
+                ),
             representativeRepository = representativeRepository,
             identityProvider = identityProvider,
             codeRepository = codeRepository,
@@ -333,30 +337,21 @@ private class FakeRepresentativeRepository(
     private val lockedEmailVerified: Boolean?,
     private val events: MutableList<String>,
 ) : RepresentativeRepository {
-
     var saved: Representative? = null
         private set
 
-    override fun existsByEmail(
-        email: String,
-    ): Boolean = error("Not used by registration")
+    override fun existsByEmail(email: String): Boolean = error("Not used by registration")
 
     override fun findByEmail(email: String): Representative? {
         events += "representative.findByEmail"
         return existing?.takeIf { it.email.equals(email, ignoreCase = true) }
     }
 
-    override fun findByKeycloakId(
-        keycloakId: UUID,
-    ): Representative? = error("Not used by registration")
+    override fun findByKeycloakId(keycloakId: UUID): Representative? = error("Not used by registration")
 
-    override fun findRepresentativesByOrganizationId(
-        orgInternalId: UUID,
-    ): List<Representative> = error("Not used by registration")
+    override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = error("Not used by registration")
 
-    override fun findByInternalIdForUpdate(
-        internalId: UUID,
-    ): Representative? {
+    override fun findByInternalIdForUpdate(internalId: UUID): Representative? {
         events += "representative.findForUpdate"
         val current = existing?.takeIf { it.internalID == internalId }
         return lockedEmailVerified
@@ -364,9 +359,7 @@ private class FakeRepresentativeRepository(
             ?: current
     }
 
-    override fun save(
-        representative: Representative,
-    ) {
+    override fun save(representative: Representative) {
         events += "representative.save"
         saved = representative
     }
@@ -377,13 +370,10 @@ private class FakeRepresentativeIdentityProvider(
     private val failure: RuntimeException?,
     private val events: MutableList<String>,
 ) : RepresentativeIdentityProvider {
-
     var createdIdentity: NewRepresentativeIdentity? = null
         private set
 
-    override fun createUnverifiedRepresentative(
-        identity: NewRepresentativeIdentity,
-    ): UUID {
+    override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID {
         events += "identity.create"
         failure?.let { throw it }
         createdIdentity = identity
@@ -400,12 +390,13 @@ private class FakeRepresentativeIdentityProvider(
         password: String,
     ) {
         events += "identity.replace"
-        replaced = ReplacedIdentity(
-            keycloakId = representativeKeycloakId,
-            firstName = firstName,
-            lastName = lastName,
-            password = password,
-        )
+        replaced =
+            ReplacedIdentity(
+                keycloakId = representativeKeycloakId,
+                firstName = firstName,
+                lastName = lastName,
+                password = password,
+            )
     }
 
     override fun verifyEmail(
@@ -436,7 +427,6 @@ private class FakeValidationCodeGenerator(
     private val generatedCode: GeneratedValidationCode,
     private val events: MutableList<String>,
 ) : ValidationCodeGenerator {
-
     override fun generate(): GeneratedValidationCode {
         events += "code.generate"
         return generatedCode
@@ -446,24 +436,18 @@ private class FakeValidationCodeGenerator(
 private class FakeValidationCodeRepository(
     private val events: MutableList<String>,
 ) : ValidationCodeRepository {
-
     var created: NewRegistrationValidationCode? = null
         private set
 
-    override fun createRegistration(
-        code: NewRegistrationValidationCode,
-    ) {
+    override fun createRegistration(code: NewRegistrationValidationCode) {
         events += "code.save"
         created = code
     }
 
-    override fun replaceEmailChange(
-        code: NewEmailChangeValidationCode,
-    ): Unit = error("Not used by registration")
+    override fun replaceEmailChange(code: NewEmailChangeValidationCode): Unit = error("Not used by registration")
 
-    override fun createInvitation(
-        code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode,
-    ): Unit = error("Not used by registration")
+    override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
+        error("Not used by registration")
 
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
@@ -484,7 +468,6 @@ private class FakeValidationCodeRepository(
 private class FakeValidationCodeDelivery(
     private val events: MutableList<String>,
 ) : ValidationCodeDelivery {
-
     var email: String? = null
         private set
     var rawCode: String? = null

@@ -2,35 +2,37 @@ package dev.grnet.wrpregistration.presentation.organization
 
 import dev.grnet.wrpregistration.application.organization.AddressUpdate
 import dev.grnet.wrpregistration.application.organization.FieldUpdate
-import java.util.UUID
-import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
+import kotlin.test.assertEquals
 
 class UpdateOrganizationRequestTest {
-
     private val jsonMapper = JsonMapper.builder().build()
 
-    private val representativeKeycloakId = UUID.fromString(
-        "b86f2680-6b7c-4830-9025-0358724ab12f",
-    )
+    private val representativeKeycloakId =
+        UUID.fromString(
+            "b86f2680-6b7c-4830-9025-0358724ab12f",
+        )
 
     @Test
     fun `maps supplied null and absent string fields`() {
-        val patch = jsonObject(
-            """
-            {
-              "name": "Updated organization",
-              "website": null
-            }
-            """.trimIndent(),
-        )
+        val patch =
+            jsonObject(
+                """
+                {
+                  "name": "Updated organization",
+                  "website": null
+                }
+                """.trimIndent(),
+            )
 
-        val command = patch.toUpdateOrganizationCommand(
-            representativeKeycloakId,
-        )
+        val command =
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
 
         assertEquals(
             representativeKeycloakId,
@@ -49,20 +51,22 @@ class UpdateOrganizationRequestTest {
 
     @Test
     fun `maps individual address fields`() {
-        val patch = jsonObject(
-            """
-            {
-              "address": {
-                "street": null,
-                "city": "Thessaloniki"
-              }
-            }
-            """.trimIndent(),
-        )
+        val patch =
+            jsonObject(
+                """
+                {
+                  "address": {
+                    "street": null,
+                    "city": "Thessaloniki"
+                  }
+                }
+                """.trimIndent(),
+            )
 
-        val command = patch.toUpdateOrganizationCommand(
-            representativeKeycloakId,
-        )
+        val command =
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
 
         assertEquals(
             FieldUpdate.Set(
@@ -79,36 +83,40 @@ class UpdateOrganizationRequestTest {
 
     @Test
     fun `maps null address to clear`() {
-        val patch = jsonObject(
-            """
-            {
-              "address": null
-            }
-            """.trimIndent(),
-        )
+        val patch =
+            jsonObject(
+                """
+                {
+                  "address": null
+                }
+                """.trimIndent(),
+            )
 
-        val command = patch.toUpdateOrganizationCommand(
-            representativeKeycloakId,
-        )
+        val command =
+            patch.toUpdateOrganizationCommand(
+                representativeKeycloakId,
+            )
 
         assertEquals(FieldUpdate.Clear, command.address)
     }
 
     @Test
     fun `rejects non string field value`() {
-        val patch = jsonObject(
-            """
-            {
-              "name": 42
-            }
-            """.trimIndent(),
-        )
-
-        val exception = assertThrows<InvalidOrganizationPatch> {
-            patch.toUpdateOrganizationCommand(
-                representativeKeycloakId,
+        val patch =
+            jsonObject(
+                """
+                {
+                  "name": 42
+                }
+                """.trimIndent(),
             )
-        }
+
+        val exception =
+            assertThrows<InvalidOrganizationPatch> {
+                patch.toUpdateOrganizationCommand(
+                    representativeKeycloakId,
+                )
+            }
 
         assertEquals(
             "Field 'name' must be a string or null",
@@ -118,19 +126,21 @@ class UpdateOrganizationRequestTest {
 
     @Test
     fun `rejects non object address`() {
-        val patch = jsonObject(
-            """
-            {
-              "address": "Athens"
-            }
-            """.trimIndent(),
-        )
-
-        val exception = assertThrows<InvalidOrganizationPatch> {
-            patch.toUpdateOrganizationCommand(
-                representativeKeycloakId,
+        val patch =
+            jsonObject(
+                """
+                {
+                  "address": "Athens"
+                }
+                """.trimIndent(),
             )
-        }
+
+        val exception =
+            assertThrows<InvalidOrganizationPatch> {
+                patch.toUpdateOrganizationCommand(
+                    representativeKeycloakId,
+                )
+            }
 
         assertEquals(
             "Field 'address' must be an AddressUpdate object or null",
@@ -142,11 +152,12 @@ class UpdateOrganizationRequestTest {
     fun `rejects empty patch`() {
         val patch = jsonObject("{}")
 
-        val exception = assertThrows<InvalidOrganizationPatch> {
-            patch.toUpdateOrganizationCommand(
-                representativeKeycloakId,
-            )
-        }
+        val exception =
+            assertThrows<InvalidOrganizationPatch> {
+                patch.toUpdateOrganizationCommand(
+                    representativeKeycloakId,
+                )
+            }
 
         assertEquals(
             "Patch must contain at least one field",
@@ -156,19 +167,21 @@ class UpdateOrganizationRequestTest {
 
     @Test
     fun `rejects empty organization ID`() {
-        val patch = jsonObject(
-            """
-            {
-              "id": ""
-            }
-            """.trimIndent(),
-        )
-
-        val exception = assertThrows<InvalidOrganizationPatch> {
-            patch.toUpdateOrganizationCommand(
-                representativeKeycloakId,
+        val patch =
+            jsonObject(
+                """
+                {
+                  "id": ""
+                }
+                """.trimIndent(),
             )
-        }
+
+        val exception =
+            assertThrows<InvalidOrganizationPatch> {
+                patch.toUpdateOrganizationCommand(
+                    representativeKeycloakId,
+                )
+            }
 
         assertEquals(
             "Field 'id' must not be empty",
@@ -178,19 +191,21 @@ class UpdateOrganizationRequestTest {
 
     @Test
     fun `rejects empty organization name`() {
-        val patch = jsonObject(
-            """
-            {
-              "name": ""
-            }
-            """.trimIndent(),
-        )
-
-        val exception = assertThrows<InvalidOrganizationPatch> {
-            patch.toUpdateOrganizationCommand(
-                representativeKeycloakId,
+        val patch =
+            jsonObject(
+                """
+                {
+                  "name": ""
+                }
+                """.trimIndent(),
             )
-        }
+
+        val exception =
+            assertThrows<InvalidOrganizationPatch> {
+                patch.toUpdateOrganizationCommand(
+                    representativeKeycloakId,
+                )
+            }
 
         assertEquals(
             "Field 'name' must not be empty",
@@ -198,6 +213,5 @@ class UpdateOrganizationRequestTest {
         )
     }
 
-    private fun jsonObject(json: String): ObjectNode =
-        jsonMapper.readTree(json) as ObjectNode
+    private fun jsonObject(json: String): ObjectNode = jsonMapper.readTree(json) as ObjectNode
 }

@@ -1,11 +1,11 @@
 package dev.grnet.wrpregistration.presentation.registration
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationDetails
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationPage
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransitionActor
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
-import com.fasterxml.jackson.annotation.JsonInclude
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
@@ -18,20 +18,19 @@ data class StateTransitionResponse(
     val by: String,
 ) {
     companion object {
-        fun from(
-            transition: ApplicationTransition,
-        ): StateTransitionResponse =
+        fun from(transition: ApplicationTransition): StateTransitionResponse =
             StateTransitionResponse(
                 from = transition.from?.name?.lowercase(),
                 to = transition.to.name.lowercase(),
                 at = transition.at,
-                by = when (transition.actor) {
-                    is ApplicationTransitionActor.Representative ->
-                        "representative"
+                by =
+                    when (transition.actor) {
+                        is ApplicationTransitionActor.Representative ->
+                            "representative"
 
-                    is ApplicationTransitionActor.Registrar ->
-                        "registrar"
-                },
+                        is ApplicationTransitionActor.Registrar ->
+                            "registrar"
+                    },
             )
     }
 }
@@ -52,9 +51,7 @@ data class RegistrationApplicationResponse(
     val history: List<StateTransitionResponse>? = null,
 ) {
     companion object {
-        fun from(
-            application: RegistrationApplication,
-        ): RegistrationApplicationResponse =
+        fun from(application: RegistrationApplication): RegistrationApplicationResponse =
             from(
                 application = application,
                 data = null,
@@ -63,16 +60,18 @@ data class RegistrationApplicationResponse(
 
         fun from(
             details: RegistrationApplicationDetails,
-            jsonMapper: JsonMapper
+            jsonMapper: JsonMapper,
         ): RegistrationApplicationResponse =
             from(
                 application = details.application,
-                data = details.dataJson?.let {
-                    json -> jsonMapper.readTree(json)
-                },
-                history = details.history.map(
-                    StateTransitionResponse::from,
-                ),
+                data =
+                    details.dataJson?.let { json ->
+                        jsonMapper.readTree(json)
+                    },
+                history =
+                    details.history.map(
+                        StateTransitionResponse::from,
+                    ),
             )
 
         private fun from(
@@ -103,13 +102,12 @@ data class RegistrationApplicationPageResponse(
     val offset: Int,
 ) {
     companion object {
-        fun from(
-            page: RegistrationApplicationPage,
-        ): RegistrationApplicationPageResponse =
+        fun from(page: RegistrationApplicationPage): RegistrationApplicationPageResponse =
             RegistrationApplicationPageResponse(
-                items = page.items.map {
-                    RegistrationApplicationResponse.from(it)
-                },
+                items =
+                    page.items.map {
+                        RegistrationApplicationResponse.from(it)
+                    },
                 total = page.total,
                 limit = page.limit,
                 offset = page.offset,

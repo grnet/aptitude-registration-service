@@ -11,19 +11,16 @@ data class OrganizationResponse(
     val website: String?,
     val contactEmail: String?,
 ) {
-
     companion object {
-
-        fun from(
-            organization: Organization,
-        ): OrganizationResponse =
+        fun from(organization: Organization): OrganizationResponse =
             OrganizationResponse(
                 id = organization.organizationId,
                 name = organization.name,
                 legalName = organization.legalName,
-                address = organization.address?.let {
-                    AddressResponse.from(it)
-                },
+                address =
+                    organization.address?.let {
+                        AddressResponse.from(it)
+                    },
                 website = organization.website,
                 contactEmail = organization.contactEmail,
             )
@@ -36,12 +33,8 @@ data class AddressResponse(
     val postalCode: String?,
     val country: String?,
 ) {
-
     companion object {
-
-        fun from(
-            address: PostalAddress,
-        ): AddressResponse =
+        fun from(address: PostalAddress): AddressResponse =
             AddressResponse(
                 street = address.street,
                 city = address.city,

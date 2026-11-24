@@ -3,77 +3,74 @@ package dev.grnet.wrpregistration.infrastructure.identity
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
-import java.util.UUID
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
+import java.util.UUID
 
 class KeycloakRepresentativeIdentityProvider(
     private val restClient: RestClient,
     private val realm: String,
     private val accessTokenProvider: () -> String,
 ) : RepresentativeIdentityProvider {
-
     init {
         require(realm.isNotBlank()) {
             "Keycloak realm must not be blank"
         }
     }
 
-    override fun createUnverifiedRepresentative(
-        identity: NewRepresentativeIdentity,
-    ): UUID {
-        val response = try {
-            restClient
-                .post()
-                .uri(
-                    "/admin/realms/{realm}/users",
-                    realm,
-                )
-                .headers { headers ->
-                    headers.setBearerAuth(accessTokenProvider())
-                }
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(
-                    KeycloakUserCreation(
-                        username = identity.email,
-                        email = identity.email,
-                        firstName = identity.firstName,
-                        lastName = identity.lastName,
-                        credentials = listOf(
-                            KeycloakPasswordCredential(
-                                value = identity.password,
-                            ),
+    override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID {
+        val response =
+            try {
+                restClient
+                    .post()
+                    .uri(
+                        "/admin/realms/{realm}/users",
+                        realm,
+                    ).headers { headers ->
+                        headers.setBearerAuth(accessTokenProvider())
+                    }.contentType(MediaType.APPLICATION_JSON)
+                    .body(
+                        KeycloakUserCreation(
+                            username = identity.email,
+                            email = identity.email,
+                            firstName = identity.firstName,
+                            lastName = identity.lastName,
+                            credentials =
+                                listOf(
+                                    KeycloakPasswordCredential(
+                                        value = identity.password,
+                                    ),
+                                ),
                         ),
-                    ),
-                )
-                .retrieve()
-                .toBodilessEntity()
-        } catch (exception: RestClientResponseException) {
-            if (exception.statusCode == HttpStatus.CONFLICT) {
-                throw RepresentativeEmailAlreadyExists(identity.email)
+                    ).retrieve()
+                    .toBodilessEntity()
+            } catch (exception: RestClientResponseException) {
+                if (exception.statusCode == HttpStatus.CONFLICT) {
+                    throw RepresentativeEmailAlreadyExists(identity.email)
+                }
+
+                throw exception
             }
 
-            throw exception
-        }
-
-        val location = checkNotNull(response.headers.location) {
-            "Keycloak user creation response has no Location header"
-        }
-        val userId = location.path
-            .trimEnd('/')
-            .substringAfterLast('/')
+        val location =
+            checkNotNull(response.headers.location) {
+                "Keycloak user creation response has no Location header"
+            }
+        val userId =
+            location.path
+                .trimEnd('/')
+                .substringAfterLast('/')
 
         return runCatching {
             UUID.fromString(userId)
+        }.getOrElse {
+            throw IllegalStateException(
+                "Keycloak returned an invalid user identifier",
+                it,
+            )
         }
-            .getOrElse {
-                throw IllegalStateException(
-                    "Keycloak returned an invalid user identifier",
-                    it,
-                )
-            }
     }
 
     override fun replaceUnverifiedRepresentative(
@@ -94,10 +91,11 @@ class KeycloakRepresentativeIdentityProvider(
 
         updateUser(
             representativeKeycloakId = representativeKeycloakId,
-            request = NameUpdate(
-                firstName = firstName,
-                lastName = lastName,
-            ),
+            request =
+                NameUpdate(
+                    firstName = firstName,
+                    lastName = lastName,
+                ),
         )
 
         restClient
@@ -106,11 +104,9 @@ class KeycloakRepresentativeIdentityProvider(
                 "/admin/realms/{realm}/users/{userId}/reset-password",
                 realm,
                 representativeKeycloakId,
-            )
-            .headers { headers ->
+            ).headers { headers ->
                 headers.setBearerAuth(accessTokenProvider())
-            }
-            .contentType(MediaType.APPLICATION_JSON)
+            }.contentType(MediaType.APPLICATION_JSON)
             .body(KeycloakPasswordCredential(value = password))
             .retrieve()
             .toBodilessEntity()
@@ -122,9 +118,10 @@ class KeycloakRepresentativeIdentityProvider(
     ) {
         updateUser(
             representativeKeycloakId = representativeKeycloakId,
-            request = EmailVerificationUpdate(
-                enabled = accountEnabled,
-            ),
+            request =
+                EmailVerificationUpdate(
+                    enabled = accountEnabled,
+                ),
         )
     }
 
@@ -142,10 +139,11 @@ class KeycloakRepresentativeIdentityProvider(
 
         updateUser(
             representativeKeycloakId = representativeKeycloakId,
-            request = NameUpdate(
-                firstName = firstName,
-                lastName = lastName,
-            ),
+            request =
+                NameUpdate(
+                    firstName = firstName,
+                    lastName = lastName,
+                ),
         )
     }
 
@@ -159,9 +157,10 @@ class KeycloakRepresentativeIdentityProvider(
 
         updateUser(
             representativeKeycloakId = representativeKeycloakId,
-            request = VerifiedEmailUpdate(
-                email = newEmail,
-            ),
+            request =
+                VerifiedEmailUpdate(
+                    email = newEmail,
+                ),
         )
     }
 
@@ -175,11 +174,9 @@ class KeycloakRepresentativeIdentityProvider(
                 "/admin/realms/{realm}/users/{userId}",
                 realm,
                 representativeKeycloakId,
-            )
-            .headers { headers ->
+            ).headers { headers ->
                 headers.setBearerAuth(accessTokenProvider())
-            }
-            .contentType(MediaType.APPLICATION_JSON)
+            }.contentType(MediaType.APPLICATION_JSON)
             .body(request)
             .retrieve()
             .toBodilessEntity()

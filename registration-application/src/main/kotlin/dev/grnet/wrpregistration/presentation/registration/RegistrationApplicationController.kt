@@ -1,25 +1,25 @@
 package dev.grnet.wrpregistration.presentation.registration
 
+import dev.grnet.wrpregistration.application.registration.GetRegistrationApplicationQuery
+import dev.grnet.wrpregistration.application.registration.ListRegistrationApplicationsQuery
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationService
 import dev.grnet.wrpregistration.application.registration.WithdrawRegistrationApplicationCommand
-import java.util.UUID
-import tools.jackson.databind.json.JsonMapper
-import org.springframework.http.MediaType
-import java.net.URI
-import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RestController
-import dev.grnet.wrpregistration.application.registration.ListRegistrationApplicationsQuery
-import dev.grnet.wrpregistration.application.registration.GetRegistrationApplicationQuery
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.json.JsonMapper
+import java.net.URI
+import java.util.UUID
 
 @RestController
 @RequestMapping("/api/v1/organization/applications")
@@ -36,17 +36,19 @@ class RegistrationApplicationController(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestBody request: SubmitRegistrationApplicationRequest,
     ): ResponseEntity<RegistrationApplicationResponse> {
-        val command = request.toCommand(
-            representativeKeycloakId =
-                representativeKeycloakId(jwt),
-            canonicalizer = jsonCanonicalizer,
-        )
+        val command =
+            request.toCommand(
+                representativeKeycloakId =
+                    representativeKeycloakId(jwt),
+                canonicalizer = jsonCanonicalizer,
+            )
 
         val details = registrationApplicationService.submit(command)
 
-        val location = URI.create(
-            "/api/v1/organization/applications/${details.application.id}",
-        )
+        val location =
+            URI.create(
+                "/api/v1/organization/applications/${details.application.id}",
+            )
 
         return ResponseEntity
             .created(location)
@@ -54,7 +56,6 @@ class RegistrationApplicationController(
                 RegistrationApplicationResponse.from(details, jsonMapper),
             )
     }
-
 
     @PostMapping(
         path = ["/{applicationId}/withdraw"],
@@ -64,12 +65,13 @@ class RegistrationApplicationController(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable applicationId: UUID,
     ): RegistrationApplicationResponse {
-        val application = registrationApplicationService.withdraw(
-            WithdrawRegistrationApplicationCommand(
-                representativeKeycloakId = representativeKeycloakId(jwt),
-                applicationId = applicationId,
-            ),
-        )
+        val application =
+            registrationApplicationService.withdraw(
+                WithdrawRegistrationApplicationCommand(
+                    representativeKeycloakId = representativeKeycloakId(jwt),
+                    applicationId = applicationId,
+                ),
+            )
 
         return RegistrationApplicationResponse.from(application)
     }
@@ -93,16 +95,17 @@ class RegistrationApplicationController(
             offset = offset,
         )
 
-        val page = registrationApplicationService.list(
-            ListRegistrationApplicationsQuery(
-                representativeKeycloakId =
-                    representativeKeycloakId(jwt),
-                state = parseState(state),
-                intent = parseIntent(intent),
-                limit = limit,
-                offset = offset,
-            ),
-        )
+        val page =
+            registrationApplicationService.list(
+                ListRegistrationApplicationsQuery(
+                    representativeKeycloakId =
+                        representativeKeycloakId(jwt),
+                    state = parseState(state),
+                    intent = parseIntent(intent),
+                    limit = limit,
+                    offset = offset,
+                ),
+            )
 
         return RegistrationApplicationPageResponse.from(page)
     }
@@ -115,13 +118,14 @@ class RegistrationApplicationController(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable applicationId: UUID,
     ): RegistrationApplicationResponse {
-        val details = registrationApplicationService.get(
-            GetRegistrationApplicationQuery(
-                representativeKeycloakId =
-                    representativeKeycloakId(jwt),
-                applicationId = applicationId,
-            ),
-        )
+        val details =
+            registrationApplicationService.get(
+                GetRegistrationApplicationQuery(
+                    representativeKeycloakId =
+                        representativeKeycloakId(jwt),
+                    applicationId = applicationId,
+                ),
+            )
 
         return RegistrationApplicationResponse.from(
             details = details,
@@ -129,14 +133,9 @@ class RegistrationApplicationController(
         )
     }
 
-    private fun representativeKeycloakId(
-        jwt: Jwt,
-    ): UUID =
-        UUID.fromString(jwt.subject)
+    private fun representativeKeycloakId(jwt: Jwt): UUID = UUID.fromString(jwt.subject)
 
-    private fun parseState(
-        value: String?,
-    ): ApplicationState? =
+    private fun parseState(value: String?): ApplicationState? =
         when (value) {
             null -> null
             "pending" -> ApplicationState.PENDING
@@ -148,9 +147,7 @@ class RegistrationApplicationController(
             )
         }
 
-    private fun parseIntent(
-        value: String?,
-    ): ApplicationIntent? =
+    private fun parseIntent(value: String?): ApplicationIntent? =
         when (value) {
             null -> null
             "create" -> ApplicationIntent.CREATE

@@ -7,6 +7,7 @@ import dev.grnet.wrpregistration.application.representative.RepresentativeReposi
 import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -16,10 +17,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class CodeValidationServiceTest {
-
     private val now = Instant.parse("2026-11-01T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val representative = representative()
@@ -28,9 +27,10 @@ class CodeValidationServiceTest {
     fun `registration code verifies email and is consumed`() {
         val fixture = fixture(code(ValidationCodeKind.REGISTRATION))
 
-        val result = fixture.service.validate(
-            ValidateCodeCommand(RAW_CODE),
-        )
+        val result =
+            fixture.service.validate(
+                ValidateCodeCommand(RAW_CODE),
+            )
 
         assertEquals(ValidationCodeKind.REGISTRATION, result.kind)
         assertNull(result.organizationId)
@@ -59,10 +59,11 @@ class CodeValidationServiceTest {
     @Test
     fun `registration code does not enable a deactivated representative`() {
         val deactivated = representative.copy(active = false)
-        val fixture = fixture(
-            pendingCode = code(ValidationCodeKind.REGISTRATION),
-            representative = deactivated,
-        )
+        val fixture =
+            fixture(
+                pendingCode = code(ValidationCodeKind.REGISTRATION),
+                representative = deactivated,
+            )
 
         fixture.service.validate(ValidateCodeCommand(RAW_CODE))
 
@@ -78,16 +79,18 @@ class CodeValidationServiceTest {
 
     @Test
     fun `email change updates verified identity and database email`() {
-        val fixture = fixture(
-            code(
-                kind = ValidationCodeKind.EMAIL_CHANGE,
-                newEmail = "new@example.com",
-            ),
-        )
+        val fixture =
+            fixture(
+                code(
+                    kind = ValidationCodeKind.EMAIL_CHANGE,
+                    newEmail = "new@example.com",
+                ),
+            )
 
-        val result = fixture.service.validate(
-            ValidateCodeCommand(RAW_CODE),
-        )
+        val result =
+            fixture.service.validate(
+                ValidateCodeCommand(RAW_CODE),
+            )
 
         assertEquals(ValidationCodeKind.EMAIL_CHANGE, result.kind)
         assertNull(result.organizationId)
@@ -116,17 +119,20 @@ class CodeValidationServiceTest {
     @Test
     fun `invitation joins organization and returns public organization ID`() {
         val organization = organization()
-        val fixture = fixture(
-            pendingCode = code(
-                kind = ValidationCodeKind.INVITATION,
-                organizationInternalId = organization.internalId,
-            ),
-            organization = organization,
-        )
+        val fixture =
+            fixture(
+                pendingCode =
+                    code(
+                        kind = ValidationCodeKind.INVITATION,
+                        organizationInternalId = organization.internalId,
+                    ),
+                organization = organization,
+            )
 
-        val result = fixture.service.validate(
-            ValidateCodeCommand(RAW_CODE),
-        )
+        val result =
+            fixture.service.validate(
+                ValidateCodeCommand(RAW_CODE),
+            )
 
         assertEquals(ValidationCodeKind.INVITATION, result.kind)
         assertEquals(organization.organizationId, result.organizationId)
@@ -176,10 +182,11 @@ class CodeValidationServiceTest {
 
     @Test
     fun `code referencing missing representative is an invariant failure`() {
-        val fixture = fixture(
-            pendingCode = code(ValidationCodeKind.REGISTRATION),
-            representative = null,
-        )
+        val fixture =
+            fixture(
+                pendingCode = code(ValidationCodeKind.REGISTRATION),
+                representative = null,
+            )
 
         assertFailsWith<IllegalStateException> {
             fixture.service.validate(ValidateCodeCommand(RAW_CODE))
@@ -195,19 +202,22 @@ class CodeValidationServiceTest {
     @Test
     fun `invitation fails when representative already belongs to organization`() {
         val currentOrganizationId = UUID.randomUUID()
-        val alreadyJoined = representative.joinOrganization(
-            orgInternalId = currentOrganizationId,
-            joinedAt = now.minusSeconds(60),
-        )
+        val alreadyJoined =
+            representative.joinOrganization(
+                orgInternalId = currentOrganizationId,
+                joinedAt = now.minusSeconds(60),
+            )
         val invitedOrganization = organization()
-        val fixture = fixture(
-            pendingCode = code(
-                kind = ValidationCodeKind.INVITATION,
-                organizationInternalId = invitedOrganization.internalId,
-            ),
-            representative = alreadyJoined,
-            organization = invitedOrganization,
-        )
+        val fixture =
+            fixture(
+                pendingCode =
+                    code(
+                        kind = ValidationCodeKind.INVITATION,
+                        organizationInternalId = invitedOrganization.internalId,
+                    ),
+                representative = alreadyJoined,
+                organization = invitedOrganization,
+            )
 
         assertFailsWith<RepresentativeAlreadyToOrganization> {
             fixture.service.validate(ValidateCodeCommand(RAW_CODE))
@@ -227,10 +237,11 @@ class CodeValidationServiceTest {
 
     @Test
     fun `validation fails when locked code cannot be marked used`() {
-        val fixture = fixture(
-            pendingCode = code(ValidationCodeKind.REGISTRATION),
-            markUsedResult = false,
-        )
+        val fixture =
+            fixture(
+                pendingCode = code(ValidationCodeKind.REGISTRATION),
+                markUsedResult = false,
+            )
 
         assertFailsWith<IllegalStateException> {
             fixture.service.validate(ValidateCodeCommand(RAW_CODE))
@@ -241,9 +252,7 @@ class CodeValidationServiceTest {
         assertEquals(now, fixture.codeRepository.markedUsedAt)
     }
 
-    private fun assertCodeLookupAndConsumption(
-        fixture: Fixture,
-    ) {
+    private fun assertCodeLookupAndConsumption(fixture: Fixture) {
         assertEquals(SHA256_HEX, fixture.codeRepository.requestedHashHex)
         assertEquals(now, fixture.codeRepository.requestedValidatedAt)
         assertEquals(
@@ -260,28 +269,32 @@ class CodeValidationServiceTest {
         markUsedResult: Boolean = true,
     ): Fixture {
         val events = mutableListOf<String>()
-        val codeRepository = FakeValidationCodeRepository(
-            pendingCode = pendingCode,
-            markUsedResult = markUsedResult,
-            events = events,
-        )
-        val representativeRepository = FakeRepresentativeRepository(
-            representative = representative,
-            events = events,
-        )
+        val codeRepository =
+            FakeValidationCodeRepository(
+                pendingCode = pendingCode,
+                markUsedResult = markUsedResult,
+                events = events,
+            )
+        val representativeRepository =
+            FakeRepresentativeRepository(
+                representative = representative,
+                events = events,
+            )
         val identityProvider = FakeRepresentativeIdentityProvider(events)
-        val organizationRepository = FakeOrganizationRepository(
-            organization = organization,
-            events = events,
-        )
+        val organizationRepository =
+            FakeOrganizationRepository(
+                organization = organization,
+                events = events,
+            )
         return Fixture(
-            service = CodeValidationService(
-                validationCodeRepository = codeRepository,
-                representativeRepository = representativeRepository,
-                representativeIdentityProvider = identityProvider,
-                organizationRepository = organizationRepository,
-                clock = clock,
-            ),
+            service =
+                CodeValidationService(
+                    validationCodeRepository = codeRepository,
+                    representativeRepository = representativeRepository,
+                    representativeIdentityProvider = identityProvider,
+                    organizationRepository = organizationRepository,
+                    clock = clock,
+                ),
             codeRepository = codeRepository,
             representativeRepository = representativeRepository,
             identityProvider = identityProvider,
@@ -345,7 +358,6 @@ private class FakeValidationCodeRepository(
     val markUsedResult: Boolean,
     private val events: MutableList<String>,
 ) : ValidationCodeRepository {
-
     var requestedHashHex: String? = null
         private set
     var requestedValidatedAt: Instant? = null
@@ -355,17 +367,12 @@ private class FakeValidationCodeRepository(
     var markedUsedAt: Instant? = null
         private set
 
-    override fun createRegistration(
-        code: NewRegistrationValidationCode,
-    ): Unit = error("Not used by code validation")
+    override fun createRegistration(code: NewRegistrationValidationCode): Unit = error("Not used by code validation")
 
-    override fun replaceEmailChange(
-        code: NewEmailChangeValidationCode,
-    ): Unit = error("Not used by code validation")
+    override fun replaceEmailChange(code: NewEmailChangeValidationCode): Unit = error("Not used by code validation")
 
-    override fun createInvitation(
-        code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode,
-    ): Unit = error("Not used by code validation")
+    override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
+        error("Not used by code validation")
 
     override fun findPendingEmailChange(
         representativeInternalId: UUID,
@@ -397,34 +404,23 @@ private class FakeRepresentativeRepository(
     private val representative: Representative?,
     private val events: MutableList<String>,
 ) : RepresentativeRepository {
-
     var savedRepresentative: Representative? = null
         private set
 
-    override fun existsByEmail(
-        email: String,
-    ): Boolean = error("Not used by code validation")
+    override fun existsByEmail(email: String): Boolean = error("Not used by code validation")
 
     override fun findByEmail(email: String): Representative? = error("Not used by code validation")
 
-    override fun findByKeycloakId(
-        keycloakId: UUID,
-    ): Representative? = error("Not used by code validation")
+    override fun findByKeycloakId(keycloakId: UUID): Representative? = error("Not used by code validation")
 
-    override fun findRepresentativesByOrganizationId(
-        orgInternalId: UUID,
-    ): List<Representative> = error("Not used by code validation")
+    override fun findRepresentativesByOrganizationId(orgInternalId: UUID): List<Representative> = error("Not used by code validation")
 
-    override fun findByInternalIdForUpdate(
-        internalId: UUID,
-    ): Representative? {
+    override fun findByInternalIdForUpdate(internalId: UUID): Representative? {
         events += "representative.find"
         return representative?.takeIf { it.internalID == internalId }
     }
 
-    override fun save(
-        representative: Representative,
-    ) {
+    override fun save(representative: Representative) {
         events += "representative.save"
         savedRepresentative = representative
     }
@@ -433,7 +429,6 @@ private class FakeRepresentativeRepository(
 private class FakeRepresentativeIdentityProvider(
     private val events: MutableList<String>,
 ) : RepresentativeIdentityProvider {
-
     var verifiedKeycloakId: UUID? = null
         private set
     var verifiedAccountEnabled: Boolean? = null
@@ -441,9 +436,7 @@ private class FakeRepresentativeIdentityProvider(
     var changedEmail: Pair<UUID, String>? = null
         private set
 
-    override fun createUnverifiedRepresentative(
-        identity: NewRepresentativeIdentity,
-    ): UUID = error("Not used by code validation")
+    override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID = error("Not used by code validation")
 
     override fun replaceUnverifiedRepresentative(
         representativeKeycloakId: UUID,
@@ -480,19 +473,12 @@ private class FakeOrganizationRepository(
     private val organization: Organization?,
     private val events: MutableList<String>,
 ) : OrganizationRepository {
+    override fun exists(orgId: String): Boolean = error("Not used by code validation")
 
-    override fun exists(
-        orgId: String,
-    ): Boolean = error("Not used by code validation")
-
-    override fun findByInternalId(
-        internalId: UUID,
-    ): Organization? {
+    override fun findByInternalId(internalId: UUID): Organization? {
         events += "organization.find"
         return organization?.takeIf { it.internalId == internalId }
     }
 
-    override fun save(
-        organization: Organization,
-    ) = error("Not used by code validation")
+    override fun save(organization: Organization) = error("Not used by code validation")
 }

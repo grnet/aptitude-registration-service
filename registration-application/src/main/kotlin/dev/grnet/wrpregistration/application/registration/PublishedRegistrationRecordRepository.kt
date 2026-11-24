@@ -2,7 +2,7 @@ package dev.grnet.wrpregistration.application.registration
 
 import java.util.UUID
 
-data class PublishedRegistrationRecord (
+data class PublishedRegistrationRecord(
     val id: UUID,
     val wrpId: String,
     val organizationInternalId: UUID,
@@ -15,8 +15,5 @@ data class PublishedRegistrationRecord (
 }
 
 interface PublishedRegistrationRecordRepository {
-    fun findByWrpId(
-        wrpId: String,
-    ): PublishedRegistrationRecord?
+    fun findByWrpId(wrpId: String): PublishedRegistrationRecord?
 }
-
