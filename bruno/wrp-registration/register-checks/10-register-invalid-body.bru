@@ -1,0 +1,34 @@
+meta {
+  name: Register with an invalid email (problem response)
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{appUrl}}/users
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "abc",
+    "firstName": "Check",
+    "lastName": "Invalid",
+    "password": "{{password}}"
+  }
+}
+
+tests {
+    test("an invalid body gets 400, not 401", function () {
+        expect(res.getStatus()).to.equal(400);
+    });
+    test("the error follows the contract (problem+json)", function () {
+        expect(res.getHeader("content-type")).to.contain("application/problem+json");
+        expect(res.getBody().type).to.equal("urn:problem:invalid-registration-request");
+    });
+}
