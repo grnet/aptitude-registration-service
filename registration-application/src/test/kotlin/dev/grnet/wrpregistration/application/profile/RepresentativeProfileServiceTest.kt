@@ -1,12 +1,7 @@
 package dev.grnet.wrpregistration.application.profile
 
-import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
-import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
-import dev.grnet.wrpregistration.application.code.PendingEmailChange
-import dev.grnet.wrpregistration.application.code.PendingValidationCode
-import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
+import dev.grnet.wrpregistration.application.code.*
 import dev.grnet.wrpregistration.application.organization.OrganizationRepository
-import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordPage
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordQuery
@@ -14,21 +9,23 @@ import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationPage
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQuery
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationQueryRepository
+import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessDenied
+import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
-import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
+import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.UUID
+import java.util.*
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class RepresentativeProfileServiceTest {
 
@@ -104,9 +101,35 @@ class RepresentativeProfileServiceTest {
         assertEquals(organization, profile.organization)
         assertEquals(listOf(firstApplication, secondApplication), profile.applications)
         assertEquals(listOf(firstRecord, secondRecord), profile.controlledRecords)
+        assertEquals(listOf(ApplicationState.PENDING, ApplicationState.PENDING),
+            profile.applications.map { it.state })
+        assertEquals(listOf(organizationId, organizationId),
+            fixture.applications.queries.map { it.organizationInternalId })
+        assertEquals(listOf(null, null), fixture.applications.queries.map { it.state })
+        assertEquals(listOf(organizationId, organizationId),
+            fixture.records.queries.map { it.organizationInternalId })
         assertEquals(listOf(0, 1), fixture.applications.queries.map { it.offset })
         assertEquals(listOf(0, 1), fixture.records.queries.map { it.offset })
     }
+
+    @Test
+    fun `inactive and unverified organization members are denied before data queries`() {
+        val member = representative(organizationId)
+        for (denied in listOf(member.copy(active = false), member.copy(emailVerified = false))) {
+            val fixture = fixture(
+                representative = denied,
+                pendingEmail = null,
+                organization = null,
+            )
+            assertFailsWith<OrganizationReadAccessDenied> {
+                fixture.service.getProfile(keycloakId)
+            }
+            assertEquals(0, fixture.codes.requests)
+            assertEquals(0, fixture.applications.queries.size)
+            assertEquals(0, fixture.records.queries.size)
+        }
+    }
+
 
     @Test
     fun `unknown representative is rejected before profile queries`() {
@@ -158,6 +181,7 @@ class RepresentativeProfileServiceTest {
         Representative(
             internalID = representativeId,
             keycloakID = keycloakId,
+            emailVerified = true,
             email = "maria@example.com",
             firstName = "Maria",
             lastName = "Example",

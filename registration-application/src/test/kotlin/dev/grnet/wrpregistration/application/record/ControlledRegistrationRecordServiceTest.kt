@@ -1,13 +1,14 @@
 package dev.grnet.wrpregistration.application.record
 
+import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessDenied
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
+import org.junit.jupiter.api.Test
 import java.time.Instant
-import java.util.UUID
+import java.util.*
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import org.junit.jupiter.api.Test
 
 class ControlledRegistrationRecordServiceTest {
 
@@ -113,6 +114,22 @@ class ControlledRegistrationRecordServiceTest {
         assertNull(recordRepository.requestedQuery)
     }
 
+    @Test
+    fun `inactive and unverified members are denied before record query`() {
+        val member = representative(organizationInternalId)
+        for (denied in listOf(member.copy(active = false), member.copy(emailVerified = false))) {
+            val records = FakeControlledRegistrationRecordQueryRepository()
+            val service = ControlledRegistrationRecordService(
+                recordQueryRepository = records,
+                representativeRepository = FakeRepresentativeRepository(denied),
+            )
+            assertFailsWith<OrganizationReadAccessDenied> {
+                service.list(ListControlledRegistrationRecordsQuery(representativeKeycloakId))
+            }
+            assertNull(records.requestedQuery)
+        }
+    }
+
     private fun representative(
         organizationInternalId: UUID?,
     ): Representative =
@@ -123,6 +140,7 @@ class ControlledRegistrationRecordServiceTest {
             keycloakID = representativeKeycloakId,
             email = "representative@example.com",
             firstName = "Maria",
+            emailVerified = true,
             lastName = "Example",
             orgInternalId = organizationInternalId,
             joinedAt = organizationInternalId?.let {
