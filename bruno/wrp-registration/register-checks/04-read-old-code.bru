@@ -1,0 +1,22 @@
+meta {
+  name: Read the first (old) code
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{mailpitUrl}}/api/v1/message/{{checkOldMessageId}}
+  body: none
+  auth: none
+}
+
+tests {
+    test("registration code is extracted from the email", function () {
+        const body = res.getBody();
+        const text = body.Text || body.text || "";
+        const match = text.match(/validate your registration:\s*([^\s]+)/i);
+        expect(res.getStatus()).to.equal(200);
+        expect(match, "registration code was not found").to.not.equal(null);
+        bru.setVar("checkOldCode", match[1]);
+    });
+}

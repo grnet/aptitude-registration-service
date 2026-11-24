@@ -1,0 +1,28 @@
+meta {
+  name: The second code validates the email
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{appUrl}}/codes/validate
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "{{checkNewCode}}"
+  }
+}
+
+tests {
+    test("the newest code completes the registration", function () {
+        expect(res.getStatus()).to.equal(200);
+        expect(res.getBody().kind).to.equal("registration");
+    });
+}

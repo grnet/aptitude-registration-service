@@ -1,0 +1,30 @@
+meta {
+  name: Register again before validation (replaces)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{appUrl}}/users
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{checkEmail}}",
+    "firstName": "Check",
+    "lastName": "Second",
+    "password": "{{checkNewPassword}}"
+  }
+}
+
+tests {
+    test("an unverified registration is replaced, not rejected", function () {
+        expect(res.getStatus()).to.equal(202);
+    });
+}
