@@ -124,6 +124,74 @@ class JdbcValidationCodeRepositoryTest @Autowired constructor(
     }
 
     @Test
+    fun `new registration code supersedes only the earlier unused registration code`() {
+        val fixture = insertFixture()
+        val otherFixture = fixture.copy(
+            representativeId = insertRepresentative(email = "other@example.com"),
+        )
+        val previousCodeId = insertCode(
+            fixture = fixture,
+            kind = "registration",
+            hashHex = "31".repeat(32),
+        )
+        val usedCodeId = insertCode(
+            fixture = fixture,
+            kind = "registration",
+            hashHex = "32".repeat(32),
+            usedAt = createdAt.plusMinutes(5),
+        )
+        val emailChangeCodeId = insertCode(
+            fixture = fixture,
+            kind = "email_change",
+            hashHex = "33".repeat(32),
+            newEmail = "changed@example.com",
+        )
+        val otherRepresentativeCodeId = insertCode(
+            fixture = otherFixture,
+            kind = "registration",
+            hashHex = "34".repeat(32),
+        )
+        val replacementCodeId = UUID.randomUUID()
+        val replacementCreatedAt = createdAt.plusHours(2)
+
+        transactionTemplate.executeWithoutResult {
+            repository.createRegistration(
+                NewRegistrationValidationCode(
+                    id = replacementCodeId,
+                    representativeInternalId = fixture.representativeId,
+                    codeHashHex = "35".repeat(32),
+                    createdAt = replacementCreatedAt.toInstant(),
+                    expiresAt = replacementCreatedAt.plusDays(2).toInstant(),
+                ),
+            )
+        }
+
+        fun supersededAt(codeId: UUID): OffsetDateTime? =
+            jdbcTemplate.queryForObject(
+                "SELECT superseded_at FROM codes WHERE id = ?",
+                OffsetDateTime::class.java,
+                codeId,
+            )
+
+        assertEquals(replacementCreatedAt, supersededAt(previousCodeId))
+        assertNull(supersededAt(usedCodeId))
+        assertNull(supersededAt(emailChangeCodeId))
+        assertNull(supersededAt(otherRepresentativeCodeId))
+        assertNull(supersededAt(replacementCodeId))
+
+        val validation = replacementCreatedAt.plusMinutes(1).toInstant()
+        transactionTemplate.executeWithoutResult {
+            assertNull(
+                repository.findValidForUpdate("31".repeat(32), validation),
+            )
+            assertEquals(
+                replacementCodeId,
+                repository.findValidForUpdate("35".repeat(32), validation)?.id,
+            )
+        }
+    }
+
+    @Test
     fun `finds and maps every valid code kind`() {
         val fixture = insertFixture()
         val registrationId = insertCode(

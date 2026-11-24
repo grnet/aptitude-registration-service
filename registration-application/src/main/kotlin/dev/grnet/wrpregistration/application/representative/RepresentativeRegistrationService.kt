@@ -51,13 +51,89 @@ class RepresentativeRegistrationService(
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
 
+    /**
+     * Registers a Representative, or replaces a registration that has
+     * not been completed yet.
+     *
+     * An email address that already completed registration (its code
+     * was validated) is rejected with [RepresentativeEmailAlreadyExists].
+     * An email address whose registration is still unverified is
+     * registered again: names and password are replaced, the previous
+     * code is invalidated and a new code is emailed.
+     */
     fun register(
         command: RegisterRepresentativeCommand,
     ) {
-        if (representativeRepository.existsByEmail(command.email)) {
+        val existing = representativeRepository.findByEmail(command.email)
+        if (existing == null) {
+            registerNew(command)
+            return
+        }
+        if (existing.emailVerified) {
+            throw RepresentativeEmailAlreadyExists(command.email)
+        }
+        replaceUnverified(existing, command)
+    }
+
+    private fun replaceUnverified(
+        existing: Representative,
+        command: RegisterRepresentativeCommand,
+    ) {
+        // Lock the row so that concurrent re-registrations of the same
+        // email address cannot leave two valid codes behind.
+        val representative = checkNotNull(
+            representativeRepository.findByInternalIdForUpdate(
+                existing.internalID,
+            ),
+        ) {
+            "Representative ${existing.internalID} disappeared during registration"
+        }
+        if (representative.emailVerified) {
             throw RepresentativeEmailAlreadyExists(command.email)
         }
 
+        val replacedAt = clock.instant()
+        val validationCodeId = idGenerator()
+
+        representativeIdentityProvider.replaceUnverifiedRepresentative(
+            representativeKeycloakId = representative.keycloakID,
+            firstName = command.firstName,
+            lastName = command.lastName,
+            password = command.password,
+        )
+
+        val generatedCode = validationCodeGenerator.generate()
+
+        representativeRepository.save(
+            representative.changeNames(
+                firstName = command.firstName,
+                lastName = command.lastName,
+                changedAt = replacedAt,
+            ),
+        )
+
+        validationCodeRepository.createRegistration(
+            NewRegistrationValidationCode(
+                id = validationCodeId,
+                representativeInternalId = representative.internalID,
+                codeHashHex = generatedCode.hashHex,
+                createdAt = replacedAt,
+                expiresAt = replacedAt.plus(
+                    CODE_VALIDITY_DAYS,
+                    ChronoUnit.DAYS,
+                ),
+            ),
+        )
+
+        validationCodeDelivery.sendRegistrationCode(
+            email = representative.email,
+            rawCode = generatedCode.value,
+        )
+    }
+
+    private fun registerNew(
+        command: RegisterRepresentativeCommand,
+    ) {
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()

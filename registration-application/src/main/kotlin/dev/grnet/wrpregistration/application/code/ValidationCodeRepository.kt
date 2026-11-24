@@ -135,6 +135,11 @@ data class PendingEmailChange(
 
 interface ValidationCodeRepository {
 
+    /**
+     * Stores a new registration code. Any earlier registration code of
+     * the same Representative that is still unused is superseded, so
+     * that only the newest code can be validated.
+     */
     fun createRegistration(
         code: NewRegistrationValidationCode,
     )

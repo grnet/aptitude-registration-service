@@ -40,7 +40,7 @@ class RepresentativeRegistrationServiceTest {
 
         assertEquals(
             listOf(
-                "representative.existsByEmail",
+                "representative.findByEmail",
                 "identity.create",
                 "code.generate",
                 "representative.save",
@@ -130,7 +130,7 @@ class RepresentativeRegistrationServiceTest {
 
         assertEquals(
             listOf(
-                "representative.existsByEmail",
+                "representative.findByEmail",
                 "identity.create",
             ),
             fixture.events,
@@ -142,8 +142,8 @@ class RepresentativeRegistrationServiceTest {
     }
 
     @Test
-    fun `existing email stops registration before external effects`() {
-        val fixture = fixture(existingEmail = true)
+    fun `verified email stops registration before external effects`() {
+        val fixture = fixture(existing = existingRepresentative(emailVerified = true))
 
         val failure = assertFailsWith<RepresentativeEmailAlreadyExists> {
             fixture.service.register(command())
@@ -151,7 +151,7 @@ class RepresentativeRegistrationServiceTest {
 
         assertEquals("maria@example.com", failure.email)
         assertEquals(
-            listOf("representative.existsByEmail"),
+            listOf("representative.findByEmail"),
             fixture.events,
         )
         assertNull(fixture.identityProvider.createdIdentity)
@@ -160,14 +160,113 @@ class RepresentativeRegistrationServiceTest {
         assertNull(fixture.delivery.email)
     }
 
+    @Test
+    fun `unverified email is registered again with a new code`() {
+        val existing = existingRepresentative(emailVerified = false)
+        val fixture = fixture(existing = existing)
+
+        fixture.service.register(
+            command(
+                firstName = "Maria-New",
+                lastName = "Example-New",
+                password = "new-secret-password",
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                "representative.findByEmail",
+                "representative.findForUpdate",
+                "identity.replace",
+                "code.generate",
+                "representative.save",
+                "code.save",
+                "code.deliver",
+            ),
+            fixture.events,
+        )
+
+        val replaced = fixture.identityProvider.replaced
+        assertEquals(existing.keycloakID, replaced?.keycloakId)
+        assertEquals("Maria-New", replaced?.firstName)
+        assertEquals("Example-New", replaced?.lastName)
+        assertEquals("new-secret-password", replaced?.password)
+        assertNull(fixture.identityProvider.createdIdentity)
+
+        val representative = fixture.representativeRepository.saved
+        assertEquals(existing.internalID, representative?.internalID)
+        assertEquals(existing.keycloakID, representative?.keycloakID)
+        assertEquals("Maria-New", representative?.firstName)
+        assertEquals("Example-New", representative?.lastName)
+        assertEquals(existing.createdAt, representative?.createdAt)
+        assertEquals(registeredAt, representative?.updatedAt)
+        assertEquals(false, representative?.emailVerified)
+
+        val storedCode = fixture.codeRepository.created
+        // Re-registration creates no new Representative, so the code
+        // takes the first generated id.
+        assertEquals(representativeInternalId, storedCode?.id)
+        assertEquals(existing.internalID, storedCode?.representativeInternalId)
+        assertEquals(generatedCode.hashHex, storedCode?.codeHashHex)
+        assertEquals(registeredAt, storedCode?.createdAt)
+        assertEquals(
+            registeredAt.plusSeconds(2 * 24 * 60 * 60),
+            storedCode?.expiresAt,
+        )
+
+        assertEquals("maria@example.com", fixture.delivery.email)
+        assertEquals(generatedCode.value, fixture.delivery.rawCode)
+    }
+
+    @Test
+    fun `email verified concurrently stops the re-registration`() {
+        val fixture = fixture(
+            existing = existingRepresentative(emailVerified = false),
+            lockedEmailVerified = true,
+        )
+
+        assertFailsWith<RepresentativeEmailAlreadyExists> {
+            fixture.service.register(command())
+        }
+
+        assertEquals(
+            listOf(
+                "representative.findByEmail",
+                "representative.findForUpdate",
+            ),
+            fixture.events,
+        )
+        assertNull(fixture.identityProvider.replaced)
+        assertNull(fixture.representativeRepository.saved)
+        assertNull(fixture.codeRepository.created)
+        assertNull(fixture.delivery.email)
+    }
+
+    private fun existingRepresentative(
+        emailVerified: Boolean,
+    ): Representative =
+        Representative(
+            internalID = UUID.randomUUID(),
+            keycloakID = UUID.randomUUID(),
+            email = "maria@example.com",
+            firstName = "Maria",
+            lastName = "Example",
+            createdAt = registeredAt.minusSeconds(3600),
+            updatedAt = registeredAt.minusSeconds(3600),
+            syncedAt = registeredAt.minusSeconds(3600),
+            emailVerified = emailVerified,
+        )
+
     private fun fixture(
         identityFailure: RuntimeException? = null,
-        existingEmail: Boolean = false,
+        existing: Representative? = null,
+        lockedEmailVerified: Boolean? = null,
     ): Fixture {
         val events = mutableListOf<String>()
         val representativeRepository =
             FakeRepresentativeRepository(
-                existingEmail = existingEmail,
+                existing = existing,
+                lockedEmailVerified = lockedEmailVerified,
                 events = events,
             )
         val identityProvider = FakeRepresentativeIdentityProvider(
@@ -230,7 +329,8 @@ class RepresentativeRegistrationServiceTest {
 }
 
 private class FakeRepresentativeRepository(
-    private val existingEmail: Boolean,
+    private val existing: Representative?,
+    private val lockedEmailVerified: Boolean?,
     private val events: MutableList<String>,
 ) : RepresentativeRepository {
 
@@ -239,12 +339,12 @@ private class FakeRepresentativeRepository(
 
     override fun existsByEmail(
         email: String,
-    ): Boolean {
-        events += "representative.existsByEmail"
-        return existingEmail
-    }
+    ): Boolean = error("Not used by registration")
 
-    override fun findByEmail(email: String): Representative? = error("Not used by registration")
+    override fun findByEmail(email: String): Representative? {
+        events += "representative.findByEmail"
+        return existing?.takeIf { it.email.equals(email, ignoreCase = true) }
+    }
 
     override fun findByKeycloakId(
         keycloakId: UUID,
@@ -256,7 +356,13 @@ private class FakeRepresentativeRepository(
 
     override fun findByInternalIdForUpdate(
         internalId: UUID,
-    ): Representative? = error("Not used by registration")
+    ): Representative? {
+        events += "representative.findForUpdate"
+        val current = existing?.takeIf { it.internalID == internalId }
+        return lockedEmailVerified
+            ?.let { current?.copy(emailVerified = it) }
+            ?: current
+    }
 
     override fun save(
         representative: Representative,
@@ -284,6 +390,24 @@ private class FakeRepresentativeIdentityProvider(
         return keycloakId
     }
 
+    var replaced: ReplacedIdentity? = null
+        private set
+
+    override fun replaceUnverifiedRepresentative(
+        representativeKeycloakId: UUID,
+        firstName: String,
+        lastName: String,
+        password: String,
+    ) {
+        events += "identity.replace"
+        replaced = ReplacedIdentity(
+            keycloakId = representativeKeycloakId,
+            firstName = firstName,
+            lastName = lastName,
+            password = password,
+        )
+    }
+
     override fun verifyEmail(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,
@@ -300,6 +424,13 @@ private class FakeRepresentativeIdentityProvider(
         newEmail: String,
     ): Unit = error("Not used by registration")
 }
+
+private data class ReplacedIdentity(
+    val keycloakId: UUID,
+    val firstName: String,
+    val lastName: String,
+    val password: String,
+)
 
 private class FakeValidationCodeGenerator(
     private val generatedCode: GeneratedValidationCode,

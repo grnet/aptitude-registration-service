@@ -25,6 +25,26 @@ class JdbcValidationCodeRepository(
     override fun createRegistration(
         code: NewRegistrationValidationCode,
     ) {
+        jdbcClient.sql(
+            """
+            UPDATE codes
+            SET superseded_at = :createdAt
+            WHERE representative = :representativeInternalId
+              AND kind = CAST('registration' AS code_kind)
+              AND used_at IS NULL
+              AND superseded_at IS NULL
+            """.trimIndent(),
+        )
+            .param(
+                "representativeInternalId",
+                code.representativeInternalId,
+            )
+            .param(
+                "createdAt",
+                code.createdAt.atOffset(ZoneOffset.UTC),
+            )
+            .update()
+
         val insertedRows = jdbcClient.sql(
             """
             INSERT INTO codes (
