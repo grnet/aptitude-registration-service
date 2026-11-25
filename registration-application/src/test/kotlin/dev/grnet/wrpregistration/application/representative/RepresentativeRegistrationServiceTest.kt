@@ -92,6 +92,31 @@ class RepresentativeRegistrationServiceTest {
     }
 
     @Test
+    fun registrationPersistsResolvedMembership() {
+        val organizationId = UUID.randomUUID()
+        val fixture = fixture(organizationResolver = RegistrationOrganizationResolver { organizationId })
+        fixture.service.register(command())
+        val saved = checkNotNull(fixture.representativeRepository.saved)
+        assertEquals(organizationId, saved.orgInternalId)
+        assertEquals(registeredAt, saved.joinedAt)
+        assertFalse(saved.emailVerified)
+    }
+
+   @Test
+   fun unknownDomainStopsBeforeKeycloak() {
+       val fixture = fixture(
+        organizationResolver = RegistrationOrganizationResolver {
+            throw RegistrationOrganizationUnavailable()
+        },
+           )
+        assertFailsWith<RegistrationOrganizationUnavailable> {
+        fixture.service.register(command())
+    }
+        assertEquals(listOf("representative.findByEmail"), fixture.events)
+        assertNull(fixture.representativeRepository.saved)
+    }
+
+    @Test
     fun `registration command rejects blank required values`() {
         listOf(
             { command(email = " ") },
@@ -261,6 +286,7 @@ class RepresentativeRegistrationServiceTest {
         identityFailure: RuntimeException? = null,
         existing: Representative? = null,
         lockedEmailVerified: Boolean? = null,
+        organizationResolver: RegistrationOrganizationResolver? = null,
     ): Fixture {
         val events = mutableListOf<String>()
         val representativeRepository =
@@ -300,6 +326,7 @@ class RepresentativeRegistrationServiceTest {
                     validationCodeDelivery = delivery,
                     clock = Clock.fixed(registeredAt, ZoneOffset.UTC),
                     idGenerator = ids::removeFirst,
+                    organizationResolver = organizationResolver,
                 ),
             representativeRepository = representativeRepository,
             identityProvider = identityProvider,
