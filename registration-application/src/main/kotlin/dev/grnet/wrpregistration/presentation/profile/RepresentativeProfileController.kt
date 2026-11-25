@@ -3,6 +3,8 @@ package dev.grnet.wrpregistration.presentation.profile
 import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfile
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfileService
+import dev.grnet.wrpregistration.application.profile.TrustListEntry
+import dev.grnet.wrpregistration.application.profile.TrustListKind
 import dev.grnet.wrpregistration.application.representative.RepresentativeUpdateService
 import dev.grnet.wrpregistration.presentation.organization.OrganizationResponse
 import dev.grnet.wrpregistration.presentation.record.ControlledRegistrationRecordResponse
@@ -39,12 +41,19 @@ data class RepresentativeResponse(
     }
 }
 
+data class TrustListEntryResponse(
+    val name: String,
+    val source: String,
+)
+
 data class RepresentativeProfileResponse(
     val representative: RepresentativeResponse,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val organization: OrganizationResponse?,
     val applications: List<RegistrationApplicationResponse>,
     val controlledRecords: List<ControlledRegistrationRecordResponse>,
+    val walletRelyingParties: List<TrustListEntryResponse> = emptyList(),
+    val walletProviders: List<TrustListEntryResponse> = emptyList(),
 ) {
     companion object {
         fun from(
@@ -53,6 +62,8 @@ data class RepresentativeProfileResponse(
         ): RepresentativeProfileResponse =
             RepresentativeProfileResponse(
                 representative = RepresentativeResponse.from(profile),
+                walletRelyingParties = entries(profile.trustListEntries, TrustListKind.WRP),
+                walletProviders = entries(profile.trustListEntries, TrustListKind.WP),
                 organization =
                     profile.organization?.let(
                         OrganizationResponse::from,
@@ -69,6 +80,11 @@ data class RepresentativeProfileResponse(
                         )
                     },
             )
+
+        private fun entries(
+            entries: List<TrustListEntry>,
+            kind: TrustListKind,
+        ): List<TrustListEntryResponse> = entries.filter { it.kind == kind }.map { TrustListEntryResponse(it.name, it.source) }
     }
 }
 
