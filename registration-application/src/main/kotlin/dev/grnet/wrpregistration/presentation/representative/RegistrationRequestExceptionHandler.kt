@@ -1,5 +1,6 @@
 package dev.grnet.wrpregistration.presentation.representative
 
+import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationUnavailable
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
@@ -45,6 +46,16 @@ class RegistrationRequestExceptionHandler {
         invalidRegistrationRequest(
             detail = describeUnreadableBody(exception),
         )
+
+    @ExceptionHandler(RegistrationOrganizationUnavailable::class)
+    fun handleRegistrationOrganizationUnavailable(): ProblemDetail =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "The registration email is not associated with an eligible Organization.",
+        ).apply {
+            title = "Registration Organization unavailable"
+            type = URI.create("urn:problem:registration-organization-unavailable")
+        }
 
     /**
      * Describes what is wrong with the body using only the names of the

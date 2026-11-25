@@ -48,6 +48,7 @@ class RepresentativeRegistrationService(
     private val validationCodeDelivery: ValidationCodeDelivery,
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
+    private val organizationResolver: RegistrationOrganizationResolver? = null,
 ) {
     /**
      * Registers a Representative, or replaces a registration that has
@@ -89,6 +90,15 @@ class RepresentativeRegistrationService(
             throw RepresentativeEmailAlreadyExists(command.email)
         }
 
+        val organizationId = organizationResolver?.resolve(command.email)
+        if (
+            organizationId != null &&
+            representative.orgInternalId != null &&
+            representative.orgInternalId != organizationId
+        ) {
+            throw RegistrationOrganizationUnavailable()
+        }
+
         val replacedAt = clock.instant()
         val validationCodeId = idGenerator()
 
@@ -101,12 +111,18 @@ class RepresentativeRegistrationService(
 
         val generatedCode = validationCodeGenerator.generate()
 
+        val renamed = representative.changeNames(
+            firstName = command.firstName,
+            lastName = command.lastName,
+            changedAt = replacedAt,
+        )
+
         representativeRepository.save(
-            representative.changeNames(
-                firstName = command.firstName,
-                lastName = command.lastName,
-                changedAt = replacedAt,
-            ),
+            if (organizationId != null && renamed.orgInternalId == null) {
+                renamed.joinOrganization(organizationId, replacedAt)
+            } else {
+                renamed
+            }
         )
 
         validationCodeRepository.createRegistration(
@@ -129,7 +145,10 @@ class RepresentativeRegistrationService(
         )
     }
 
-    private fun registerNew(command: RegisterRepresentativeCommand) {
+    private fun registerNew(
+        command: RegisterRepresentativeCommand,
+    ) {
+        val organizationId = organizationResolver?.resolve(command.email)
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
@@ -157,6 +176,8 @@ class RepresentativeRegistrationService(
                 createdAt = registeredAt,
                 updatedAt = registeredAt,
                 syncedAt = registeredAt,
+                orgInternalId = organizationId,
+                joinedAt = organizationId?.let { registeredAt },
             ),
         )
 
