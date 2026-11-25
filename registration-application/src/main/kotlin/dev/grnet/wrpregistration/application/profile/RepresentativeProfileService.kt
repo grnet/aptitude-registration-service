@@ -23,6 +23,7 @@ data class RepresentativeProfile(
     val organization: Organization?,
     val applications: List<RegistrationApplication>,
     val controlledRecords: List<ControlledRegistrationRecord>,
+    val trustListEntries: List<TrustListEntry> = emptyList(),
 )
 
 @Transactional(readOnly = true)
@@ -34,6 +35,7 @@ class RepresentativeProfileService(
     private val controlledRecordQueryRepository: ControlledRegistrationRecordQueryRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val organizationReadAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
+    private val trustListCatalog: TrustListCatalog = TrustListCatalog { emptyList() },
 ) {
     fun getProfile(representativeKeycloakId: UUID): RepresentativeProfile {
         val representative = findRepresentative(representativeKeycloakId)
@@ -69,6 +71,7 @@ class RepresentativeProfileService(
             representative = representative,
             pendingEmail = pendingEmail,
             organization = organization,
+            trustListEntries = trustListCatalog.findByOrganizationId(organization.organizationId),
             applications = findAllApplications(organizationInternalId),
             controlledRecords =
                 findAllControlledRecords(
