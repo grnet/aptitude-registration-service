@@ -111,18 +111,19 @@ class RepresentativeRegistrationService(
 
         val generatedCode = validationCodeGenerator.generate()
 
-        val renamed = representative.changeNames(
-            firstName = command.firstName,
-            lastName = command.lastName,
-            changedAt = replacedAt,
-        )
+        val renamed =
+            representative.changeNames(
+                firstName = command.firstName,
+                lastName = command.lastName,
+                changedAt = replacedAt,
+            )
 
         representativeRepository.save(
             if (organizationId != null && renamed.orgInternalId == null) {
                 renamed.joinOrganization(organizationId, replacedAt)
             } else {
                 renamed
-            }
+            },
         )
 
         validationCodeRepository.createRegistration(
@@ -145,9 +146,7 @@ class RepresentativeRegistrationService(
         )
     }
 
-    private fun registerNew(
-        command: RegisterRepresentativeCommand,
-    ) {
+    private fun registerNew(command: RegisterRepresentativeCommand) {
         val organizationId = organizationResolver?.resolve(command.email)
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()

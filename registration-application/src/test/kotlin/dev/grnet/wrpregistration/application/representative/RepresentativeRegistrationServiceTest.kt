@@ -102,16 +102,18 @@ class RepresentativeRegistrationServiceTest {
         assertFalse(saved.emailVerified)
     }
 
-   @Test
-   fun unknownDomainStopsBeforeKeycloak() {
-       val fixture = fixture(
-        organizationResolver = RegistrationOrganizationResolver {
-            throw RegistrationOrganizationUnavailable()
-        },
-           )
+    @Test
+    fun unknownDomainStopsBeforeKeycloak() {
+        val fixture =
+            fixture(
+                organizationResolver =
+                    RegistrationOrganizationResolver {
+                        throw RegistrationOrganizationUnavailable()
+                    },
+            )
         assertFailsWith<RegistrationOrganizationUnavailable> {
-        fixture.service.register(command())
-    }
+            fixture.service.register(command())
+        }
         assertEquals(listOf("representative.findByEmail"), fixture.events)
         assertNull(fixture.representativeRepository.saved)
     }

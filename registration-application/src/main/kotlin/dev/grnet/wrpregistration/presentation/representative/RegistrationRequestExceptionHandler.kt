@@ -49,13 +49,14 @@ class RegistrationRequestExceptionHandler {
 
     @ExceptionHandler(RegistrationOrganizationUnavailable::class)
     fun handleRegistrationOrganizationUnavailable(): ProblemDetail =
-        ProblemDetail.forStatusAndDetail(
-            HttpStatus.UNPROCESSABLE_CONTENT,
-            "The registration email is not associated with an eligible Organization.",
-        ).apply {
-            title = "Registration Organization unavailable"
-            type = URI.create("urn:problem:registration-organization-unavailable")
-        }
+        ProblemDetail
+            .forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "The registration email is not associated with an eligible Organization.",
+            ).apply {
+                title = "Registration Organization unavailable"
+                type = URI.create("urn:problem:registration-organization-unavailable")
+            }
 
     /**
      * Describes what is wrong with the body using only the names of the

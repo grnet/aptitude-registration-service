@@ -4,6 +4,10 @@ import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationResolver
+import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
+import dev.grnet.wrpregistration.application.representative.RepresentativeRegistrationService
+import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
+import dev.grnet.wrpregistration.application.representative.RepresentativeUpdateService
 import dev.grnet.wrpregistration.infrastructure.notification.MailValidationCodeDelivery
 import dev.grnet.wrpregistration.infrastructure.security.SecureValidationCodeGenerator
 import org.springframework.beans.factory.ObjectProvider
@@ -56,7 +60,7 @@ class RepresentativeRegistrationConfiguration {
             validationCodeGenerator = validationCodeGenerator,
             validationCodeRepository = validationCodeRepository,
             validationCodeDelivery = validationCodeDelivery,
-            organizationResolver=organizationResolver.getIfAvailable(),
+            organizationResolver = organizationResolver.getIfAvailable(),
         )
 
     @Bean
