@@ -191,7 +191,7 @@ class RecordVersionSchemaTest
                 listOf("intended_uses", "registration_certificates"),
                 tables,
             )
-            assertEquals(listOf("jwt", "cwt"), certificateFormats)
+            assertEquals(listOf("jwt", "cwt", "x509"), certificateFormats)
             assertEquals(listOf("valid", "revoked"), certificateStatuses)
         }
 
