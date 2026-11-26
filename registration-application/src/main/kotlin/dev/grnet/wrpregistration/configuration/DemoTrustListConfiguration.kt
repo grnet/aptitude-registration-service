@@ -5,6 +5,7 @@ import dev.grnet.wrpregistration.application.profile.TrustListCatalog
 import dev.grnet.wrpregistration.application.profile.TrustListEntry
 import dev.grnet.wrpregistration.application.profile.TrustListKind
 import dev.grnet.wrpregistration.infrastructure.trustlists.TrustListSnapshotReader
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -48,7 +49,11 @@ class DemoTrustListConfiguration {
         properties: DemoTrustListProperties,
         mapper: JsonMapper,
         organizations: OrganizationRepository,
+        organizationList: ObjectProvider<OrganizationListInitializer>,
     ): TrustListCatalog {
+        // Load the Organization list first: the bindings below check that
+        // their Organizations exist.
+        organizationList.ifAvailable { }
         require(properties.snapshots.isNotEmpty()) { "Configure at least a single snapshot" }
         val reader = TrustListSnapshotReader(mapper)
         val mapped =
