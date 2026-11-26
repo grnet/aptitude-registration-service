@@ -16,8 +16,8 @@ headers {
 
 script:pre-request {
     const runId = Date.now().toString();
-    bru.setVar("email", `bruno-user+${runId}@grnet.gr`);
     const domain = bru.getEnvVar("registrationEmailDomain") || "grnet.gr";
+    bru.setVar("email", `bruno-user+${runId}@${domain}`);
     bru.setVar("organizationId", `org-bruno-${runId}`);
     bru.setVar("wrpId", `wrp-bruno-${runId}`);
 }
