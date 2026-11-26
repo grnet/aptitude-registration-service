@@ -20,7 +20,7 @@ class TrustListSnapshotReader(
                     .asSequence()
                     .mapNotNull { it.path("value").stringValue()?.takeIf(String::isNotBlank) }
                     .toSet()
-                    .also { require(it.isNotEmpty()) { "SIROS entity has no name" } }
+                    .also { require(it.isNotEmpty()) { "Trust-list entity has no name" } }
             }.toList()
     }
 }

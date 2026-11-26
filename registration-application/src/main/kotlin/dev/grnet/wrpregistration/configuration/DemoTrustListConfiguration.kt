@@ -5,6 +5,7 @@ import dev.grnet.wrpregistration.application.profile.TrustListCatalog
 import dev.grnet.wrpregistration.application.profile.TrustListEntry
 import dev.grnet.wrpregistration.application.profile.TrustListKind
 import dev.grnet.wrpregistration.infrastructure.trustlists.TrustListSnapshotReader
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -17,6 +18,7 @@ import java.nio.file.Path
 
 @ConfigurationProperties("wrp.demo.trustlist")
 data class DemoTrustListProperties(
+    val enabled: Boolean = false,
     val snapshots: List<Snapshot>,
 ) {
     data class Snapshot(
@@ -34,6 +36,11 @@ data class DemoTrustListProperties(
 
 @Configuration(proxyBeanMethods = false)
 @Profile("demo")
+@ConditionalOnProperty(
+    prefix = "wrp.demo.trustlist",
+    name = ["enabled"],
+    havingValue = "true",
+)
 @EnableConfigurationProperties(DemoTrustListProperties::class)
 class DemoTrustListConfiguration {
     @Bean
@@ -47,16 +54,16 @@ class DemoTrustListConfiguration {
         val mapped =
             properties.snapshots.flatMap { snapshot ->
                 val source = snapshot.source
-                require(source.scheme == "https" && source.host == "trust.siros.org" && source.port == -1 && source.userInfo == null) {
-                    "Expected an HTTPS source at trust.siros.org"
+                require(source.scheme == "https" && source.port == -1 && source.userInfo == null) {
+                    "Expected an HTTPS source without credentials"
                 }
-                require(snapshot.entries.isNotEmpty()) { "Configure SIROS entity bindings" }
+                require(snapshot.entries.isNotEmpty()) { "Configure trust-list entity bindings" }
                 val names = Files.newInputStream(Path.of(snapshot.path)).use(reader::readNames)
                 val assigned = mutableSetOf<Int>()
                 snapshot.entries.map { binding ->
                     val matches = names.indices.filter { binding.name in names[it] }
-                    require(matches.size == 1) { "SIROS entity name must match exactly one entity" }
-                    require(assigned.add(matches.single())) { "Duplicate SIROS entity binding" }
+                    require(matches.size == 1) { "Trust-list entity name must match exactly one entity" }
+                    require(assigned.add(matches.single())) { "Duplicate trust-list entity binding" }
                     require(organizations.exists(binding.organizationId)) { "Unknown dashboard Organization" }
                     binding.organizationId to
                         TrustListEntry(
