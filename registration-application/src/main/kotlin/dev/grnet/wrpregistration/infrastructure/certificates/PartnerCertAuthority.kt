@@ -2,4 +2,4 @@ package dev.grnet.wrpregistration.infrastructure.certificates
 
 import dev.grnet.wrpregistration.application.certificates.CertificateAuthorityPort
 
-fun interface PartnerCertAuthority: CertificateAuthorityPort
+fun interface PartnerCertAuthority : CertificateAuthorityPort

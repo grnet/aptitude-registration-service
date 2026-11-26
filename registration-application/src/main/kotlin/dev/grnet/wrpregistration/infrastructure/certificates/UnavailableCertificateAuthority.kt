@@ -5,7 +5,6 @@ import dev.grnet.wrpregistration.application.certificates.CertificateIssuanceReq
 import dev.grnet.wrpregistration.application.certificates.IntegrationUnavailable
 import dev.grnet.wrpregistration.application.record.RegistrationCertificate
 
-class UnavailableCertificateAuthority: CertificateAuthorityPort{
-    override fun issue(request: CertificateIssuanceRequest): RegistrationCertificate =
-        throw IntegrationUnavailable()
+class UnavailableCertificateAuthority : CertificateAuthorityPort {
+    override fun issue(request: CertificateIssuanceRequest): RegistrationCertificate = throw IntegrationUnavailable()
 }
