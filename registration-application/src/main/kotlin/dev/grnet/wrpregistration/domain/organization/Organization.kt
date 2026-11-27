@@ -19,6 +19,7 @@ data class Organization(
         require(name.isNotEmpty()) { "Name must not be empty" }
     }
 
+    /** Returns a copy with the supplied Organization details and timestamp. */
     fun updateDetails(
         organizationId: String,
         name: String,

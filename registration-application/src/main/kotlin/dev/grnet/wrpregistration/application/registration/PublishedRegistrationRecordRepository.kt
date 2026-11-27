@@ -15,5 +15,6 @@ data class PublishedRegistrationRecord(
 }
 
 interface PublishedRegistrationRecordRepository {
+    /** Finds the currently published record for a WRP identifier. */
     fun findByWrpId(wrpId: String): PublishedRegistrationRecord?
 }

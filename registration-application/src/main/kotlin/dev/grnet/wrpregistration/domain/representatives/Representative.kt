@@ -24,6 +24,7 @@ data class Representative(
         require((orgInternalId == null) == (joinedAt == null)) { "Organization and joinedAt must either both exist or both be null" }
     }
 
+    /** Marks the Representative's registration email as verified. */
     fun verifyEmail(verifiedAt: Instant): Representative {
         requireValidChangeTime(verifiedAt)
 
@@ -34,6 +35,7 @@ data class Representative(
         )
     }
 
+    /** Replaces the verified email address after validation. */
     fun changeEmail(
         newEmail: String,
         changedAt: Instant,
@@ -51,6 +53,7 @@ data class Representative(
         )
     }
 
+    /** Changes the Representative's first and last names. */
     fun changeNames(
         firstName: String,
         lastName: String,
@@ -72,6 +75,7 @@ data class Representative(
         )
     }
 
+    /** Assigns the Representative to an Organization exactly once. */
     fun joinOrganization(
         orgInternalId: UUID,
         joinedAt: Instant,

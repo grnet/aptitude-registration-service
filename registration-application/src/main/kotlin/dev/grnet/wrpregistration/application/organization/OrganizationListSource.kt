@@ -8,5 +8,6 @@ package dev.grnet.wrpregistration.application.organization
  * rest of the loading does not change when the source does.
  */
 fun interface OrganizationListSource {
+    /** Reads the complete participating-Organization list from this source. */
     fun load(): List<OrganizationImportRow>
 }

@@ -23,6 +23,7 @@ class OrganizationController(
     private val organizationService: OrganizationService,
     private val organizationInvitationService: OrganizationInvitationService,
 ) {
+    /** Creates an Organization and assigns the authenticated Representative to it. */
     @PostMapping(
         path = ["/organizations"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],
@@ -46,6 +47,7 @@ class OrganizationController(
 
     private fun representativeKeycloakId(jwt: Jwt): UUID = UUID.fromString(jwt.subject)
 
+    /** Returns the authenticated Representative's Organization and members. */
     @GetMapping(
         path = ["/organization"],
         produces = [MediaType.APPLICATION_JSON_VALUE],
@@ -58,6 +60,7 @@ class OrganizationController(
         return OrganizationDetailsResponse.from(details = details)
     }
 
+    /** Applies a JSON merge patch to the authenticated Representative's Organization. */
     @PatchMapping(
         path = ["/organization"],
         consumes = ["application/merge-patch+json"],
@@ -77,6 +80,7 @@ class OrganizationController(
         return OrganizationDetailsResponse.from(details)
     }
 
+    /** Invites another Representative to the authenticated Organization. */
     @PostMapping(
         path = ["/organization/invitations"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],

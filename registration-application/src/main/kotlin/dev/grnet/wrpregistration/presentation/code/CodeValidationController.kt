@@ -44,6 +44,7 @@ data class CodeValidationResponse(
 class CodeValidationController(
     private val codeValidationService: CodeValidationService,
 ) {
+    /** Validates and consumes a registration-related code. */
     @PostMapping(
         path = ["/validate"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],

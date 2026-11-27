@@ -95,6 +95,7 @@ class RepresentativeProfileController(
     private val updateService: RepresentativeUpdateService,
     private val jsonMapper: JsonMapper,
 ) {
+    /** Returns the authenticated Representative's Organization dashboard. */
     @GetMapping(produces = [MediaType.APPLICATION_JSON_VALUE])
     fun getProfile(
         @AuthenticationPrincipal jwt: Jwt,
@@ -107,6 +108,7 @@ class RepresentativeProfileController(
             jsonMapper = jsonMapper,
         )
 
+    /** Applies a merge patch to the authenticated Representative's profile. */
     @PatchMapping(
         consumes = ["application/merge-patch+json"],
         produces = [MediaType.APPLICATION_JSON_VALUE],

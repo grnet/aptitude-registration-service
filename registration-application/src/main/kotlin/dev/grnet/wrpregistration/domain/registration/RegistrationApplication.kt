@@ -33,6 +33,7 @@ data class RegistrationApplication(
         }
     }
 
+    /** Creates the state change that withdraws this pending application. */
     fun withdraw(
         withdrawnAt: Instant,
         actor: ApplicationTransitionActor,

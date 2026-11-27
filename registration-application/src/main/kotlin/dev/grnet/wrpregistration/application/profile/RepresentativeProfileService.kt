@@ -37,6 +37,7 @@ class RepresentativeProfileService(
     private val organizationReadAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
     private val trustListCatalog: TrustListCatalog = TrustListCatalog { emptyList() },
 ) {
+    /** Builds the authenticated Representative's Organization-scoped dashboard. */
     fun getProfile(representativeKeycloakId: UUID): RepresentativeProfile {
         val representative = findRepresentative(representativeKeycloakId)
         if (representative.orgInternalId != null) {

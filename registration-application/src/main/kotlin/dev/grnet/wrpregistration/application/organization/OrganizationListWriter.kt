@@ -5,5 +5,6 @@ package dev.grnet.wrpregistration.application.organization
  * where the list came from.
  */
 fun interface OrganizationListWriter {
+    /** Persists the validated Organization list idempotently. */
     fun write(rows: List<OrganizationImportRow>)
 }

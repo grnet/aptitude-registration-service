@@ -28,6 +28,7 @@ class RegistrationApplicationController(
     private val jsonCanonicalizer: RegistrationApplicationJsonCanonicalizer,
     private val jsonMapper: JsonMapper,
 ) {
+    /** Submits a create, edit, or revoke application for the user's Organization. */
     @PostMapping(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE],
@@ -57,6 +58,7 @@ class RegistrationApplicationController(
             )
     }
 
+    /** Withdraws a pending application owned by the authenticated Organization. */
     @PostMapping(
         path = ["/{applicationId}/withdraw"],
         produces = [MediaType.APPLICATION_JSON_VALUE],
@@ -76,6 +78,7 @@ class RegistrationApplicationController(
         return RegistrationApplicationResponse.from(application)
     }
 
+    /** Lists the Organization's applications with optional state and intent filters. */
     @GetMapping(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )
@@ -110,6 +113,7 @@ class RegistrationApplicationController(
         return RegistrationApplicationPageResponse.from(page)
     }
 
+    /** Returns one Organization application with data and transition history. */
     @GetMapping(
         path = ["/{applicationId}"],
         produces = [MediaType.APPLICATION_JSON_VALUE],

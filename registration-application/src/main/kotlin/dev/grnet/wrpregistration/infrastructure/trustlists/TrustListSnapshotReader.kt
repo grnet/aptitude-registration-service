@@ -6,6 +6,7 @@ import java.io.InputStream
 class TrustListSnapshotReader(
     private val mapper: JsonMapper,
 ) {
+    /** Reads non-blank TEName values from every LoTE trusted entity. */
     fun readNames(input: InputStream): List<Set<String>> {
         val entities = mapper.readTree(input).path("LoTE").path("TrustedEntitiesList")
         require(entities.isArray) { "Expected LoTE.TrustedEntitiesList array" }

@@ -24,6 +24,7 @@ data class RepresentativeRegistrationRequest(
     @field:NotBlank
     val password: String,
 ) {
+    /** Converts the validated HTTP request into the registration command. */
     fun toCommand(): RegisterRepresentativeCommand =
         RegisterRepresentativeCommand(
             email = email,
@@ -38,6 +39,7 @@ data class RepresentativeRegistrationRequest(
 class RepresentativeRegistrationController(
     private val registrationService: RepresentativeRegistrationService,
 ) {
+    /** Accepts a public registration request and starts email verification. */
     @PostMapping(
         consumes = [MediaType.APPLICATION_JSON_VALUE],
     )

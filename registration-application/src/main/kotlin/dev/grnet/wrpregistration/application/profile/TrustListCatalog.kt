@@ -12,5 +12,6 @@ data class TrustListEntry(
 )
 
 fun interface TrustListCatalog {
+    /** Returns the trust-list entries assigned to the given Organization. */
     fun findByOrganizationId(organizationId: String): List<TrustListEntry>
 }

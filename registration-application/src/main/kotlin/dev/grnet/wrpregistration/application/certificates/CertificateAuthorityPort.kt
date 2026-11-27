@@ -10,5 +10,6 @@ data class CertificateIssuanceRequest(
 )
 
 fun interface CertificateAuthorityPort {
+    /** Issues a certificate for the requested WRP operation. */
     fun issue(request: CertificateIssuanceRequest): RegistrationCertificate
 }

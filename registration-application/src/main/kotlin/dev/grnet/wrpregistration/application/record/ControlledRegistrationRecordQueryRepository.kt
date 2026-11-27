@@ -91,5 +91,6 @@ data class ControlledRegistrationRecordPage(
 }
 
 interface ControlledRegistrationRecordQueryRepository {
+    /** Returns the published records visible to one Organization. */
     fun findAll(query: ControlledRegistrationRecordQuery): ControlledRegistrationRecordPage
 }
