@@ -53,7 +53,7 @@ example, the domain does not know that Spring, HTTP, or PostgreSQL exist.
 Location:
 
 ```text
-src/main/kotlin/com/example/wrpregistration/domain
+src/main/kotlin/dev/grnet/wrpregistration/domain
 ```
 
 The domain contains business concepts and business rules. Examples include:
@@ -72,7 +72,7 @@ Spring or Docker.
 Location:
 
 ```text
-src/main/kotlin/com/example/wrpregistration/application
+src/main/kotlin/dev/grnet/wrpregistration/application
 ```
 
 The application layer describes what the system can do. `OrganizationService`,
@@ -98,7 +98,7 @@ writes either succeed together or are rolled back together.
 Location:
 
 ```text
-src/main/kotlin/com/example/wrpregistration/infrastructure
+src/main/kotlin/dev/grnet/wrpregistration/infrastructure
 ```
 
 Infrastructure contains technical implementations of application contracts.
@@ -121,7 +121,7 @@ src/main/resources/db/migration
 Location:
 
 ```text
-src/main/kotlin/com/example/wrpregistration/presentation
+src/main/kotlin/dev/grnet/wrpregistration/presentation
 ```
 
 Presentation is the HTTP boundary. It contains:
@@ -140,7 +140,7 @@ Keycloak ID comes from the JWT `sub` claim, not from client-provided JSON.
 Location:
 
 ```text
-src/main/kotlin/com/example/wrpregistration/configuration
+src/main/kotlin/dev/grnet/wrpregistration/configuration
 ```
 
 Configuration is the composition layer. It connects interfaces to their
@@ -160,6 +160,100 @@ implementations and defines cross-cutting runtime behavior, including:
 - top-level packages do not form dependency cycles.
 
 These tests protect the architecture as the codebase grows.
+
+## Current demo flow
+
+The demo follows the API contract in `registration-application/src/api/openapi.json`:
+
+```text
+register user
+    → receive validation email in Mailpit
+    → validate registration code
+    → log in through local Keycloak
+    → read /api/v1/me dashboard
+    → submit a registration application
+    → read the pending application in the dashboard
+```
+
+The current public API does not expose a Registrar acceptance endpoint. A
+submitted application therefore remains `pending` when using the documented
+demo flow. Publishing and Registrar administration are intentionally outside
+the public API described by the OpenAPI contract.
+
+The dashboard is organization-scoped. It returns the authenticated
+Representative, their Organization, pending applications, published controlled
+records, and—when configured—trust-list entries split into
+`walletRelyingParties` and `walletProviders`.
+
+## Demo Organization source
+
+The `demo` Spring profile loads the participating Organization list from
+`src/main/resources/application-demo.yml` through the source-independent
+`OrganizationListSource` port. The current demo list contains:
+
+| Organization | Email domain |
+| --- | --- |
+| `org-grnet` | `grnet.gr` |
+| `org-siros` | `siros.org` |
+| `org-itb` | `aegean.gr` |
+| `org-pagopa` | `pagopa.it` |
+
+The configured source is replaceable. A future SIROS-backed source can implement
+the same application port without changing Organization resolution or the
+dashboard contract. The writer is idempotent, so loading the same list again
+does not create duplicate Organizations or domains.
+
+## Trust-list dashboard data
+
+Trust lists are separate from local Organization membership. The provider is
+represented by the snapshot `source` URI; the application does not infer
+Organization ownership from a trust-list name.
+
+For the demo, a local JSON snapshot can be enabled with properties such as:
+
+```yaml
+wrp:
+  demo:
+    trustlist:
+      enabled: true
+      snapshots:
+        - path: /path/to/snapshot.json
+          source: https://trust.siros.org/example.json
+          entries:
+            - name: Demo Wallet
+              organizationId: org-siros
+              kind: WP
+```
+
+The snapshot reader validates `LoTE.TrustedEntitiesList`, requires an exact
+entity-name binding, checks that the mapped Organization exists, and closes the
+snapshot input stream after reading it. The resulting entries are exposed on
+`GET /api/v1/me`; they are not inserted into the local controlled-record
+registry.
+
+## Certificate-authority adapter
+
+The application has a provider-neutral `CertificateAuthorityPort` for the
+future CA integration. The configuration supports these modes:
+
+```yaml
+wrp:
+  certificate-authority:
+    mode: unavailable # unavailable, openssl, or partner
+    executable: openssl
+    timeout: 10s
+```
+
+`unavailable` is the safe default and preserves the
+`IntegrationUnavailable` response path. `openssl` is a local adapter that
+creates an X.509 certificate in DER format, stores its Base64 representation
+in the existing certificate value field, and uses an injectable process runner
+for tests. `partner` is the extension point for the external CA integration;
+it requires exactly one `PartnerCertAuthority` adapter.
+
+The adapter is configuration/infrastructure work only at this stage. It is not
+exposed through a new public acceptance endpoint, because such an endpoint is
+not part of the current OpenAPI contract.
 
 ## Requirements
 
@@ -360,6 +454,52 @@ docker compose down
 
 The named PostgreSQL volume is preserved by this command. To deliberately
 remove all local database data, use `docker compose down --volumes`.
+
+## Running the Bruno demo flow
+
+Open the `bruno/wrp-registration` collection and select the `local`
+environment. The environment points Bruno at:
+
+```text
+Application:  http://localhost:8080/api/v1
+Keycloak:     http://localhost:8081
+Mailpit:      http://localhost:8025
+Email domain: grnet.gr
+Organization: org-grnet
+```
+
+Run these requests in order:
+
+1. `01-register-user`
+2. `02-find-registration-email`
+3. `03-read-registration-email`
+4. `02-validate-registration-code`
+5. `03-login-keycloak`
+6. `04-get-profile-dashboard`
+7. `10-submit-create-application`
+
+The registration request generates a unique email, so the flow can be repeated
+without manually editing the address. The email and validation code are read
+from Mailpit and the login request stores the Keycloak access token for later
+requests.
+
+After submitting the application, run `04-get-profile-dashboard` again. The
+application should be present in `applications` with state `pending`.
+`05-list-organization-records` lists only published records; submitting an
+application does not publish it.
+
+## Continuous integration
+
+GitHub Actions runs for every pull request and for pushes to `main`:
+
+- `lint` runs `./gradlew ktlintCheck`;
+- `test` runs `./gradlew test` with Java 25 and Docker available for
+  Testcontainers;
+- test reports are uploaded as workflow artifacts, including when tests fail.
+
+The Testcontainers integration tests mark their Spring contexts dirty after
+each test class. This prevents a cached datasource from pointing to a
+PostgreSQL container that has already been stopped.
 
 ## Main technology choices
 
