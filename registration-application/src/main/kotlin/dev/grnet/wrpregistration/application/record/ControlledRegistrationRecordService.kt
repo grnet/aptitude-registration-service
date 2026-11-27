@@ -17,6 +17,7 @@ class ControlledRegistrationRecordService(
     private val representativeRepository: RepresentativeRepository,
     private val readAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
 ) {
+    /** Lists published records visible to the authenticated Organization. */
     @Transactional(readOnly = true)
     fun list(query: ListControlledRegistrationRecordsQuery): ControlledRegistrationRecordPage {
         val representative =

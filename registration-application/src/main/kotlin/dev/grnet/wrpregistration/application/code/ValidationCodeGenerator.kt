@@ -1,6 +1,7 @@
 package dev.grnet.wrpregistration.application.code
 
 interface ValidationCodeGenerator {
+    /** Generates a new raw validation code and its persisted digest. */
     fun generate(): GeneratedValidationCode
 }
 

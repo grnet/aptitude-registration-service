@@ -31,13 +31,16 @@ data class RegistrationApplicationPage(
 )
 
 interface RegistrationApplicationQueryRepository {
+    /** Lists applications for one Organization using the supplied filters and page. */
     fun findAll(query: RegistrationApplicationQuery): RegistrationApplicationPage
 
+    /** Returns the transition history for an Organization-owned application. */
     fun findApplicationHistory(
         applicationId: UUID,
         organizationInternalId: UUID,
     ): List<ApplicationTransition>
 
+    /** Returns the canonical submitted JSON for an Organization-owned application. */
     fun findApplicationDataJson(
         applicationId: UUID,
         organizationInternalId: UUID,

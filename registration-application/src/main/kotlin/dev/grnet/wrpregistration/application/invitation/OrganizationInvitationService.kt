@@ -25,6 +25,7 @@ class OrganizationInvitationService(
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
+    /** Sends an invitation code to a Representative for the inviter's Organization. */
     fun invite(command: InviteRepresentativeCommand) {
         val inviter =
             representativeRepository.findByKeycloakId(

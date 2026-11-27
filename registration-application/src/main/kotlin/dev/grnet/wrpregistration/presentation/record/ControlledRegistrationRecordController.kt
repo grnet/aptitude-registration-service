@@ -18,6 +18,7 @@ class ControlledRegistrationRecordController(
     private val controlledRegistrationRecordService: ControlledRegistrationRecordService,
     private val jsonMapper: JsonMapper,
 ) {
+    /** Lists published records belonging to the authenticated Organization. */
     @GetMapping(
         produces = [MediaType.APPLICATION_JSON_VALUE],
     )

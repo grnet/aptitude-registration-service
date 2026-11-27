@@ -40,6 +40,7 @@ class RepresentativeUpdateService(
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
+    /** Applies an authenticated Representative profile update atomically. */
     fun update(command: UpdateRepresentativeCommand): Representative {
         val current =
             representativeRepository.findByKeycloakId(

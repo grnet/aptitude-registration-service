@@ -85,6 +85,7 @@ class RegistrationApplicationService(
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
+    /** Withdraws a pending application owned by the Representative's Organization. */
     fun withdraw(command: WithdrawRegistrationApplicationCommand): RegistrationApplication {
         val representative = findRepresentative(command.representativeKeycloakId)
 
@@ -105,6 +106,7 @@ class RegistrationApplicationService(
         return applicationChange.application
     }
 
+    /** Validates and stores a create, edit, or revoke application as pending. */
     fun submit(command: SubmitRegistrationApplicationCommand): RegistrationApplicationDetails {
         val representative =
             findRepresentative(
@@ -146,6 +148,7 @@ class RegistrationApplicationService(
         )
     }
 
+    /** Lists applications visible to the authenticated Representative's Organization. */
     @Transactional(readOnly = true)
     fun list(query: ListRegistrationApplicationsQuery): RegistrationApplicationPage {
         val representative =
@@ -166,6 +169,7 @@ class RegistrationApplicationService(
         )
     }
 
+    /** Returns one application, its submitted data, and transition history. */
     @Transactional(readOnly = true)
     fun get(query: GetRegistrationApplicationQuery): RegistrationApplicationDetails {
         val representative =

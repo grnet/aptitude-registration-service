@@ -5,6 +5,7 @@ import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 fun interface ProcessRunner {
+    /** Runs a bounded external process in the supplied working directory. */
     fun run(
         command: List<String>,
         workingDirectory: Path,
@@ -20,6 +21,7 @@ data class ProcessResult(
 
 // TODO: Later if more processrunners need to be moved -> put this code to infrastructure layer
 class DefaultProcessRunner : ProcessRunner {
+    /** Starts the process, enforces the timeout, and captures both output streams. */
     override fun run(
         command: List<String>,
         workingDirectory: Path,

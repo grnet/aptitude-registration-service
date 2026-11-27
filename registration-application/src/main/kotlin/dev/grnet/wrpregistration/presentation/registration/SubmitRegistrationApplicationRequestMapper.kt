@@ -6,9 +6,11 @@ import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 fun interface RegistrationApplicationJsonCanonicalizer {
+    /** Produces the deterministic JSON representation stored for an application. */
     fun canonicalize(value: JsonNode): String
 }
 
+/** Maps the polymorphic HTTP request to the corresponding application command. */
 fun SubmitRegistrationApplicationRequest.toCommand(
     representativeKeycloakId: UUID,
     canonicalizer: RegistrationApplicationJsonCanonicalizer,

@@ -17,6 +17,7 @@ class OrganizationService(
     private val clock: Clock = Clock.systemUTC(),
     private val generateId: () -> UUID = UUID::randomUUID,
 ) {
+    /** Creates an Organization and atomically assigns the Representative to it. */
     fun create(command: OrganizationCommands): Organization {
         val representative = findRepresentative(command.representativeKeycloakId)
         ensureOrganizationDoesNotExist(command.orgId)
@@ -36,6 +37,7 @@ class OrganizationService(
         return organization
     }
 
+    /** Applies an Organization update and returns its members with the new details. */
     fun update(command: UpdateOrganizationCommand): OrganizationDetails {
         val representative = findRepresentative(command.representativeKeycloakId)
         val orgInternalId = organizationIdFromRepresentative(representative)
@@ -61,6 +63,7 @@ class OrganizationService(
         return loadOrganizationDetails(updatedOrg)
     }
 
+    /** Returns the Organization and members visible to the Representative. */
     @Transactional(readOnly = true)
     fun getOrgDetailsForRepresentative(representativeKeycloakId: UUID): OrganizationDetails {
         val representative = findRepresentative(representativeKeycloakId)

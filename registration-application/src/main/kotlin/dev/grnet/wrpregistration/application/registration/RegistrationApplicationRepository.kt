@@ -60,12 +60,15 @@ data class NewRegistrationApplication(
 }
 
 interface RegistrationApplicationRepository {
+    /** Persists a newly submitted pending application and its initial transition. */
     fun create(newApplication: NewRegistrationApplication)
 
+    /** Loads an application when the caller already proved Organization ownership. */
     fun findByIdForOrganization(
         applicationId: UUID,
         organizationInternalId: UUID,
     ): RegistrationApplication?
 
+    /** Applies a state transition only if the expected previous state still matches. */
     fun applyStateChange(change: ApplicationStateChange): Boolean
 }

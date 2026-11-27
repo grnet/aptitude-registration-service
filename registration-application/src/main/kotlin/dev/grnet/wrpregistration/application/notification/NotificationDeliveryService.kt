@@ -17,6 +17,7 @@ class PendingNotification(
 }
 
 interface NotificationOutbox {
+    /** Claims messages for delivery and leases them until the given instant. */
     fun claim(
         now: Instant,
         lease: UUID,
@@ -24,12 +25,14 @@ interface NotificationOutbox {
         limit: Int,
     ): List<PendingNotification>
 
+    /** Marks a leased notification as delivered. */
     fun sent(
         id: Long,
         lease: UUID,
         now: Instant,
     )
 
+    /** Records a failed delivery and schedules or closes its retry. */
     fun failed(
         id: Long,
         lease: UUID,
@@ -39,6 +42,7 @@ interface NotificationOutbox {
 }
 
 fun interface NotificationDelivery {
+    /** Sends one notification through the configured delivery provider. */
     fun send(
         email: String,
         subject: String,
@@ -64,6 +68,7 @@ class NotificationDeliveryService(
         require(batchSize in 1..100 && maxAttempts in 1..20)
     }
 
+    /** Claims, delivers, and acknowledges one batch of pending notifications. */
     fun deliverBatch() {
         val now = clock.instant()
         for (item in outbox.claim(now, id(), now.plus(leaseDuration), batchSize)) {

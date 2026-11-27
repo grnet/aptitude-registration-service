@@ -37,6 +37,7 @@ class CodeValidationService(
     private val organizationRepository: OrganizationRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
+    /** Validates and consumes a registration, email-change, or invitation code. */
     fun validate(command: ValidateCodeCommand): CodeValidationResult {
         if (command.code.isBlank()) {
             throw InvalidValidationCode()

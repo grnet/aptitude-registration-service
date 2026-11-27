@@ -17,6 +17,7 @@ class OpensslCertAuthority(
     private val clock: Clock,
     private val processRunner: ProcessRunner,
 ) : CertificateAuthorityPort {
+    /** Generates a short-lived DER X.509 certificate and returns it as Base64. */
     override fun issue(request: CertificateIssuanceRequest): RegistrationCertificate {
         require(request.wrpId.matches(Regex("[A-Za-z0-9._-]+"))) {
             "WRP ID contains unsupported certificate subject characters"
