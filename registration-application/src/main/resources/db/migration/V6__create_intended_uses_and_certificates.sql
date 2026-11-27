@@ -1,6 +1,7 @@
 CREATE TYPE certificate_format AS ENUM (
     'jwt',
-    'cwt'
+    'cwt',
+    'x509'
 );
 
 CREATE TYPE certificate_status AS ENUM (

@@ -13,3 +13,14 @@ get {
 auth:bearer {
   token: {{accessToken}}
 }
+
+tests {
+  test("profile belongs to the seeded demo Organization", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.organization).to.not.equal(null);
+    expect(body.organization.id).to.equal(bru.getEnvVar("expectedOrganizationId"));
+    expect(body.applications).to.be.an("array");
+    expect(body.controlledRecords).to.be.an("array");
+  });
+}

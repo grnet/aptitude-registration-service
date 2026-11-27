@@ -6,6 +6,7 @@ import java.util.UUID
 enum class RegistrationCertificateFormat {
     JWT,
     CWT,
+    X509,
 }
 
 enum class RegistrationCertificateStatus {
