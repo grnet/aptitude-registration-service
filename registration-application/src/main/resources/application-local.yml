@@ -1,8 +1,14 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/wrp_registration}
-    username: ${DB_USERNAME:wrp}
-    password: ${DB_PASSWORD:wrp}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/wrp_registration?currentSchema=application}
+    username: ${DB_USERNAME:wrp_application}
+    password: ${DB_PASSWORD:change-me-local-application-password}
+
+  flyway:
+    default-schema: ${APPLICATION_DB_SCHEMA:application}
+    schemas:
+      - ${APPLICATION_DB_SCHEMA:application}
+    create-schemas: true
 
   mail:
     host: ${SMTP_HOST:localhost}
