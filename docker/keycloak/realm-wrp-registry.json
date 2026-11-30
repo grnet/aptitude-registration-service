@@ -96,8 +96,28 @@
       ]
     }
   ],
+  "roles": {
+    "realm": [
+      {
+        "name": "registrar",
+        "description": "Reviews the registration applications"
+      },
+    ]
+  },
   "clientScopes": [],
   "users": [
+    {
+      "username": "demo-registrar",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_REGISTRAR_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["registrar"]
+    },
     {
       "username": "service-account-wrp-registration-service",
       "enabled": true,
