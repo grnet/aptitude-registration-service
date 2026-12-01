@@ -20,18 +20,6 @@ class ValidationCodeRepositoryTest {
     }
 
     @Test
-    fun `email change code requires new email only`() {
-        val code =
-            code(
-                kind = ValidationCodeKind.EMAIL_CHANGE,
-                newEmail = "new@example.com",
-            )
-
-        assertEquals("new@example.com", code.newEmail)
-        assertNull(code.organizationInternalId)
-    }
-
-    @Test
     fun `invitation code requires organization only`() {
         val organizationInternalId = UUID.randomUUID()
         val code =
@@ -57,13 +45,6 @@ class ValidationCodeRepositoryTest {
         }
         assertFailsWith<IllegalArgumentException> {
             code(
-                kind = ValidationCodeKind.EMAIL_CHANGE,
-                newEmail = "new@example.com",
-                organizationInternalId = UUID.randomUUID(),
-            )
-        }
-        assertFailsWith<IllegalArgumentException> {
-            code(
                 kind = ValidationCodeKind.INVITATION,
                 newEmail = "unexpected@example.com",
                 organizationInternalId = UUID.randomUUID(),
@@ -73,18 +54,6 @@ class ValidationCodeRepositoryTest {
 
     @Test
     fun `code rejects missing required kind field`() {
-        assertFailsWith<IllegalArgumentException> {
-            code(
-                kind = ValidationCodeKind.EMAIL_CHANGE,
-                newEmail = null,
-            )
-        }
-        assertFailsWith<IllegalArgumentException> {
-            code(
-                kind = ValidationCodeKind.EMAIL_CHANGE,
-                newEmail = " ",
-            )
-        }
         assertFailsWith<IllegalArgumentException> {
             code(
                 kind = ValidationCodeKind.INVITATION,

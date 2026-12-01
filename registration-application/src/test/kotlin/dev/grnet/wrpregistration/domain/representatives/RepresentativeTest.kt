@@ -29,35 +29,46 @@ class RepresentativeTest {
     }
 
     @Test
-    fun `validated email change replaces and verifies email`() {
-        val representative = createRepresentative()
-        val changedAt = Instant.parse("2026-10-18T11:00:00Z")
+    fun `identity synchronization copies name and email and keeps the Organization`() {
+        val organizationId = UUID.randomUUID()
+        val representative =
+            createRepresentative().joinOrganization(
+                orgInternalId = organizationId,
+                joinedAt = Instant.parse("2026-10-18T10:00:00Z"),
+            )
+        val syncedAt = Instant.parse("2026-10-18T11:00:00Z")
 
-        val changedRepresentative =
-            representative.changeEmail(
-                newEmail = "new@example.com",
-                changedAt = changedAt,
+        val synchronized =
+            representative.synchronizeIdentity(
+                email = "new@other.example",
+                firstName = "Eleni",
+                lastName = "Papadopoulou",
+                syncedAt = syncedAt,
             )
 
-        assertEquals(
-            "representative@example.com",
-            representative.email,
-        )
-        assertEquals("new@example.com", changedRepresentative.email)
-        assertTrue(changedRepresentative.emailVerified)
-        assertEquals(changedAt, changedRepresentative.updatedAt)
-        assertEquals(changedAt, changedRepresentative.syncedAt)
+        assertEquals("representative@example.com", representative.email)
+        assertEquals("new@other.example", synchronized.email)
+        assertEquals("Eleni", synchronized.firstName)
+        assertEquals("Papadopoulou", synchronized.lastName)
+        assertEquals(organizationId, synchronized.orgInternalId)
+        assertEquals(representative.emailVerified, synchronized.emailVerified)
+        assertEquals(syncedAt, synchronized.updatedAt)
+        assertEquals(syncedAt, synchronized.syncedAt)
     }
 
     @Test
-    fun `email change rejects blank email`() {
+    fun `identity synchronization rejects blank values`() {
         val representative = createRepresentative()
+        val syncedAt = Instant.parse("2026-10-18T11:00:00Z")
 
-        assertFailsWith<IllegalArgumentException> {
-            representative.changeEmail(
-                newEmail = " ",
-                changedAt = Instant.parse("2026-10-18T11:00:00Z"),
-            )
+        listOf(
+            Triple(" ", "Eleni", "Papadopoulou"),
+            Triple("new@example.com", " ", "Papadopoulou"),
+            Triple("new@example.com", "Eleni", " "),
+        ).forEach { (email, firstName, lastName) ->
+            assertFailsWith<IllegalArgumentException> {
+                representative.synchronizeIdentity(email, firstName, lastName, syncedAt)
+            }
         }
     }
 
@@ -70,9 +81,11 @@ class RepresentativeTest {
             representative.verifyEmail(staleTime)
         }
         assertFailsWith<IllegalArgumentException> {
-            representative.changeEmail(
-                newEmail = "new@example.com",
-                changedAt = staleTime,
+            representative.synchronizeIdentity(
+                email = "new@example.com",
+                firstName = "Eleni",
+                lastName = "Papadopoulou",
+                syncedAt = staleTime,
             )
         }
     }

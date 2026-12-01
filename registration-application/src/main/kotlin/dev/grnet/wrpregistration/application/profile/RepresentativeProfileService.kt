@@ -1,6 +1,5 @@
 package dev.grnet.wrpregistration.application.profile
 
-import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordQuery
@@ -14,12 +13,10 @@ import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.springframework.transaction.annotation.Transactional
-import java.time.Clock
 import java.util.UUID
 
 data class RepresentativeProfile(
     val representative: Representative,
-    val pendingEmail: String?,
     val organization: Organization?,
     val applications: List<RegistrationApplication>,
     val controlledRecords: List<ControlledRegistrationRecord>,
@@ -29,11 +26,9 @@ data class RepresentativeProfile(
 @Transactional(readOnly = true)
 class RepresentativeProfileService(
     private val representativeRepository: RepresentativeRepository,
-    private val validationCodeRepository: ValidationCodeRepository,
     private val organizationRepository: OrganizationRepository,
     private val applicationQueryRepository: RegistrationApplicationQueryRepository,
     private val controlledRecordQueryRepository: ControlledRegistrationRecordQueryRepository,
-    private val clock: Clock = Clock.systemUTC(),
     private val organizationReadAccessPolicy: OrganizationReadAccessPolicy = OrganizationReadAccessPolicy(),
     private val trustListCatalog: TrustListCatalog = TrustListCatalog { emptyList() },
 ) {
@@ -44,18 +39,10 @@ class RepresentativeProfileService(
             organizationReadAccessPolicy.requireAccess(representative)
         }
 
-        val pendingEmail =
-            validationCodeRepository
-                .findPendingEmailChange(
-                    representativeInternalId = representative.internalID,
-                    queriedAt = clock.instant(),
-                )?.email
-
         val organizationInternalId =
             representative.orgInternalId
                 ?: return RepresentativeProfile(
                     representative = representative,
-                    pendingEmail = pendingEmail,
                     organization = null,
                     applications = emptyList(),
                     controlledRecords = emptyList(),
@@ -70,7 +57,6 @@ class RepresentativeProfileService(
 
         return RepresentativeProfile(
             representative = representative,
-            pendingEmail = pendingEmail,
             organization = organization,
             trustListEntries = trustListCatalog.findByOrganizationId(organization.organizationId),
             applications = findAllApplications(organizationInternalId),

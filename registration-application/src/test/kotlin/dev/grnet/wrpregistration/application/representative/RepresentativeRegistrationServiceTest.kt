@@ -1,9 +1,7 @@
 package dev.grnet.wrpregistration.application.representative
 
 import dev.grnet.wrpregistration.application.code.GeneratedValidationCode
-import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
-import dev.grnet.wrpregistration.application.code.PendingEmailChange
 import dev.grnet.wrpregistration.application.code.PendingValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
@@ -434,17 +432,6 @@ private class FakeRepresentativeIdentityProvider(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,
     ): Unit = error("Not used by registration")
-
-    override fun changeNames(
-        representativeKeycloakId: UUID,
-        firstName: String,
-        lastName: String,
-    ): Unit = error("Not used by registration")
-
-    override fun changeVerifiedEmail(
-        representativeKeycloakId: UUID,
-        newEmail: String,
-    ): Unit = error("Not used by registration")
 }
 
 private data class ReplacedIdentity(
@@ -475,15 +462,8 @@ private class FakeValidationCodeRepository(
         created = code
     }
 
-    override fun replaceEmailChange(code: NewEmailChangeValidationCode): Unit = error("Not used by registration")
-
     override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
         error("Not used by registration")
-
-    override fun findPendingEmailChange(
-        representativeInternalId: UUID,
-        queriedAt: Instant,
-    ): PendingEmailChange? = error("Not used by registration")
 
     override fun findValidForUpdate(
         codeHashHex: String,
@@ -512,11 +492,6 @@ private class FakeValidationCodeDelivery(
         this.email = email
         this.rawCode = rawCode
     }
-
-    override fun sendEmailChangeCode(
-        email: String,
-        rawCode: String,
-    ): Unit = error("Not used by registration")
 
     override fun sendInvitationCode(
         email: String,
