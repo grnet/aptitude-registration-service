@@ -46,9 +46,9 @@ class RepresentativeRegistrationService(
     private val validationCodeGenerator: ValidationCodeGenerator,
     private val validationCodeRepository: ValidationCodeRepository,
     private val validationCodeDelivery: ValidationCodeDelivery,
+    private val organizationResolver: RegistrationOrganizationResolver,
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
-    private val organizationResolver: RegistrationOrganizationResolver? = null,
 ) {
     /**
      * Registers a Representative, or replaces a registration that has
@@ -90,9 +90,8 @@ class RepresentativeRegistrationService(
             throw RepresentativeEmailAlreadyExists(command.email)
         }
 
-        val organizationId = organizationResolver?.resolve(command.email)
+        val organizationId = organizationResolver.resolve(command.email)
         if (
-            organizationId != null &&
             representative.orgInternalId != null &&
             representative.orgInternalId != organizationId
         ) {
@@ -119,7 +118,7 @@ class RepresentativeRegistrationService(
             )
 
         representativeRepository.save(
-            if (organizationId != null && renamed.orgInternalId == null) {
+            if (renamed.orgInternalId == null) {
                 renamed.joinOrganization(organizationId, replacedAt)
             } else {
                 renamed
@@ -147,7 +146,7 @@ class RepresentativeRegistrationService(
     }
 
     private fun registerNew(command: RegisterRepresentativeCommand) {
-        val organizationId = organizationResolver?.resolve(command.email)
+        val organizationId = organizationResolver.resolve(command.email)
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
@@ -176,7 +175,7 @@ class RepresentativeRegistrationService(
                 updatedAt = registeredAt,
                 syncedAt = registeredAt,
                 orgInternalId = organizationId,
-                joinedAt = organizationId?.let { registeredAt },
+                joinedAt = registeredAt,
             ),
         )
 
