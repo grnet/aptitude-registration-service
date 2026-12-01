@@ -66,8 +66,8 @@ class RepresentativeRegistrationServiceTest {
         assertEquals(registeredAt, representative?.syncedAt)
         assertEquals(false, representative?.emailVerified)
         assertEquals(true, representative?.active)
-        assertNull(representative?.orgInternalId)
-        assertNull(representative?.joinedAt)
+        assertEquals(listedOrganizationId, representative?.orgInternalId)
+        assertEquals(registeredAt, representative?.joinedAt)
 
         val storedCode = fixture.codeRepository.created
         assertEquals(validationCodeId, storedCode?.id)
