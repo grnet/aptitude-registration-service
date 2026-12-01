@@ -21,8 +21,8 @@ import kotlin.test.assertEquals
  * empty database.
  *
  * The trust-list catalog checks at startup that its Organizations exist,
- * so this only starts if the demo Organization list (application-demo.yml)
- * is loaded before the catalog is built.
+ * so this only starts if the Organization list (application.yaml) is loaded
+ * before the catalog is built.
  */
 @Testcontainers
 @SpringBootTest(
