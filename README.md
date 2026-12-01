@@ -185,11 +185,14 @@ Representative, their Organization, pending applications, published controlled
 records, and—when configured—trust-list entries split into
 `walletRelyingParties` and `walletProviders`.
 
-## Demo Organization source
+## Organization list
 
-The `demo` Spring profile loads the participating Organization list from
-`src/main/resources/application-demo.yml` through the source-independent
-`OrganizationListSource` port. The current demo list contains:
+On startup the application loads the participating Organization list from
+`src/main/resources/application.yaml` (`wrp.organizations`) through the
+source-independent `OrganizationListSource` port. Registration always checks
+the email domain against this list: an email whose domain is not listed gets
+`422`, and an accepted Representative joins the Organization of their domain.
+The list applies in every profile. It currently contains:
 
 | Organization | Email domain |
 | --- | --- |

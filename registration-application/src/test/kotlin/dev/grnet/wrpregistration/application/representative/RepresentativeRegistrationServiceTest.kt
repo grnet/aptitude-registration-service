@@ -26,6 +26,7 @@ class RepresentativeRegistrationServiceTest {
     private val representativeInternalId = UUID.randomUUID()
     private val validationCodeId = UUID.randomUUID()
     private val keycloakId = UUID.randomUUID()
+    private val listedOrganizationId = UUID.randomUUID()
     private val generatedCode =
         GeneratedValidationCode(
             value = "raw-registration-code",
@@ -67,8 +68,8 @@ class RepresentativeRegistrationServiceTest {
         assertEquals(registeredAt, representative?.syncedAt)
         assertEquals(false, representative?.emailVerified)
         assertEquals(true, representative?.active)
-        assertNull(representative?.orgInternalId)
-        assertNull(representative?.joinedAt)
+        assertEquals(listedOrganizationId, representative?.orgInternalId)
+        assertEquals(registeredAt, representative?.joinedAt)
 
         val storedCode = fixture.codeRepository.created
         assertEquals(validationCodeId, storedCode?.id)
@@ -288,7 +289,8 @@ class RepresentativeRegistrationServiceTest {
         identityFailure: RuntimeException? = null,
         existing: Representative? = null,
         lockedEmailVerified: Boolean? = null,
-        organizationResolver: RegistrationOrganizationResolver? = null,
+        organizationResolver: RegistrationOrganizationResolver =
+            RegistrationOrganizationResolver { listedOrganizationId },
     ): Fixture {
         val events = mutableListOf<String>()
         val representativeRepository =

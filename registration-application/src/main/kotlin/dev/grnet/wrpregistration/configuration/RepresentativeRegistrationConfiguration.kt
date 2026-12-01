@@ -10,7 +10,6 @@ import dev.grnet.wrpregistration.application.representative.RepresentativeReposi
 import dev.grnet.wrpregistration.application.representative.RepresentativeUpdateService
 import dev.grnet.wrpregistration.infrastructure.notification.MailValidationCodeDelivery
 import dev.grnet.wrpregistration.infrastructure.security.SecureValidationCodeGenerator
-import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -51,7 +50,7 @@ class RepresentativeRegistrationConfiguration {
         validationCodeGenerator: ValidationCodeGenerator,
         validationCodeRepository: ValidationCodeRepository,
         validationCodeDelivery: ValidationCodeDelivery,
-        organizationResolver: ObjectProvider<RegistrationOrganizationResolver>,
+        organizationResolver: RegistrationOrganizationResolver,
     ): RepresentativeRegistrationService =
         RepresentativeRegistrationService(
             representativeRepository = representativeRepository,
@@ -60,7 +59,7 @@ class RepresentativeRegistrationConfiguration {
             validationCodeGenerator = validationCodeGenerator,
             validationCodeRepository = validationCodeRepository,
             validationCodeDelivery = validationCodeDelivery,
-            organizationResolver = organizationResolver.getIfAvailable(),
+            organizationResolver = organizationResolver,
         )
 
     @Bean
