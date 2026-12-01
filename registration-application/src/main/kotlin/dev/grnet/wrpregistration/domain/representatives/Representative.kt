@@ -35,21 +35,34 @@ data class Representative(
         )
     }
 
-    /** Replaces the verified email address after validation. */
-    fun changeEmail(
-        newEmail: String,
-        changedAt: Instant,
+    /**
+     * Copies the name and email address from the authentication service,
+     * which is authoritative for them. The Organization does not change:
+     * it is determined once, at registration.
+     */
+    fun synchronizeIdentity(
+        email: String,
+        firstName: String,
+        lastName: String,
+        syncedAt: Instant,
     ): Representative {
-        require(newEmail.isNotBlank()) {
-            "New email must not be blank"
+        require(email.isNotBlank()) {
+            "Email must not be blank"
         }
-        requireValidChangeTime(changedAt)
+        require(firstName.isNotBlank()) {
+            "First name must not be blank"
+        }
+        require(lastName.isNotBlank()) {
+            "Last name must not be blank"
+        }
+        requireValidChangeTime(syncedAt)
 
         return copy(
-            email = newEmail,
-            emailVerified = true,
-            updatedAt = changedAt,
-            syncedAt = changedAt,
+            email = email,
+            firstName = firstName,
+            lastName = lastName,
+            updatedAt = syncedAt,
+            syncedAt = syncedAt,
         )
     }
 

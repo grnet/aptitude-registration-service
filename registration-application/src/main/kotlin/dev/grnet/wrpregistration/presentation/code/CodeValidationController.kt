@@ -28,9 +28,6 @@ data class CodeValidationResponse(
                         ValidationCodeKind.REGISTRATION ->
                             "registration"
 
-                        ValidationCodeKind.EMAIL_CHANGE ->
-                            "emailChange"
-
                         ValidationCodeKind.INVITATION ->
                             "invitation"
                     },

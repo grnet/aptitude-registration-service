@@ -78,45 +78,6 @@ class CodeValidationServiceTest {
     }
 
     @Test
-    fun `email change updates verified identity and database email`() {
-        val fixture =
-            fixture(
-                code(
-                    kind = ValidationCodeKind.EMAIL_CHANGE,
-                    newEmail = "new@example.com",
-                ),
-            )
-
-        val result =
-            fixture.service.validate(
-                ValidateCodeCommand(RAW_CODE),
-            )
-
-        assertEquals(ValidationCodeKind.EMAIL_CHANGE, result.kind)
-        assertNull(result.organizationId)
-        assertEquals(
-            representative.keycloakID to "new@example.com",
-            fixture.identityProvider.changedEmail,
-        )
-        val saved = fixture.representativeRepository.savedRepresentative
-        assertEquals("new@example.com", saved?.email)
-        assertEquals(true, saved?.emailVerified)
-        assertEquals(now, saved?.updatedAt)
-        assertEquals(now, saved?.syncedAt)
-        assertEquals(
-            listOf(
-                "code.find",
-                "representative.find",
-                "identity.changeEmail",
-                "representative.save",
-                "code.markUsed",
-            ),
-            fixture.events,
-        )
-        assertCodeLookupAndConsumption(fixture)
-    }
-
-    @Test
     fun `invitation joins organization and returns public organization ID`() {
         val organization = organization()
         val fixture =
@@ -141,7 +102,6 @@ class CodeValidationServiceTest {
         assertEquals(now, saved?.joinedAt)
         assertEquals(now, saved?.updatedAt)
         assertNull(fixture.identityProvider.verifiedKeycloakId)
-        assertNull(fixture.identityProvider.changedEmail)
         assertEquals(
             listOf(
                 "code.find",
@@ -369,15 +329,8 @@ private class FakeValidationCodeRepository(
 
     override fun createRegistration(code: NewRegistrationValidationCode): Unit = error("Not used by code validation")
 
-    override fun replaceEmailChange(code: NewEmailChangeValidationCode): Unit = error("Not used by code validation")
-
     override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
         error("Not used by code validation")
-
-    override fun findPendingEmailChange(
-        representativeInternalId: UUID,
-        queriedAt: Instant,
-    ): PendingEmailChange? = error("Not used by code validation")
 
     override fun findValidForUpdate(
         codeHashHex: String,
@@ -433,8 +386,6 @@ private class FakeRepresentativeIdentityProvider(
         private set
     var verifiedAccountEnabled: Boolean? = null
         private set
-    var changedEmail: Pair<UUID, String>? = null
-        private set
 
     override fun createUnverifiedRepresentative(identity: NewRepresentativeIdentity): UUID = error("Not used by code validation")
 
@@ -452,20 +403,6 @@ private class FakeRepresentativeIdentityProvider(
         events += "identity.verify"
         verifiedKeycloakId = representativeKeycloakId
         verifiedAccountEnabled = accountEnabled
-    }
-
-    override fun changeNames(
-        representativeKeycloakId: UUID,
-        firstName: String,
-        lastName: String,
-    ): Unit = error("Not used by code validation")
-
-    override fun changeVerifiedEmail(
-        representativeKeycloakId: UUID,
-        newEmail: String,
-    ) {
-        events += "identity.changeEmail"
-        changedEmail = representativeKeycloakId to newEmail
     }
 }
 

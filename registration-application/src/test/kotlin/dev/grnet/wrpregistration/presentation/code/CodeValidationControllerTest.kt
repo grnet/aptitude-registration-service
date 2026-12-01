@@ -55,24 +55,6 @@ class CodeValidationControllerTest
         }
 
         @Test
-        fun `validates email change code without authentication`() {
-            expectResult(
-                code = "email-change-code",
-                result =
-                    CodeValidationResult(
-                        kind = ValidationCodeKind.EMAIL_CHANGE,
-                    ),
-            )
-
-            performValidation("email-change-code")
-                .andExpect(status().isOk)
-                .andExpect(jsonPath("$.kind").value("emailChange"))
-                .andExpect(jsonPath("$.organizationId").doesNotExist())
-
-            verifyCommand("email-change-code")
-        }
-
-        @Test
         fun `invitation response contains public organization ID`() {
             expectResult(
                 code = "invitation-code",

@@ -185,33 +185,6 @@ class KeycloakRepresentativeIdentityProviderTest {
     }
 
     @Test
-    fun `changes names through Keycloak Admin API`() {
-        val keycloakId =
-            UUID.fromString(
-                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-            )
-        expectUserUpdate(
-            keycloakId = keycloakId,
-            expectedJson =
-                """
-                {
-                  "firstName": "Maria Updated",
-                  "lastName": "Updated"
-                }
-                """.trimIndent(),
-        )
-
-        provider.changeNames(
-            representativeKeycloakId = keycloakId,
-            firstName = "Maria Updated",
-            lastName = "Updated",
-        )
-
-        server.verify()
-        assertEquals(1, tokenRequests)
-    }
-
-    @Test
     fun `replaces names and password of an unverified representative`() {
         val keycloakId =
             UUID.fromString(
@@ -271,45 +244,6 @@ class KeycloakRepresentativeIdentityProviderTest {
                 firstName = "Maria",
                 lastName = "Example",
                 password = " ",
-            )
-        }
-
-        server.verify()
-        assertEquals(0, tokenRequests)
-    }
-
-    @Test
-    fun `changes email and marks it verified through Keycloak Admin API`() {
-        val keycloakId =
-            UUID.fromString(
-                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
-            )
-        expectUserUpdate(
-            keycloakId = keycloakId,
-            expectedJson =
-                """
-                {
-                  "email": "new@example.com",
-                  "emailVerified": true
-                }
-                """.trimIndent(),
-        )
-
-        provider.changeVerifiedEmail(
-            representativeKeycloakId = keycloakId,
-            newEmail = "new@example.com",
-        )
-
-        server.verify()
-        assertEquals(1, tokenRequests)
-    }
-
-    @Test
-    fun `rejects blank new email before requesting token or HTTP call`() {
-        assertFailsWith<IllegalArgumentException> {
-            provider.changeVerifiedEmail(
-                representativeKeycloakId = UUID.randomUUID(),
-                newEmail = " ",
             )
         }
 

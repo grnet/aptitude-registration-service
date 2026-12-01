@@ -1,6 +1,5 @@
 package dev.grnet.wrpregistration.infrastructure.persistence.code
 
-import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeKind
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
@@ -202,7 +201,7 @@ class JdbcValidationCodeRepositoryTest
         }
 
         @Test
-        fun `finds and maps every valid code kind`() {
+        fun `finds registration and invitation codes but no longer email-change codes`() {
             val fixture = insertFixture()
             val registrationId =
                 insertCode(
@@ -210,13 +209,12 @@ class JdbcValidationCodeRepositoryTest
                     kind = "registration",
                     hashHex = "01".repeat(32),
                 )
-            val emailChangeId =
-                insertCode(
-                    fixture = fixture,
-                    kind = "email_change",
-                    hashHex = "02".repeat(32),
-                    newEmail = "new@example.com",
-                )
+            insertCode(
+                fixture = fixture,
+                kind = "email_change",
+                hashHex = "02".repeat(32),
+                newEmail = "new@example.com",
+            )
             val invitationId =
                 insertCode(
                     fixture = fixture,
@@ -234,11 +232,9 @@ class JdbcValidationCodeRepositoryTest
                         ),
                     )
                 val emailChange =
-                    assertNotNull(
-                        repository.findValidForUpdate(
-                            "02".repeat(32),
-                            validatedAt.toInstant(),
-                        ),
+                    repository.findValidForUpdate(
+                        "02".repeat(32),
+                        validatedAt.toInstant(),
                     )
                 val invitation =
                     assertNotNull(
@@ -256,170 +252,13 @@ class JdbcValidationCodeRepositoryTest
                 assertEquals(createdAt.toInstant(), registration.createdAt)
                 assertEquals(createdAt.plusDays(2).toInstant(), registration.expiresAt)
 
-                assertEquals(emailChangeId, emailChange.id)
-                assertEquals(ValidationCodeKind.EMAIL_CHANGE, emailChange.kind)
-                assertEquals("new@example.com", emailChange.newEmail)
-                assertNull(emailChange.organizationInternalId)
+                assertNull(emailChange, "email change was removed; its old codes are not valid")
 
                 assertEquals(invitationId, invitation.id)
                 assertEquals(ValidationCodeKind.INVITATION, invitation.kind)
                 assertNull(invitation.newEmail)
                 assertEquals(fixture.organizationId, invitation.organizationInternalId)
             }
-        }
-
-        @Test
-        fun `finds only the active pending email change for its representative`() {
-            val fixture = insertFixture()
-            insertCode(
-                fixture = fixture,
-                kind = "email_change",
-                hashHex = "10".repeat(32),
-                newEmail = "pending@example.com",
-            )
-            val usedRepresentativeId =
-                insertRepresentative(
-                    email = "used@example.com",
-                )
-            insertCode(
-                fixture =
-                    fixture.copy(
-                        representativeId = usedRepresentativeId,
-                    ),
-                kind = "email_change",
-                hashHex = "11".repeat(32),
-                newEmail = "used@example.com",
-                usedAt = createdAt.plusMinutes(30),
-            )
-            val supersededRepresentativeId =
-                insertRepresentative(
-                    email = "superseded@example.com",
-                )
-            insertCode(
-                fixture =
-                    fixture.copy(
-                        representativeId = supersededRepresentativeId,
-                    ),
-                kind = "email_change",
-                hashHex = "12".repeat(32),
-                newEmail = "superseded@example.com",
-                supersededAt = createdAt.plusMinutes(30),
-            )
-            val expiredRepresentativeId =
-                insertRepresentative(
-                    email = "expired@example.com",
-                )
-            insertCode(
-                fixture =
-                    fixture.copy(
-                        representativeId = expiredRepresentativeId,
-                    ),
-                kind = "email_change",
-                hashHex = "13".repeat(32),
-                newEmail = "expired@example.com",
-                expiresAt = createdAt.plusMinutes(30),
-            )
-
-            val pending =
-                repository.findPendingEmailChange(
-                    representativeInternalId = fixture.representativeId,
-                    queriedAt = validatedAt.toInstant(),
-                )
-
-            assertEquals("pending@example.com", pending?.email)
-            assertNull(
-                repository.findPendingEmailChange(
-                    representativeInternalId = usedRepresentativeId,
-                    queriedAt = validatedAt.toInstant(),
-                ),
-            )
-            assertNull(
-                repository.findPendingEmailChange(
-                    representativeInternalId = supersededRepresentativeId,
-                    queriedAt = validatedAt.toInstant(),
-                ),
-            )
-            assertNull(
-                repository.findPendingEmailChange(
-                    representativeInternalId = expiredRepresentativeId,
-                    queriedAt = validatedAt.toInstant(),
-                ),
-            )
-        }
-
-        @Test
-        fun `replaces a representative pending email change atomically`() {
-            val fixture = insertFixture()
-            val previousCodeId =
-                insertCode(
-                    fixture = fixture,
-                    kind = "email_change",
-                    hashHex = "21".repeat(32),
-                    newEmail = "previous@example.com",
-                )
-            val replacementCodeId = UUID.randomUUID()
-            val replacementCreatedAt = createdAt.plusHours(2)
-
-            transactionTemplate.executeWithoutResult {
-                repository.replaceEmailChange(
-                    NewEmailChangeValidationCode(
-                        id = replacementCodeId,
-                        representativeInternalId = fixture.representativeId,
-                        newEmail = "replacement@example.com",
-                        codeHashHex = "22".repeat(32),
-                        createdAt = replacementCreatedAt.toInstant(),
-                        expiresAt = replacementCreatedAt.plusDays(2).toInstant(),
-                    ),
-                )
-            }
-
-            assertEquals(
-                replacementCreatedAt,
-                jdbcTemplate.queryForObject(
-                    "SELECT superseded_at FROM codes WHERE id = ?",
-                    OffsetDateTime::class.java,
-                    previousCodeId,
-                ),
-            )
-            val replacement =
-                jdbcTemplate.queryForMap(
-                    """
-                    SELECT
-                        kind::text AS kind,
-                        encode(code_hash, 'hex') AS code_hash_hex,
-                        representative,
-                        new_email::text AS new_email,
-                        created_by_type::text AS created_by_type,
-                        created_by,
-                        superseded_at
-                    FROM codes
-                    WHERE id = ?
-                    """.trimIndent(),
-                    replacementCodeId,
-                )
-            assertEquals("email_change", replacement["kind"])
-            assertEquals("22".repeat(32), replacement["code_hash_hex"])
-            assertEquals(fixture.representativeId, replacement["representative"])
-            assertEquals("replacement@example.com", replacement["new_email"])
-            assertEquals("representative", replacement["created_by_type"])
-            assertEquals(fixture.representativeId, replacement["created_by"])
-            assertEquals(
-                replacementCreatedAt,
-                jdbcTemplate.queryForObject(
-                    "SELECT created_at FROM codes WHERE id = ?",
-                    OffsetDateTime::class.java,
-                    replacementCodeId,
-                ),
-            )
-            assertEquals(
-                replacementCreatedAt.plusDays(2),
-                jdbcTemplate.queryForObject(
-                    "SELECT expires_at FROM codes WHERE id = ?",
-                    OffsetDateTime::class.java,
-                    replacementCodeId,
-                ),
-            )
-            assertNull(replacement["superseded_at"])
         }
 
         @Test
@@ -528,18 +367,6 @@ class JdbcValidationCodeRepositoryTest
                     NewRegistrationValidationCode(
                         id = UUID.randomUUID(),
                         representativeInternalId = UUID.randomUUID(),
-                        codeHashHex = "ab".repeat(32),
-                        createdAt = createdAt.toInstant(),
-                        expiresAt = createdAt.plusDays(2).toInstant(),
-                    ),
-                )
-            }
-            assertFailsWith<IllegalTransactionStateException> {
-                repository.replaceEmailChange(
-                    NewEmailChangeValidationCode(
-                        id = UUID.randomUUID(),
-                        representativeInternalId = UUID.randomUUID(),
-                        newEmail = "new@example.com",
                         codeHashHex = "ab".repeat(32),
                         createdAt = createdAt.toInstant(),
                         expiresAt = createdAt.plusDays(2).toInstant(),

@@ -1,10 +1,5 @@
 package dev.grnet.wrpregistration.application.profile
 
-import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
-import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
-import dev.grnet.wrpregistration.application.code.PendingEmailChange
-import dev.grnet.wrpregistration.application.code.PendingValidationCode
-import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecord
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordPage
@@ -23,9 +18,7 @@ import dev.grnet.wrpregistration.domain.registration.ApplicationTransition
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.junit.jupiter.api.Test
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -43,14 +36,12 @@ class RepresentativeProfileServiceTest {
         val fixture =
             fixture(
                 representative = representative,
-                pendingEmail = "pending@example.com",
                 organization = null,
             )
 
         val profile = fixture.service.getProfile(keycloakId)
 
         assertEquals(representative, profile.representative)
-        assertEquals("pending@example.com", profile.pendingEmail)
         assertNull(profile.organization)
         assertEquals(emptyList(), profile.applications)
         assertEquals(emptyList(), profile.controlledRecords)
@@ -69,7 +60,6 @@ class RepresentativeProfileServiceTest {
         val fixture =
             fixture(
                 representative = representative,
-                pendingEmail = null,
                 organization = organization,
                 applicationPages =
                     listOf(
@@ -135,13 +125,11 @@ class RepresentativeProfileServiceTest {
             val fixture =
                 fixture(
                     representative = denied,
-                    pendingEmail = null,
                     organization = null,
                 )
             assertFailsWith<OrganizationReadAccessDenied> {
                 fixture.service.getProfile(keycloakId)
             }
-            assertEquals(0, fixture.codes.requests)
             assertEquals(0, fixture.applications.queries.size)
             assertEquals(0, fixture.records.queries.size)
         }
@@ -152,7 +140,6 @@ class RepresentativeProfileServiceTest {
         val fixture =
             fixture(
                 representative = null,
-                pendingEmail = null,
                 organization = null,
             )
 
@@ -160,20 +147,17 @@ class RepresentativeProfileServiceTest {
             fixture.service.getProfile(keycloakId)
         }
 
-        assertEquals(0, fixture.codes.requests)
         assertEquals(0, fixture.applications.queries.size)
         assertEquals(0, fixture.records.queries.size)
     }
 
     private fun fixture(
         representative: Representative?,
-        pendingEmail: String?,
         organization: Organization?,
         applicationPages: List<RegistrationApplicationPage> = emptyList(),
         recordPages: List<ControlledRegistrationRecordPage> = emptyList(),
     ): Fixture {
         val representatives = FakeRepresentativeRepository(representative)
-        val codes = FakeValidationCodeRepository(pendingEmail)
         val applications = FakeRegistrationApplicationQueryRepository(applicationPages)
         val records = FakeControlledRecordQueryRepository(recordPages)
 
@@ -181,13 +165,10 @@ class RepresentativeProfileServiceTest {
             service =
                 RepresentativeProfileService(
                     representativeRepository = representatives,
-                    validationCodeRepository = codes,
                     organizationRepository = FakeOrganizationRepository(organization),
                     applicationQueryRepository = applications,
                     controlledRecordQueryRepository = records,
-                    clock = Clock.fixed(now, ZoneOffset.UTC),
                 ),
-            codes = codes,
             applications = applications,
             records = records,
         )
@@ -242,7 +223,6 @@ class RepresentativeProfileServiceTest {
 
     private data class Fixture(
         val service: RepresentativeProfileService,
-        val codes: FakeValidationCodeRepository,
         val applications: FakeRegistrationApplicationQueryRepository,
         val records: FakeControlledRecordQueryRepository,
     )
@@ -262,36 +242,6 @@ private class FakeRepresentativeRepository(
     override fun findByInternalIdForUpdate(internalId: UUID): Representative? = error("Not used")
 
     override fun save(representative: Representative) = error("Not used")
-}
-
-private class FakeValidationCodeRepository(
-    private val pendingEmail: String?,
-) : ValidationCodeRepository {
-    var requests = 0
-
-    override fun createRegistration(code: NewRegistrationValidationCode) = error("Not used")
-
-    override fun replaceEmailChange(code: NewEmailChangeValidationCode) = error("Not used")
-
-    override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode) = error("Not used")
-
-    override fun findPendingEmailChange(
-        representativeInternalId: UUID,
-        queriedAt: Instant,
-    ): PendingEmailChange? {
-        requests += 1
-        return pendingEmail?.let(::PendingEmailChange)
-    }
-
-    override fun findValidForUpdate(
-        codeHashHex: String,
-        validatedAt: Instant,
-    ): PendingValidationCode? = error("Not used")
-
-    override fun markUsed(
-        codeId: UUID,
-        usedAt: Instant,
-    ): Boolean = error("Not used")
 }
 
 private class FakeOrganizationRepository(
