@@ -3,7 +3,6 @@ package dev.grnet.wrpregistration.presentation.profile
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfile
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfileService
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
-import dev.grnet.wrpregistration.application.representative.RepresentativeUpdateService
 import dev.grnet.wrpregistration.configuration.SecurityConfiguration
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import dev.grnet.wrpregistration.presentation.error.ApiExceptionHandler
@@ -22,7 +21,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.time.Instant
 import java.util.UUID
-import kotlin.test.assertEquals
 
 @WebMvcTest(RepresentativeProfileController::class)
 @Import(
@@ -36,9 +34,6 @@ class RepresentativeProfileControllerTest
     ) {
         @MockitoBean
         lateinit var profileService: RepresentativeProfileService
-
-        @MockitoBean
-        lateinit var updateService: RepresentativeUpdateService
 
         @Test
         fun `returns authenticated representative profile`() {
@@ -57,7 +52,6 @@ class RepresentativeProfileControllerTest
                             updatedAt = NOW,
                             syncedAt = NOW,
                         ),
-                    pendingEmail = "new@example.com",
                     organization = null,
                     applications = emptyList(),
                     controlledRecords = emptyList(),
@@ -72,7 +66,7 @@ class RepresentativeProfileControllerTest
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.representative.id").value(representativeId.toString()))
                 .andExpect(jsonPath("$.representative.email").value("maria@example.com"))
-                .andExpect(jsonPath("$.representative.pendingEmail").value("new@example.com"))
+                .andExpect(jsonPath("$.representative.pendingEmail").doesNotExist())
                 .andExpect(jsonPath("$.organization").doesNotExist())
                 .andExpect(jsonPath("$.applications").isEmpty)
                 .andExpect(jsonPath("$.controlledRecords").isEmpty)
@@ -106,58 +100,6 @@ class RepresentativeProfileControllerTest
                 )
         }
 
-        @Test
-        fun `updates authenticated representative through merge patch`() {
-            val profile = profile()
-            Mockito.`when`(profileService.getProfile(keycloakId)).thenReturn(profile)
-
-            mockMvc
-                .perform(
-                    org.springframework.test.web.servlet.request
-                        .MockMvcRequestBuilders
-                        .patch("/api/v1/me")
-                        .contentType("application/merge-patch+json")
-                        .content("{\"firstName\":\"Maria Updated\"}")
-                        .with(jwt().jwt { it.subject(keycloakId.toString()) }),
-                ).andExpect(status().isOk)
-                .andExpect(jsonPath("$.firstName").value("Maria"))
-
-            val command =
-                Mockito
-                    .mockingDetails(updateService)
-                    .invocations
-                    .single()
-                    .arguments
-                    .single() as dev.grnet.wrpregistration.application.representative.UpdateRepresentativeCommand
-            assertEquals(keycloakId, command.representativeKeycloakId)
-            assertEquals(
-                dev.grnet.wrpregistration.application.representative
-                    .RepresentativeFieldUpdate
-                    .Set("Maria Updated"),
-                command.firstName,
-            )
-        }
-
-        @Test
-        fun `rejects empty representative merge patch before services`() {
-            mockMvc
-                .perform(
-                    org.springframework.test.web.servlet.request
-                        .MockMvcRequestBuilders
-                        .patch("/api/v1/me")
-                        .contentType("application/merge-patch+json")
-                        .content("{}")
-                        .with(jwt().jwt { it.subject(keycloakId.toString()) }),
-                ).andExpect(status().isBadRequest)
-                .andExpect(
-                    jsonPath("$.type").value(
-                        "urn:problem:invalid-representative-update",
-                    ),
-                )
-
-            Mockito.verifyNoInteractions(updateService, profileService)
-        }
-
         private fun profile(): RepresentativeProfile =
             RepresentativeProfile(
                 representative =
@@ -171,7 +113,6 @@ class RepresentativeProfileControllerTest
                         updatedAt = NOW,
                         syncedAt = NOW,
                     ),
-                pendingEmail = null,
                 organization = null,
                 applications = emptyList(),
                 controlledRecords = emptyList(),

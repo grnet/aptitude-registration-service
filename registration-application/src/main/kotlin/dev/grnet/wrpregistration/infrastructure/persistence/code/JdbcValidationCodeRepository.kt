@@ -1,9 +1,7 @@
 package dev.grnet.wrpregistration.infrastructure.persistence.code
 
-import dev.grnet.wrpregistration.application.code.NewEmailChangeValidationCode
 import dev.grnet.wrpregistration.application.code.NewInvitationValidationCode
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
-import dev.grnet.wrpregistration.application.code.PendingEmailChange
 import dev.grnet.wrpregistration.application.code.PendingValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeKind
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
@@ -82,72 +80,6 @@ class JdbcValidationCodeRepository(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun replaceEmailChange(code: NewEmailChangeValidationCode) {
-        jdbcClient
-            .sql(
-                """
-                UPDATE codes
-                SET superseded_at = :createdAt
-                WHERE representative = :representativeInternalId
-                  AND kind = CAST('email_change' AS code_kind)
-                  AND used_at IS NULL
-                  AND superseded_at IS NULL
-                """.trimIndent(),
-            ).param(
-                "representativeInternalId",
-                code.representativeInternalId,
-            ).param(
-                "createdAt",
-                code.createdAt.atOffset(ZoneOffset.UTC),
-            ).update()
-
-        val insertedRows =
-            jdbcClient
-                .sql(
-                    """
-                    INSERT INTO codes (
-                        id,
-                        kind,
-                        code_hash,
-                        representative,
-                        new_email,
-                        created_by_type,
-                        created_by,
-                        created_at,
-                        expires_at
-                    )
-                    VALUES (
-                        :id,
-                        CAST('email_change' AS code_kind),
-                        decode(:codeHashHex, 'hex'),
-                        :representativeInternalId,
-                        :newEmail,
-                        CAST('representative' AS actor_type),
-                        :representativeInternalId,
-                        :createdAt,
-                        :expiresAt
-                    )
-                    """.trimIndent(),
-                ).param("id", code.id)
-                .param("codeHashHex", code.codeHashHex)
-                .param(
-                    "representativeInternalId",
-                    code.representativeInternalId,
-                ).param("newEmail", code.newEmail)
-                .param(
-                    "createdAt",
-                    code.createdAt.atOffset(ZoneOffset.UTC),
-                ).param(
-                    "expiresAt",
-                    code.expiresAt.atOffset(ZoneOffset.UTC),
-                ).update()
-
-        check(insertedRows == 1) {
-            "Expected to create one email-change code, but created $insertedRows"
-        }
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
     override fun createInvitation(code: NewInvitationValidationCode) {
         val insertedRows =
             jdbcClient
@@ -196,41 +128,6 @@ class JdbcValidationCodeRepository(
         }
     }
 
-    override fun findPendingEmailChange(
-        representativeInternalId: UUID,
-        queriedAt: java.time.Instant,
-    ): PendingEmailChange? =
-        jdbcClient
-            .sql(
-                """
-                SELECT new_email
-                FROM codes
-                WHERE kind = CAST('email_change' AS code_kind)
-                  AND representative = :representativeInternalId
-                  AND used_at IS NULL
-                  AND superseded_at IS NULL
-                  AND expires_at > :queriedAt
-                ORDER BY created_at DESC
-                LIMIT 1
-                """.trimIndent(),
-            ).param(
-                "representativeInternalId",
-                representativeInternalId,
-            ).param(
-                "queriedAt",
-                queriedAt.atOffset(ZoneOffset.UTC),
-            ).query { resultSet, _ ->
-                PendingEmailChange(
-                    email =
-                        checkNotNull(
-                            resultSet.getString("new_email"),
-                        ) {
-                            "Pending email-change code has no new email"
-                        },
-                )
-            }.optional()
-            .orElse(null)
-
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findValidForUpdate(
         codeHashHex: String,
@@ -249,6 +146,7 @@ class JdbcValidationCodeRepository(
                     expires_at
                 FROM codes
                 WHERE code_hash = decode(:codeHashHex, 'hex')
+                  AND kind <> CAST('email_change' AS code_kind)
                   AND used_at IS NULL
                   AND superseded_at IS NULL
                   AND expires_at > :validatedAt

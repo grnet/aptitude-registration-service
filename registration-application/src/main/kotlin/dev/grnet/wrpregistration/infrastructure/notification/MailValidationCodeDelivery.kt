@@ -26,18 +26,6 @@ class MailValidationCodeDelivery(
         )
     }
 
-    override fun sendEmailChangeCode(
-        email: String,
-        rawCode: String,
-    ) {
-        sendCode(
-            email = email,
-            rawCode = rawCode,
-            subject = EMAIL_CHANGE_SUBJECT,
-            purpose = "validate your new email address",
-        )
-    }
-
     override fun sendInvitationCode(
         email: String,
         rawCode: String,
@@ -84,8 +72,6 @@ class MailValidationCodeDelivery(
     private companion object {
         const val REGISTRATION_SUBJECT =
             "Validate your WRP registration"
-        const val EMAIL_CHANGE_SUBJECT =
-            "Validate your new WRP email address"
         const val INVITATION_SUBJECT =
             "Accept your WRP Organization invitation"
     }

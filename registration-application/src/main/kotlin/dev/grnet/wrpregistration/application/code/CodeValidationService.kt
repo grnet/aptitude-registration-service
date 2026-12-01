@@ -37,7 +37,7 @@ class CodeValidationService(
     private val organizationRepository: OrganizationRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-    /** Validates and consumes a registration, email-change, or invitation code. */
+    /** Validates and consumes a registration or invitation code. */
     fun validate(command: ValidateCodeCommand): CodeValidationResult {
         if (command.code.isBlank()) {
             throw InvalidValidationCode()
@@ -100,13 +100,6 @@ class CodeValidationService(
                     validatedAt = validatedAt,
                 )
 
-            ValidationCodeKind.EMAIL_CHANGE ->
-                applyEmailChangeCode(
-                    code = code,
-                    representative = representative,
-                    validatedAt = validatedAt,
-                )
-
             ValidationCodeKind.INVITATION ->
                 applyInvitationCode(
                     code = code,
@@ -130,33 +123,6 @@ class CodeValidationService(
 
         return CodeValidationResult(
             kind = ValidationCodeKind.REGISTRATION,
-        )
-    }
-
-    private fun applyEmailChangeCode(
-        code: PendingValidationCode,
-        representative: Representative,
-        validatedAt: Instant,
-    ): CodeValidationResult {
-        val newEmail =
-            checkNotNull(code.newEmail) {
-                "Email-change code does not contain a new email"
-            }
-
-        representativeIdentityProvider.changeVerifiedEmail(
-            representativeKeycloakId = representative.keycloakID,
-            newEmail = newEmail,
-        )
-
-        representativeRepository.save(
-            representative.changeEmail(
-                newEmail = newEmail,
-                changedAt = validatedAt,
-            ),
-        )
-
-        return CodeValidationResult(
-            kind = ValidationCodeKind.EMAIL_CHANGE,
         )
     }
 

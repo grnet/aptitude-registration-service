@@ -6,11 +6,6 @@ interface ValidationCodeDelivery {
         rawCode: String,
     )
 
-    fun sendEmailChangeCode(
-        email: String,
-        rawCode: String,
-    )
-
     fun sendInvitationCode(
         email: String,
         rawCode: String,

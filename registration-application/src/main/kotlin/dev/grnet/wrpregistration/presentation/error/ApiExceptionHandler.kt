@@ -14,13 +14,11 @@ import dev.grnet.wrpregistration.application.registration.RegistrationApplicatio
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationNotFound
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationNotPending
 import dev.grnet.wrpregistration.application.registration.RegistrationRecordAlreadyPublished
-import dev.grnet.wrpregistration.application.representative.InvalidRepresentativeUpdate
 import dev.grnet.wrpregistration.application.representative.OrganizationReadAccessDenied
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import dev.grnet.wrpregistration.presentation.organization.InvalidOrganizationPatch
-import dev.grnet.wrpregistration.presentation.profile.InvalidRepresentativePatch
 import dev.grnet.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
 import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
@@ -32,20 +30,6 @@ import java.net.URI
 
 @RestControllerAdvice
 class ApiExceptionHandler {
-    @ExceptionHandler(
-        InvalidRepresentativePatch::class,
-        InvalidRepresentativeUpdate::class,
-    )
-    fun handleInvalidRepresentativeUpdate(exception: RuntimeException): ProblemDetail =
-        createProblem(
-            status = HttpStatus.BAD_REQUEST,
-            typeUri = "urn:problem:invalid-representative-update",
-            title = "Invalid representative update",
-            detail =
-                exception.message
-                    ?: "The representative update is invalid.",
-        )
-
     @ExceptionHandler(RepresentativeEmailAlreadyExists::class)
     fun handleRepresentativeEmailAlreadyExists(exception: RepresentativeEmailAlreadyExists): ProblemDetail =
         createProblem(
