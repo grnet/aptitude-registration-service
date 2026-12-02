@@ -1,5 +1,6 @@
 package dev.grnet.wrpregistration.application.code
 
+import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
@@ -14,8 +15,9 @@ data class ValidateCodeCommand(
     val code: String,
 )
 
+/** The public ID of the Organization the User has joined. */
 data class CodeValidationResult(
-    val kind: ValidationCodeKind,
+    val organizationId: String,
 )
 
 @Transactional
@@ -23,6 +25,7 @@ class CodeValidationService(
     private val validationCodeRepository: ValidationCodeRepository,
     private val representativeRepository: RepresentativeRepository,
     private val representativeIdentityProvider: RepresentativeIdentityProvider,
+    private val organizationRepository: OrganizationRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /** Validates and consumes a registration code. */
@@ -102,8 +105,17 @@ class CodeValidationService(
             representative.verifyEmail(validatedAt),
         )
 
+        val organizationInternalId =
+            checkNotNull(representative.orgInternalId) {
+                "Registered Representative has no Organization"
+            }
+        val organization =
+            checkNotNull(organizationRepository.findByInternalId(organizationInternalId)) {
+                "Representative references missing Organization"
+            }
+
         return CodeValidationResult(
-            kind = ValidationCodeKind.REGISTRATION,
+            organizationId = organization.organizationId,
         )
     }
 
