@@ -1,5 +1,10 @@
 package dev.grnet.wrpregistration.application.registration
 
+import dev.grnet.wrpregistration.application.audit.AuditEntry
+import dev.grnet.wrpregistration.application.audit.AuditEvent
+import dev.grnet.wrpregistration.application.audit.EventActor
+import dev.grnet.wrpregistration.application.audit.EventJournal
+import dev.grnet.wrpregistration.application.audit.EventNotification
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
@@ -17,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RegistrationApplicationServiceTest {
     private val now =
@@ -49,6 +55,8 @@ class RegistrationApplicationServiceTest {
         UUID.fromString(
             "37641dd0-83b0-4aa0-878f-9cafcb558791",
         )
+
+    private val journal = FakeEventJournal()
 
     @Test
     fun `withdraws pending application`() {
@@ -101,6 +109,38 @@ class RegistrationApplicationServiceTest {
                 representativeInternalId,
             ),
             appliedChange.transition.actor,
+        )
+    }
+
+    @Test
+    fun `withdrawal is recorded and emailed to all members of the organization`() {
+        val service =
+            service(
+                FakeRegistrationApplicationRepository(application = application()),
+                FakeRepresentativeRepository(representative(organizationInternalId)),
+            )
+
+        service.withdraw(command())
+
+        val (event, notification) = journal.recorded.single()
+        assertEquals(
+            AuditEvent(
+                action = "application.withdrawn",
+                at = now,
+                actor = EventActor.Member(representativeInternalId),
+                organizationId = organizationInternalId,
+                representative = representativeInternalId,
+                application = applicationId,
+            ),
+            event,
+        )
+        val email = assertNotNull(notification)
+        assertNull(email.onlyRecipient)
+        assertNull(email.excludeRecipient)
+        assertEquals("Application withdrawn for WRP wrp-acme", email.subject)
+        assertEquals(
+            "Maria Example (representative@example.com) withdrew the pending application to register the WRP wrp-acme.",
+            email.body,
         )
     }
 
@@ -225,6 +265,7 @@ class RegistrationApplicationServiceTest {
         }
 
         assertNotNull(applicationRepository.appliedChange)
+        assertTrue(journal.recorded.isEmpty())
     }
 
     @Test
@@ -498,6 +539,27 @@ class RegistrationApplicationServiceTest {
             listOf(persisted.stateChange.transition),
             result.history,
         )
+
+        val (event, notification) = journal.recorded.single()
+        assertEquals(
+            AuditEvent(
+                action = "application.submitted",
+                at = now,
+                actor = EventActor.Member(representativeInternalId),
+                organizationId = organizationInternalId,
+                representative = representativeInternalId,
+                application = applicationId,
+            ),
+            event,
+        )
+        val email = assertNotNull(notification)
+        assertNull(email.onlyRecipient)
+        assertNull(email.excludeRecipient)
+        assertEquals("New application for WRP wrp-acme", email.subject)
+        assertEquals(
+            "Maria Example (representative@example.com) applied to register the WRP wrp-acme. The application is pending.",
+            email.body,
+        )
     }
 
     @Test
@@ -535,6 +597,13 @@ class RegistrationApplicationServiceTest {
             )
         assertEquals(recordId, persisted.targetRecordId)
         assertEquals(submissionData().canonicalJson, persisted.canonicalDataJson)
+        assertEquals(
+            "Maria Example (representative@example.com) applied to edit the WRP wrp-acme. The application is pending.",
+            journal.recorded
+                .single()
+                .second
+                ?.body,
+        )
     }
 
     @Test
@@ -569,6 +638,13 @@ class RegistrationApplicationServiceTest {
             )
         assertEquals(recordId, persisted.targetRecordId)
         assertNull(persisted.canonicalDataJson)
+        assertEquals(
+            "Maria Example (representative@example.com) applied to revoke the WRP wrp-acme. The application is pending.",
+            journal.recorded
+                .single()
+                .second
+                ?.body,
+        )
     }
 
     @Test
@@ -597,6 +673,7 @@ class RegistrationApplicationServiceTest {
         }
 
         assertNull(applicationRepository.createdApplication)
+        assertTrue(journal.recorded.isEmpty())
     }
 
     @Test
@@ -703,6 +780,7 @@ class RegistrationApplicationServiceTest {
         representativeRepository = representativeRepository,
         publishedRegistrationRecordRepository =
         publishedRecordRepository,
+        eventJournal = journal,
         clock = clock,
         idGenerator = { applicationId },
     )
@@ -880,4 +958,22 @@ private class FakeRepresentativeRepository(
     override fun findByInternalIdForUpdate(internalId: UUID): Representative? = representative?.takeIf { it.internalID == internalId }
 
     override fun save(representative: Representative) = Unit
+}
+
+private class FakeEventJournal : EventJournal {
+    val recorded = mutableListOf<Pair<AuditEvent, EventNotification?>>()
+
+    override fun record(
+        event: AuditEvent,
+        notification: EventNotification?,
+    ): Long {
+        recorded += event to notification
+        return recorded.size.toLong()
+    }
+
+    override fun list(
+        organizationId: UUID?,
+        beforeId: Long?,
+        limit: Int,
+    ): List<AuditEntry> = error("Not used by registration applications")
 }
