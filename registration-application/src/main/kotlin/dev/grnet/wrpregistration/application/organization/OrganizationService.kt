@@ -41,6 +41,7 @@ class OrganizationService(
     private fun loadOrganizationDetails(organization: Organization): OrganizationDetails =
         OrganizationDetails(
             organization = organization,
+            emailDomains = organizationRepository.findEmailDomains(organization.internalId),
             members = representativeRepository.findRepresentativesByOrganizationId(orgInternalId = organization.internalId),
         )
 }

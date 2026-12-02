@@ -51,6 +51,7 @@ class OrganizationControllerTest
             val details =
                 OrganizationDetails(
                     organization = organization,
+                    emailDomains = listOf("acme.example", "acme.gr"),
                     members = listOf(representative),
                 )
 
@@ -74,16 +75,11 @@ class OrganizationControllerTest
                     content().contentType(MediaType.APPLICATION_JSON),
                 ).andExpect(jsonPath("$.id").value("org-acme"))
                 .andExpect(jsonPath("$.name").value("ACME Greece"))
-                .andExpect(
-                    jsonPath("$.legalName")
-                        .value("ACME Greece S.A."),
-                ).andExpect(
-                    jsonPath("$.address.street")
-                        .value("Example Street 10"),
-                ).andExpect(
-                    jsonPath("$.contactEmail")
-                        .value("contact@example.com"),
-                ).andExpect(jsonPath("$.members.length()").value(1))
+                .andExpect(jsonPath("$.emailDomains[0]").value("acme.example"))
+                .andExpect(jsonPath("$.emailDomains[1]").value("acme.gr"))
+                .andExpect(jsonPath("$.legalName").doesNotExist())
+                .andExpect(jsonPath("$.address").doesNotExist())
+                .andExpect(jsonPath("$.members.length()").value(1))
                 .andExpect(
                     jsonPath("$.members[0].id")
                         .value(representative.internalID.toString()),

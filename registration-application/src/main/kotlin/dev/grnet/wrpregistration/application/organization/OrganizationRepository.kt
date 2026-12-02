@@ -10,6 +10,9 @@ interface OrganizationRepository {
     /** Loads an Organization by its database identifier. */
     fun findByInternalId(internalId: UUID): Organization?
 
+    /** Returns the email domains of an Organization, sorted. */
+    fun findEmailDomains(internalId: UUID): List<String>
+
     /** Inserts or updates an Organization aggregate. */
     fun save(organization: Organization)
 }
