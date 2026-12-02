@@ -17,19 +17,22 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 
-data class RepresentativeResponse(
+/** The logged-in User. Name and email come from the authentication service. */
+data class UserResponse(
     val id: UUID,
     val email: String,
     val firstName: String,
     val lastName: String,
+    val organizationId: String?,
 ) {
     companion object {
-        fun from(profile: RepresentativeProfile): RepresentativeResponse =
-            RepresentativeResponse(
+        fun from(profile: RepresentativeProfile): UserResponse =
+            UserResponse(
                 id = profile.representative.internalID,
                 email = profile.representative.email,
                 firstName = profile.representative.firstName,
                 lastName = profile.representative.lastName,
+                organizationId = profile.organization?.organizationId,
             )
     }
 }
@@ -40,7 +43,7 @@ data class TrustListEntryResponse(
 )
 
 data class RepresentativeProfileResponse(
-    val representative: RepresentativeResponse,
+    val user: UserResponse,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val organization: OrganizationResponse?,
     val applications: List<RegistrationApplicationResponse>,
@@ -54,13 +57,13 @@ data class RepresentativeProfileResponse(
             jsonMapper: JsonMapper,
         ): RepresentativeProfileResponse =
             RepresentativeProfileResponse(
-                representative = RepresentativeResponse.from(profile),
+                user = UserResponse.from(profile),
                 walletRelyingParties = entries(profile.trustListEntries, TrustListKind.WRP),
                 walletProviders = entries(profile.trustListEntries, TrustListKind.WP),
                 organization =
-                    profile.organization?.let(
-                        OrganizationResponse::from,
-                    ),
+                    profile.organization?.let {
+                        OrganizationResponse.from(it, profile.organizationEmailDomains)
+                    },
                 applications =
                     profile.applications.map(
                         RegistrationApplicationResponse::from,
