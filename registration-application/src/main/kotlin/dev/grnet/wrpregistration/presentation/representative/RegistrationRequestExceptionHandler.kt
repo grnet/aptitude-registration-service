@@ -1,6 +1,7 @@
 package dev.grnet.wrpregistration.presentation.representative
 
 import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationUnavailable
+import dev.grnet.wrpregistration.presentation.code.CodeValidationController
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
@@ -14,17 +15,17 @@ import tools.jackson.databind.exc.MismatchedInputException
 import java.net.URI
 
 /**
- * Turns invalid registration requests into `400` problem responses.
+ * Turns invalid requests to the public registration endpoints
+ * (`POST /users`, `POST /codes/validate`) into `400` problem responses.
  *
  * Without these handlers Spring reports the error through the `/error`
  * dispatch. That path requires authentication, so the anonymous caller
- * of the public registration endpoint received `401` with an empty body
- * instead of `400`.
+ * received `401` with an empty body instead of `400`.
  *
  * The detail never echoes submitted values (the body contains a password).
  */
 @RestControllerAdvice(
-    assignableTypes = [RepresentativeRegistrationController::class],
+    assignableTypes = [RepresentativeRegistrationController::class, CodeValidationController::class],
 )
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class RegistrationRequestExceptionHandler {
