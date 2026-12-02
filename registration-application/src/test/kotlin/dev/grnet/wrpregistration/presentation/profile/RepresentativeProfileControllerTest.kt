@@ -4,6 +4,7 @@ import dev.grnet.wrpregistration.application.profile.RepresentativeProfile
 import dev.grnet.wrpregistration.application.profile.RepresentativeProfileService
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.configuration.SecurityConfiguration
+import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import dev.grnet.wrpregistration.presentation.error.ApiExceptionHandler
 import org.junit.jupiter.api.Test
@@ -64,12 +65,47 @@ class RepresentativeProfileControllerTest
                         .with(jwt().jwt { it.subject(keycloakId.toString()) }),
                 ).andExpect(status().isOk)
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.representative.id").value(representativeId.toString()))
-                .andExpect(jsonPath("$.representative.email").value("maria@example.com"))
-                .andExpect(jsonPath("$.representative.pendingEmail").doesNotExist())
+                .andExpect(jsonPath("$.user.id").value(representativeId.toString()))
+                .andExpect(jsonPath("$.user.email").value("maria@example.com"))
+                .andExpect(jsonPath("$.user.pendingEmail").doesNotExist())
+                .andExpect(jsonPath("$.representative").doesNotExist())
                 .andExpect(jsonPath("$.organization").doesNotExist())
                 .andExpect(jsonPath("$.applications").isEmpty)
                 .andExpect(jsonPath("$.controlledRecords").isEmpty)
+        }
+
+        @Test
+        fun `profile has the User with their Organization ID and the listed Organization`() {
+            val keycloakId = UUID.randomUUID()
+            val organization =
+                Organization(
+                    internalId = UUID.randomUUID(),
+                    organizationId = "org-acme",
+                    name = "ACME Greece",
+                    legalName = "ACME Greece S.A.",
+                    createdAt = NOW,
+                    updatedAt = NOW,
+                )
+            Mockito.`when`(profileService.getProfile(keycloakId)).thenReturn(
+                profile().copy(
+                    organization = organization,
+                    organizationEmailDomains = listOf("acme.example"),
+                ),
+            )
+
+            mockMvc
+                .perform(
+                    get("/api/v1/me")
+                        .with(jwt().jwt { it.subject(keycloakId.toString()) }),
+                ).andExpect(status().isOk)
+                .andExpect(jsonPath("$.user.id").value(representativeId.toString()))
+                .andExpect(jsonPath("$.user.firstName").value("Maria"))
+                .andExpect(jsonPath("$.user.lastName").value("Example"))
+                .andExpect(jsonPath("$.user.organizationId").value("org-acme"))
+                .andExpect(jsonPath("$.organization.id").value("org-acme"))
+                .andExpect(jsonPath("$.organization.name").value("ACME Greece"))
+                .andExpect(jsonPath("$.organization.emailDomains[0]").value("acme.example"))
+                .andExpect(jsonPath("$.organization.legalName").doesNotExist())
         }
 
         @Test

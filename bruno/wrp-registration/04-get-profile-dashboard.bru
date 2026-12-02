@@ -20,6 +20,8 @@ tests {
     expect(res.getStatus()).to.equal(200);
     expect(body.organization).to.not.equal(null);
     expect(body.organization.id).to.equal(bru.getEnvVar("expectedOrganizationId"));
+    expect(body.user.email).to.equal(bru.getVar("email"));
+    expect(body.user.organizationId).to.equal(bru.getEnvVar("expectedOrganizationId"));
     expect(body.applications).to.be.an("array");
     expect(body.controlledRecords).to.be.an("array");
   });

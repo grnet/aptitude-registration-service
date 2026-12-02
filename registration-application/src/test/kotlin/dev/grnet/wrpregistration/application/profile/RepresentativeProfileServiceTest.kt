@@ -96,6 +96,7 @@ class RepresentativeProfileServiceTest {
         val profile = fixture.service.getProfile(keycloakId)
 
         assertEquals(organization, profile.organization)
+        assertEquals(listOf("acme.example"), profile.organizationEmailDomains)
         assertEquals(listOf(firstApplication, secondApplication), profile.applications)
         assertEquals(listOf(firstRecord, secondRecord), profile.controlledRecords)
         assertEquals(

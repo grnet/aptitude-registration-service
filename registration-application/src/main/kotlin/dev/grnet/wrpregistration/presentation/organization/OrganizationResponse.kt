@@ -1,45 +1,22 @@
 package dev.grnet.wrpregistration.presentation.organization
 
 import dev.grnet.wrpregistration.domain.organization.Organization
-import dev.grnet.wrpregistration.domain.organization.PostalAddress
 
+/** An Organization participating in APTITUDE, as listed in the Organization list. */
 data class OrganizationResponse(
     val id: String,
     val name: String,
-    val legalName: String?,
-    val address: AddressResponse?,
-    val website: String?,
-    val contactEmail: String?,
+    val emailDomains: List<String>,
 ) {
     companion object {
-        fun from(organization: Organization): OrganizationResponse =
+        fun from(
+            organization: Organization,
+            emailDomains: List<String>,
+        ): OrganizationResponse =
             OrganizationResponse(
                 id = organization.organizationId,
                 name = organization.name,
-                legalName = organization.legalName,
-                address =
-                    organization.address?.let {
-                        AddressResponse.from(it)
-                    },
-                website = organization.website,
-                contactEmail = organization.contactEmail,
-            )
-    }
-}
-
-data class AddressResponse(
-    val street: String?,
-    val city: String?,
-    val postalCode: String?,
-    val country: String?,
-) {
-    companion object {
-        fun from(address: PostalAddress): AddressResponse =
-            AddressResponse(
-                street = address.street,
-                city = address.city,
-                postalCode = address.postalCode,
-                country = address.country,
+                emailDomains = emailDomains,
             )
     }
 }

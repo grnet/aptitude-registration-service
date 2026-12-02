@@ -18,6 +18,7 @@ import java.util.UUID
 data class RepresentativeProfile(
     val representative: Representative,
     val organization: Organization?,
+    val organizationEmailDomains: List<String> = emptyList(),
     val applications: List<RegistrationApplication>,
     val controlledRecords: List<ControlledRegistrationRecord>,
     val trustListEntries: List<TrustListEntry> = emptyList(),
@@ -58,6 +59,7 @@ class RepresentativeProfileService(
         return RepresentativeProfile(
             representative = representative,
             organization = organization,
+            organizationEmailDomains = organizationRepository.findEmailDomains(organizationInternalId),
             trustListEntries = trustListCatalog.findByOrganizationId(organization.organizationId),
             applications = findAllApplications(organizationInternalId),
             controlledRecords =
