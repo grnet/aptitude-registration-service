@@ -251,6 +251,8 @@ private class FakeOrganizationRepository(
 
     override fun findByInternalId(internalId: UUID): Organization? = organization
 
+    override fun findEmailDomains(internalId: UUID): List<String> = listOf("acme.example")
+
     override fun save(organization: Organization) = error("Not used")
 }
 

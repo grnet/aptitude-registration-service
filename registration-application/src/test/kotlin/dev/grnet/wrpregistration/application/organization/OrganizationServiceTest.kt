@@ -43,6 +43,7 @@ class OrganizationServiceTest {
             )
 
         assertSame(organization, result.organization)
+        assertEquals(listOf("acme.example"), result.emailDomains)
         assertEquals(
             listOf(representative),
             result.members,
@@ -127,6 +128,8 @@ private class FakeOrganizationRepository(
         organization?.takeIf {
             it.internalId == internalId
         }
+
+    override fun findEmailDomains(internalId: UUID): List<String> = listOf("acme.example")
 
     override fun save(organization: Organization): Unit = error("Not used")
 }

@@ -7,32 +7,17 @@ import java.util.UUID
 data class OrganizationDetailsResponse(
     val id: String,
     val name: String,
-    val legalName: String?,
-    val address: AddressResponse?,
-    val website: String?,
-    val contactEmail: String?,
+    val emailDomains: List<String>,
     val members: List<MemberResponse>,
 ) {
     companion object {
-        fun from(details: OrganizationDetails): OrganizationDetailsResponse {
-            val organization = details.organization
-
-            return OrganizationDetailsResponse(
-                id = organization.organizationId,
-                name = organization.name,
-                legalName = organization.legalName,
-                address =
-                    organization.address?.let {
-                        AddressResponse.from(it)
-                    },
-                website = organization.website,
-                contactEmail = organization.contactEmail,
-                members =
-                    details.members.map {
-                        MemberResponse.from(it)
-                    },
+        fun from(details: OrganizationDetails): OrganizationDetailsResponse =
+            OrganizationDetailsResponse(
+                id = details.organization.organizationId,
+                name = details.organization.name,
+                emailDomains = details.emailDomains,
+                members = details.members.map(MemberResponse::from),
             )
-        }
     }
 }
 
