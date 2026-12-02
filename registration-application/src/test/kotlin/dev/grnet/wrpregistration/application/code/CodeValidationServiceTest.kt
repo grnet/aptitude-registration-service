@@ -1,12 +1,9 @@
 package dev.grnet.wrpregistration.application.code
 
-import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
-import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.representatives.Representative
-import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -33,7 +30,6 @@ class CodeValidationServiceTest {
             )
 
         assertEquals(ValidationCodeKind.REGISTRATION, result.kind)
-        assertNull(result.organizationId)
         assertEquals(
             representative.keycloakID,
             fixture.identityProvider.verifiedKeycloakId,
@@ -75,44 +71,6 @@ class CodeValidationServiceTest {
         val saved = fixture.representativeRepository.savedRepresentative
         assertEquals(true, saved?.emailVerified)
         assertEquals(false, saved?.active)
-    }
-
-    @Test
-    fun `invitation joins organization and returns public organization ID`() {
-        val organization = organization()
-        val fixture =
-            fixture(
-                pendingCode =
-                    code(
-                        kind = ValidationCodeKind.INVITATION,
-                        organizationInternalId = organization.internalId,
-                    ),
-                organization = organization,
-            )
-
-        val result =
-            fixture.service.validate(
-                ValidateCodeCommand(RAW_CODE),
-            )
-
-        assertEquals(ValidationCodeKind.INVITATION, result.kind)
-        assertEquals(organization.organizationId, result.organizationId)
-        val saved = fixture.representativeRepository.savedRepresentative
-        assertEquals(organization.internalId, saved?.orgInternalId)
-        assertEquals(now, saved?.joinedAt)
-        assertEquals(now, saved?.updatedAt)
-        assertNull(fixture.identityProvider.verifiedKeycloakId)
-        assertEquals(
-            listOf(
-                "code.find",
-                "representative.find",
-                "organization.find",
-                "representative.save",
-                "code.markUsed",
-            ),
-            fixture.events,
-        )
-        assertCodeLookupAndConsumption(fixture)
     }
 
     @Test
@@ -160,42 +118,6 @@ class CodeValidationServiceTest {
     }
 
     @Test
-    fun `invitation fails when representative already belongs to organization`() {
-        val currentOrganizationId = UUID.randomUUID()
-        val alreadyJoined =
-            representative.joinOrganization(
-                orgInternalId = currentOrganizationId,
-                joinedAt = now.minusSeconds(60),
-            )
-        val invitedOrganization = organization()
-        val fixture =
-            fixture(
-                pendingCode =
-                    code(
-                        kind = ValidationCodeKind.INVITATION,
-                        organizationInternalId = invitedOrganization.internalId,
-                    ),
-                representative = alreadyJoined,
-                organization = invitedOrganization,
-            )
-
-        assertFailsWith<RepresentativeAlreadyToOrganization> {
-            fixture.service.validate(ValidateCodeCommand(RAW_CODE))
-        }
-
-        assertEquals(
-            listOf(
-                "code.find",
-                "representative.find",
-                "organization.find",
-            ),
-            fixture.events,
-        )
-        assertNull(fixture.representativeRepository.savedRepresentative)
-        assertNull(fixture.codeRepository.markedCodeId)
-    }
-
-    @Test
     fun `validation fails when locked code cannot be marked used`() {
         val fixture =
             fixture(
@@ -225,7 +147,6 @@ class CodeValidationServiceTest {
     private fun fixture(
         pendingCode: PendingValidationCode?,
         representative: Representative? = this.representative,
-        organization: Organization? = null,
         markUsedResult: Boolean = true,
     ): Fixture {
         val events = mutableListOf<String>()
@@ -241,18 +162,12 @@ class CodeValidationServiceTest {
                 events = events,
             )
         val identityProvider = FakeRepresentativeIdentityProvider(events)
-        val organizationRepository =
-            FakeOrganizationRepository(
-                organization = organization,
-                events = events,
-            )
         return Fixture(
             service =
                 CodeValidationService(
                     validationCodeRepository = codeRepository,
                     representativeRepository = representativeRepository,
                     representativeIdentityProvider = identityProvider,
-                    organizationRepository = organizationRepository,
                     clock = clock,
                 ),
             codeRepository = codeRepository,
@@ -262,17 +177,11 @@ class CodeValidationServiceTest {
         )
     }
 
-    private fun code(
-        kind: ValidationCodeKind,
-        newEmail: String? = null,
-        organizationInternalId: UUID? = null,
-    ): PendingValidationCode =
+    private fun code(kind: ValidationCodeKind): PendingValidationCode =
         PendingValidationCode(
             id = UUID.randomUUID(),
             kind = kind,
             representativeInternalId = representative.internalID,
-            newEmail = newEmail,
-            organizationInternalId = organizationInternalId,
             createdAt = now.minusSeconds(60),
             expiresAt = now.plusSeconds(60),
         )
@@ -287,15 +196,6 @@ class CodeValidationServiceTest {
             createdAt = now.minusSeconds(120),
             updatedAt = now.minusSeconds(120),
             syncedAt = now.minusSeconds(120),
-        )
-
-    private fun organization(): Organization =
-        Organization(
-            internalId = UUID.randomUUID(),
-            organizationId = "org-acme",
-            name = "ACME Greece",
-            createdAt = now.minusSeconds(120),
-            updatedAt = now.minusSeconds(120),
         )
 
     private data class Fixture(
@@ -328,9 +228,6 @@ private class FakeValidationCodeRepository(
         private set
 
     override fun createRegistration(code: NewRegistrationValidationCode): Unit = error("Not used by code validation")
-
-    override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
-        error("Not used by code validation")
 
     override fun findValidForUpdate(
         codeHashHex: String,
@@ -404,18 +301,4 @@ private class FakeRepresentativeIdentityProvider(
         verifiedKeycloakId = representativeKeycloakId
         verifiedAccountEnabled = accountEnabled
     }
-}
-
-private class FakeOrganizationRepository(
-    private val organization: Organization?,
-    private val events: MutableList<String>,
-) : OrganizationRepository {
-    override fun exists(orgId: String): Boolean = error("Not used by code validation")
-
-    override fun findByInternalId(internalId: UUID): Organization? {
-        events += "organization.find"
-        return organization?.takeIf { it.internalId == internalId }
-    }
-
-    override fun save(organization: Organization) = error("Not used by code validation")
 }

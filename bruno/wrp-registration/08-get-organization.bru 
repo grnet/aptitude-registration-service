@@ -18,9 +18,9 @@ tests {
   test("organization details include the authenticated representative", function () {
     const body = res.getBody();
     expect(res.getStatus()).to.equal(200);
-    expect(body.id).to.equal(bru.getVar("organizationId"));
-    expect(body.members).to.be.an("array").with.lengthOf(1);
-    expect(body.members[0].email).to.equal(bru.getVar("email"));
-    expect(body.members[0].active).to.equal(true);
+    expect(body.id).to.equal(bru.getEnvVar("expectedOrganizationId"));
+    const me = body.members.find((member) => member.email === bru.getVar("email"));
+    expect(me).to.not.equal(undefined);
+    expect(me.active).to.equal(true);
   });
 }

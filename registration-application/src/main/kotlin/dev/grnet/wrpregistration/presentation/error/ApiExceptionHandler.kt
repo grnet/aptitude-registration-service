@@ -1,11 +1,6 @@
 package dev.grnet.wrpregistration.presentation.error
 
 import dev.grnet.wrpregistration.application.code.InvalidValidationCode
-import dev.grnet.wrpregistration.application.invitation.InvitedRepresentativeAlreadyInOrganization
-import dev.grnet.wrpregistration.application.invitation.InvitedRepresentativeNotFound
-import dev.grnet.wrpregistration.application.invitation.InviterNotInOrganization
-import dev.grnet.wrpregistration.application.organization.InvalidOrganizationUpdate
-import dev.grnet.wrpregistration.application.organization.OrganizationAlreadyInUse
 import dev.grnet.wrpregistration.application.organization.RepresentativeNotInOrganization
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
 import dev.grnet.wrpregistration.application.registration.ApplicationAccessDenied
@@ -18,7 +13,6 @@ import dev.grnet.wrpregistration.application.representative.OrganizationReadAcce
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import dev.grnet.wrpregistration.application.representative.RepresentativeNotFound
 import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
-import dev.grnet.wrpregistration.presentation.organization.InvalidOrganizationPatch
 import dev.grnet.wrpregistration.presentation.record.InvalidControlledRegistrationRecordQuery
 import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationQuery
 import dev.grnet.wrpregistration.presentation.registration.InvalidRegistrationApplicationRequest
@@ -51,48 +45,6 @@ class ApiExceptionHandler {
             detail = "The authenticated representative is not registered.",
         )
 
-    @ExceptionHandler(InvitedRepresentativeNotFound::class)
-    fun handleInvitedRepresentativeNotFound(exception: InvitedRepresentativeNotFound): ProblemDetail =
-        createProblem(
-            status = HttpStatus.NOT_FOUND,
-            typeUri = "urn:problem:invited-representative-not-found",
-            title = "Invited representative was not found",
-            detail = "No registered Representative has this email address.",
-        )
-
-    @ExceptionHandler(
-        InvitedRepresentativeAlreadyInOrganization::class,
-    )
-    fun handleInvitationOrganizationConflict(exception: RuntimeException): ProblemDetail =
-        createProblem(
-            status = HttpStatus.CONFLICT,
-            typeUri = "urn:problem:representative-already-in-organization",
-            title = "Representative already belongs to an Organization",
-            detail =
-                exception.message
-                    ?: "The Organization invitation cannot be sent.",
-        )
-
-    @ExceptionHandler(InviterNotInOrganization::class)
-    fun handleInviterNotInOrganization(exception: InviterNotInOrganization): ProblemDetail =
-        createProblem(
-            status = HttpStatus.FORBIDDEN,
-            typeUri = "urn:problem:representative-not-in-organization",
-            title = "Representative does not belong to an Organization",
-            detail =
-                exception.message
-                    ?: "The authenticated representative has no Organization.",
-        )
-
-    @ExceptionHandler(OrganizationAlreadyInUse::class)
-    fun handleOrganizationAlreadyInUse(exception: OrganizationAlreadyInUse): ProblemDetail =
-        createProblem(
-            status = HttpStatus.CONFLICT,
-            typeUri = "urn:problem:organization-id-already-in-use",
-            title = "Organization ID is already in use",
-            detail = "Organization ID '${exception.orgId}' is already in use.",
-        )
-
     @ExceptionHandler(RepresentativeAlreadyToOrganization::class)
     fun handleRepresentativeAlreadyToOrganization(exception: RepresentativeAlreadyToOrganization): ProblemDetail =
         createProblem(
@@ -109,18 +61,6 @@ class ApiExceptionHandler {
             typeUri = "urn:problem:representative-not-in-organization",
             title = "Representative does not belong to an organization",
             detail = "The representative does not belong to an organization.",
-        )
-
-    @ExceptionHandler(InvalidOrganizationPatch::class)
-    fun handleInvalidOrganizationPatch(exception: InvalidOrganizationPatch): ProblemDetail =
-        createInvalidOrganizationPatchProblem(
-            reason = exception.reason,
-        )
-
-    @ExceptionHandler(InvalidOrganizationUpdate::class)
-    fun handleInvalidOrganizationUpdate(exception: InvalidOrganizationUpdate): ProblemDetail =
-        createInvalidOrganizationPatchProblem(
-            reason = exception.reason,
         )
 
     @ExceptionHandler(ApplicationAccessDenied::class)
@@ -262,14 +202,6 @@ class ApiExceptionHandler {
             type = URI.create(typeUri)
             this.title = title
         }
-
-    private fun createInvalidOrganizationPatchProblem(reason: String): ProblemDetail =
-        createProblem(
-            status = HttpStatus.BAD_REQUEST,
-            typeUri = "urn:problem:invalid-organization-patch",
-            title = "Invalid organization patch",
-            detail = reason,
-        )
 
     private fun createInvalidApplicationRequestProblem(reason: String): ProblemDetail =
         createProblem(

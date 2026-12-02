@@ -1,6 +1,5 @@
 package dev.grnet.wrpregistration.infrastructure.persistence.code
 
-import dev.grnet.wrpregistration.application.code.NewInvitationValidationCode
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.PendingValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeKind
@@ -80,55 +79,6 @@ class JdbcValidationCodeRepository(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun createInvitation(code: NewInvitationValidationCode) {
-        val insertedRows =
-            jdbcClient
-                .sql(
-                    """
-                    INSERT INTO codes (
-                        id,
-                        kind,
-                        code_hash,
-                        representative,
-                        organization,
-                        created_by_type,
-                        created_by,
-                        created_at,
-                        expires_at
-                    )
-                    VALUES (
-                        :id,
-                        CAST('invitation' AS code_kind),
-                        decode(:codeHashHex, 'hex'),
-                        :representativeInternalId,
-                        :organizationInternalId,
-                        CAST('representative' AS actor_type),
-                        :createdByRepresentativeInternalId,
-                        :createdAt,
-                        :expiresAt
-                    )
-                    """.trimIndent(),
-                ).param("id", code.id)
-                .param("codeHashHex", code.codeHashHex)
-                .param(
-                    "representativeInternalId",
-                    code.representativeInternalId,
-                ).param(
-                    "organizationInternalId",
-                    code.organizationInternalId,
-                ).param(
-                    "createdByRepresentativeInternalId",
-                    code.invitedByRepresentativeInternalId,
-                ).param("createdAt", code.createdAt.atOffset(ZoneOffset.UTC))
-                .param("expiresAt", code.expiresAt.atOffset(ZoneOffset.UTC))
-                .update()
-
-        check(insertedRows == 1) {
-            "Expected to create one invitation code, but created $insertedRows"
-        }
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
     override fun findValidForUpdate(
         codeHashHex: String,
         validatedAt: java.time.Instant,
@@ -140,13 +90,11 @@ class JdbcValidationCodeRepository(
                     id,
                     kind,
                     representative,
-                    new_email,
-                    organization,
                     created_at,
                     expires_at
                 FROM codes
                 WHERE code_hash = decode(:codeHashHex, 'hex')
-                  AND kind <> CAST('email_change' AS code_kind)
+                  AND kind = CAST('registration' AS code_kind)
                   AND used_at IS NULL
                   AND superseded_at IS NULL
                   AND expires_at > :validatedAt
@@ -196,12 +144,6 @@ class JdbcValidationCodeRepository(
             representativeInternalId =
                 resultSet.getObject(
                     "representative",
-                    UUID::class.java,
-                ),
-            newEmail = resultSet.getString("new_email"),
-            organizationInternalId =
-                resultSet.getObject(
-                    "organization",
                     UUID::class.java,
                 ),
             createdAt =
