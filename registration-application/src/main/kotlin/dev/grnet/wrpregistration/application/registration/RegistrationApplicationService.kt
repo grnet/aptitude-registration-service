@@ -1,5 +1,9 @@
 package dev.grnet.wrpregistration.application.registration
 
+import dev.grnet.wrpregistration.application.audit.AuditEvent
+import dev.grnet.wrpregistration.application.audit.EventActor
+import dev.grnet.wrpregistration.application.audit.EventJournal
+import dev.grnet.wrpregistration.application.audit.EventNotification
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
@@ -82,10 +86,14 @@ class RegistrationApplicationService(
     private val applicationQueryRepository: RegistrationApplicationQueryRepository,
     private val representativeRepository: RepresentativeRepository,
     private val publishedRegistrationRecordRepository: PublishedRegistrationRecordRepository,
+    private val eventJournal: EventJournal,
     private val clock: Clock = Clock.systemUTC(),
     private val idGenerator: () -> UUID = UUID::randomUUID,
 ) {
-    /** Withdraws a pending application owned by the Representative's Organization. */
+    /**
+     * Withdraws a pending application owned by the Representative's
+     * Organization. All members of the Organization are notified by email.
+     */
     fun withdraw(command: WithdrawRegistrationApplicationCommand): RegistrationApplication {
         val representative = findRepresentative(command.representativeKeycloakId)
 
@@ -103,10 +111,24 @@ class RegistrationApplicationService(
             throw RegistrationApplicationNotPending(applicationId = application.id)
         }
 
-        return applicationChange.application
+        val withdrawn = applicationChange.application
+        notifyOrganization(
+            application = withdrawn,
+            representative = representative,
+            action = "application.withdrawn",
+            subject = "Application withdrawn for WRP ${withdrawn.wrpId}",
+            body =
+                "${describe(representative)} withdrew the pending application to " +
+                    "${describe(withdrawn)}.",
+        )
+
+        return withdrawn
     }
 
-    /** Validates and stores a create, edit, or revoke application as pending. */
+    /**
+     * Validates and stores a create, edit, or revoke application as
+     * pending. All members of the Organization are notified by email.
+     */
     fun submit(command: SubmitRegistrationApplicationCommand): RegistrationApplicationDetails {
         val representative =
             findRepresentative(
@@ -139,6 +161,17 @@ class RegistrationApplicationService(
                 targetRecordId = submission.targetRecordId,
                 canonicalDataJson = submission.canonicalDataJson,
             ),
+        )
+
+        val submitted = stateChange.application
+        notifyOrganization(
+            application = submitted,
+            representative = representative,
+            action = "application.submitted",
+            subject = "New application for WRP ${submitted.wrpId}",
+            body =
+                "${describe(representative)} applied to ${describe(submitted)}. " +
+                    "The application is pending.",
         )
 
         return RegistrationApplicationDetails(
@@ -203,6 +236,37 @@ class RegistrationApplicationService(
             dataJson = dataJson,
         )
     }
+
+    /** Records the transition and emails all members of the Organization. */
+    private fun notifyOrganization(
+        application: RegistrationApplication,
+        representative: Representative,
+        action: String,
+        subject: String,
+        body: String,
+    ) {
+        eventJournal.record(
+            AuditEvent(
+                action = action,
+                at = application.updatedAt,
+                actor = EventActor.Member(representative.internalID),
+                organizationId = application.organizationInternalId,
+                representative = representative.internalID,
+                application = application.id,
+            ),
+            EventNotification(subject = subject, body = body),
+        )
+    }
+
+    private fun describe(representative: Representative): String =
+        "${representative.firstName} ${representative.lastName} (${representative.email})"
+
+    private fun describe(application: RegistrationApplication): String =
+        when (application.intent) {
+            ApplicationIntent.CREATE -> "register the WRP ${application.wrpId}"
+            ApplicationIntent.EDIT -> "edit the WRP ${application.wrpId}"
+            ApplicationIntent.REVOKE -> "revoke the WRP ${application.wrpId}"
+        }
 
     private fun findRepresentative(keycloakId: UUID): Representative =
         representativeRepository.findByKeycloakId(keycloakId) ?: throw ApplicationAccessDenied(keycloakId)
