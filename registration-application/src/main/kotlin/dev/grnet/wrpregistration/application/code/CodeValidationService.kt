@@ -1,6 +1,5 @@
 package dev.grnet.wrpregistration.application.code
 
-import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
@@ -17,27 +16,16 @@ data class ValidateCodeCommand(
 
 data class CodeValidationResult(
     val kind: ValidationCodeKind,
-    val organizationId: String? = null,
-) {
-    init {
-        require(
-            (kind == ValidationCodeKind.INVITATION) ==
-                (organizationId != null),
-        ) {
-            "Only invitation validation can return an Organization ID"
-        }
-    }
-}
+)
 
 @Transactional
 class CodeValidationService(
     private val validationCodeRepository: ValidationCodeRepository,
     private val representativeRepository: RepresentativeRepository,
     private val representativeIdentityProvider: RepresentativeIdentityProvider,
-    private val organizationRepository: OrganizationRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-    /** Validates and consumes a registration or invitation code. */
+    /** Validates and consumes a registration code. */
     fun validate(command: ValidateCodeCommand): CodeValidationResult {
         if (command.code.isBlank()) {
             throw InvalidValidationCode()
@@ -99,13 +87,6 @@ class CodeValidationService(
                     representative = representative,
                     validatedAt = validatedAt,
                 )
-
-            ValidationCodeKind.INVITATION ->
-                applyInvitationCode(
-                    code = code,
-                    representative = representative,
-                    validatedAt = validatedAt,
-                )
         }
 
     private fun applyRegistrationCode(
@@ -123,38 +104,6 @@ class CodeValidationService(
 
         return CodeValidationResult(
             kind = ValidationCodeKind.REGISTRATION,
-        )
-    }
-
-    private fun applyInvitationCode(
-        code: PendingValidationCode,
-        representative: Representative,
-        validatedAt: Instant,
-    ): CodeValidationResult {
-        val organizationInternalId =
-            checkNotNull(code.organizationInternalId) {
-                "Invitation code does not contain an Organization"
-            }
-
-        val organization =
-            checkNotNull(
-                organizationRepository.findByInternalId(
-                    organizationInternalId,
-                ),
-            ) {
-                "Invitation code references a missing Organization"
-            }
-
-        representativeRepository.save(
-            representative.joinOrganization(
-                orgInternalId = organizationInternalId,
-                joinedAt = validatedAt,
-            ),
-        )
-
-        return CodeValidationResult(
-            kind = ValidationCodeKind.INVITATION,
-            organizationId = organization.organizationId,
         )
     }
 

@@ -201,7 +201,7 @@ class JdbcValidationCodeRepositoryTest
         }
 
         @Test
-        fun `finds registration and invitation codes but no longer email-change codes`() {
+        fun `finds registration codes but no longer email-change or invitation codes`() {
             val fixture = insertFixture()
             val registrationId =
                 insertCode(
@@ -215,13 +215,12 @@ class JdbcValidationCodeRepositoryTest
                 hashHex = "02".repeat(32),
                 newEmail = "new@example.com",
             )
-            val invitationId =
-                insertCode(
-                    fixture = fixture,
-                    kind = "invitation",
-                    hashHex = "03".repeat(32),
-                    organizationId = fixture.organizationId,
-                )
+            insertCode(
+                fixture = fixture,
+                kind = "invitation",
+                hashHex = "03".repeat(32),
+                organizationId = fixture.organizationId,
+            )
 
             transactionTemplate.executeWithoutResult {
                 val registration =
@@ -237,27 +236,20 @@ class JdbcValidationCodeRepositoryTest
                         validatedAt.toInstant(),
                     )
                 val invitation =
-                    assertNotNull(
-                        repository.findValidForUpdate(
-                            "03".repeat(32),
-                            validatedAt.toInstant(),
-                        ),
+                    repository.findValidForUpdate(
+                        "03".repeat(32),
+                        validatedAt.toInstant(),
                     )
 
                 assertEquals(registrationId, registration.id)
                 assertEquals(ValidationCodeKind.REGISTRATION, registration.kind)
                 assertEquals(fixture.representativeId, registration.representativeInternalId)
-                assertNull(registration.newEmail)
-                assertNull(registration.organizationInternalId)
                 assertEquals(createdAt.toInstant(), registration.createdAt)
                 assertEquals(createdAt.plusDays(2).toInstant(), registration.expiresAt)
 
                 assertNull(emailChange, "email change was removed; its old codes are not valid")
 
-                assertEquals(invitationId, invitation.id)
-                assertEquals(ValidationCodeKind.INVITATION, invitation.kind)
-                assertNull(invitation.newEmail)
-                assertEquals(fixture.organizationId, invitation.organizationInternalId)
+                assertNull(invitation, "invitations were removed; their old codes are not valid")
             }
         }
 

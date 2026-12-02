@@ -6,7 +6,6 @@ import dev.grnet.wrpregistration.application.code.InvalidValidationCode
 import dev.grnet.wrpregistration.application.code.ValidateCodeCommand
 import dev.grnet.wrpregistration.application.code.ValidationCodeKind
 import dev.grnet.wrpregistration.configuration.SecurityConfiguration
-import dev.grnet.wrpregistration.domain.representatives.RepresentativeAlreadyToOrganization
 import dev.grnet.wrpregistration.presentation.error.ApiExceptionHandler
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -20,7 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import java.util.UUID
 
 @WebMvcTest(CodeValidationController::class)
 @Import(
@@ -49,28 +47,8 @@ class CodeValidationControllerTest
                 .andExpect(status().isOk)
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.kind").value("registration"))
-                .andExpect(jsonPath("$.organizationId").doesNotExist())
 
             verifyCommand("registration-code")
-        }
-
-        @Test
-        fun `invitation response contains public organization ID`() {
-            expectResult(
-                code = "invitation-code",
-                result =
-                    CodeValidationResult(
-                        kind = ValidationCodeKind.INVITATION,
-                        organizationId = "org-acme",
-                    ),
-            )
-
-            performValidation("invitation-code")
-                .andExpect(status().isOk)
-                .andExpect(jsonPath("$.kind").value("invitation"))
-                .andExpect(jsonPath("$.organizationId").value("org-acme"))
-
-            verifyCommand("invitation-code")
         }
 
         @Test
@@ -94,34 +72,6 @@ class CodeValidationControllerTest
                     jsonPath("$.detail").value(
                         "The validation code is invalid, expired, " +
                             "already used, or otherwise unavailable.",
-                    ),
-                )
-
-            Mockito.verify(codeValidationService).validate(command)
-        }
-
-        @Test
-        fun `invitation conflict returns conflict problem`() {
-            val command = ValidateCodeCommand("invitation-code")
-            Mockito
-                .`when`(
-                    codeValidationService.validate(command),
-                ).thenThrow(
-                    RepresentativeAlreadyToOrganization(UUID.randomUUID()),
-                )
-
-            performValidation("invitation-code")
-                .andExpect(status().isConflict)
-                .andExpect(
-                    content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
-                ).andExpect(jsonPath("$.status").value(409))
-                .andExpect(
-                    jsonPath("$.type").value(
-                        "urn:problem:representative-already-in-organization",
-                    ),
-                ).andExpect(
-                    jsonPath("$.title").value(
-                        "Representative already in an Organization",
                     ),
                 )
 

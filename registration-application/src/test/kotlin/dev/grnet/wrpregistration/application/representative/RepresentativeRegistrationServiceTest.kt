@@ -462,9 +462,6 @@ private class FakeValidationCodeRepository(
         created = code
     }
 
-    override fun createInvitation(code: dev.grnet.wrpregistration.application.code.NewInvitationValidationCode): Unit =
-        error("Not used by registration")
-
     override fun findValidForUpdate(
         codeHashHex: String,
         validatedAt: Instant,
@@ -492,9 +489,4 @@ private class FakeValidationCodeDelivery(
         this.email = email
         this.rawCode = rawCode
     }
-
-    override fun sendInvitationCode(
-        email: String,
-        rawCode: String,
-    ): Unit = error("Not used by registration")
 }
