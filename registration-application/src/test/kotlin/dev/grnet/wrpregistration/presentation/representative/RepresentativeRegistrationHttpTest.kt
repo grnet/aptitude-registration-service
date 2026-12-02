@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Calls the public registration endpoint through a real servlet
+ * Calls the public registration endpoints through a real servlet
  * container, without a token.
  *
  * MockMvc does not perform the servlet `/error` dispatch, so it cannot
@@ -91,12 +91,29 @@ class RepresentativeRegistrationHttpTest
             }
         }
 
-        private fun postRegistration(body: String): HttpResponse<String> {
+        @Test
+        fun `invalid anonymous code validation gets a 400 problem response`() {
+            val response = post("/api/v1/codes/validate", """{"code": """)
+
+            assertEquals(400, response.statusCode())
+            assertEquals(
+                "application/problem+json",
+                response.headers().firstValue("Content-Type").orElse(""),
+            )
+            assertTrue(response.body().contains("The request body is not valid JSON."))
+        }
+
+        private fun postRegistration(body: String): HttpResponse<String> = post("/api/v1/users", body)
+
+        private fun post(
+            path: String,
+            body: String,
+        ): HttpResponse<String> {
             val port = environment.getRequiredProperty("local.server.port")
             val request =
                 HttpRequest
                     .newBuilder()
-                    .uri(URI.create("http://localhost:$port/api/v1/users"))
+                    .uri(URI.create("http://localhost:$port$path"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build()
