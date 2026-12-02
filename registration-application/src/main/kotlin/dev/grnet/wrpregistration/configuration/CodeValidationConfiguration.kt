@@ -1,8 +1,10 @@
 package dev.grnet.wrpregistration.configuration
 
+import dev.grnet.wrpregistration.application.audit.EventJournal
 import dev.grnet.wrpregistration.application.code.CodeValidationService
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.application.organization.OrganizationRepository
+import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationResolver
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.infrastructure.identity.KeycloakAdminAccessTokenProvider
@@ -56,6 +58,8 @@ class CodeValidationConfiguration {
         representativeRepository: RepresentativeRepository,
         representativeIdentityProvider: RepresentativeIdentityProvider,
         organizationRepository: OrganizationRepository,
+        organizationResolver: RegistrationOrganizationResolver,
+        eventJournal: EventJournal,
     ): CodeValidationService =
         CodeValidationService(
             validationCodeRepository = validationCodeRepository,
@@ -63,5 +67,7 @@ class CodeValidationConfiguration {
             representativeIdentityProvider =
             representativeIdentityProvider,
             organizationRepository = organizationRepository,
+            organizationResolver = organizationResolver,
+            eventJournal = eventJournal,
         )
 }

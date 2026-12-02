@@ -191,7 +191,8 @@ On startup the application loads the participating Organization list from
 `src/main/resources/application.yaml` (`wrp.organizations`) through the
 source-independent `OrganizationListSource` port. Registration always checks
 the email domain against this list: an email whose domain is not listed gets
-`422`, and an accepted Representative joins the Organization of their domain.
+`422`. A Representative joins the Organization of their domain when they
+validate their registration code, and the other members get an email.
 The list applies in every profile. It currently contains:
 
 | Organization | Email domain |
