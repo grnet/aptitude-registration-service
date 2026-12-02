@@ -156,6 +156,22 @@ class JdbcOrganizationRepositoryTest
         }
 
         @Test
+        fun `findEmailDomains returns the domains of the organization sorted`() {
+            val organization = createOrganization()
+            repository.save(organization)
+            listOf("acme.gr", "acme.example").forEach { domain ->
+                jdbcTemplate.update(
+                    "INSERT INTO organization_domains (domain, organization) VALUES (?, ?)",
+                    domain,
+                    organization.internalId,
+                )
+            }
+
+            assertEquals(listOf("acme.example", "acme.gr"), repository.findEmailDomains(organization.internalId))
+            assertEquals(emptyList(), repository.findEmailDomains(UUID.randomUUID()))
+        }
+
+        @Test
         fun `save updates existing organization`() {
             val organization = createOrganization()
             repository.save(organization)

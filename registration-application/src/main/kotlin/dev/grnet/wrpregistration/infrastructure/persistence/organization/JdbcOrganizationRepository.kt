@@ -57,6 +57,19 @@ class JdbcOrganizationRepository(
             }.optional()
             .orElse(null)
 
+    override fun findEmailDomains(internalId: UUID): List<String> =
+        jdbcClient
+            .sql(
+                """
+                SELECT domain::text
+                FROM organization_domains
+                WHERE organization = :internalId
+                ORDER BY domain
+                """.trimIndent(),
+            ).param("internalId", internalId)
+            .query { resultSet, _ -> resultSet.getString(1) }
+            .list()
+
     override fun save(organization: Organization) {
         val affectedRows =
             jdbcClient
