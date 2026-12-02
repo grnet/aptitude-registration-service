@@ -19,3 +19,9 @@ body:json {
     "code": "{{registrationCode}}"
   }
 }
+tests {
+    test("registration is complete and returns the Organization", function () {
+        expect(res.getStatus()).to.equal(200);
+        expect(res.getBody().organizationId).to.equal(bru.getEnvVar("expectedOrganizationId"));
+    });
+}

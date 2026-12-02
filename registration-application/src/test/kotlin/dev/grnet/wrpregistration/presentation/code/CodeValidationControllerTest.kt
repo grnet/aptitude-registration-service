@@ -4,7 +4,6 @@ import dev.grnet.wrpregistration.application.code.CodeValidationResult
 import dev.grnet.wrpregistration.application.code.CodeValidationService
 import dev.grnet.wrpregistration.application.code.InvalidValidationCode
 import dev.grnet.wrpregistration.application.code.ValidateCodeCommand
-import dev.grnet.wrpregistration.application.code.ValidationCodeKind
 import dev.grnet.wrpregistration.configuration.SecurityConfiguration
 import dev.grnet.wrpregistration.presentation.error.ApiExceptionHandler
 import org.junit.jupiter.api.Test
@@ -39,14 +38,15 @@ class CodeValidationControllerTest
                 code = "registration-code",
                 result =
                     CodeValidationResult(
-                        kind = ValidationCodeKind.REGISTRATION,
+                        organizationId = "org-acme",
                     ),
             )
 
             performValidation("registration-code")
                 .andExpect(status().isOk)
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.kind").value("registration"))
+                .andExpect(jsonPath("$.organizationId").value("org-acme"))
+                .andExpect(jsonPath("$.kind").doesNotExist())
 
             verifyCommand("registration-code")
         }
