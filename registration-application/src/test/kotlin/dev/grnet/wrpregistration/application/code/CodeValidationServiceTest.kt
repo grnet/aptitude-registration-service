@@ -1,7 +1,14 @@
 package dev.grnet.wrpregistration.application.code
 
+import dev.grnet.wrpregistration.application.audit.AuditEntry
+import dev.grnet.wrpregistration.application.audit.AuditEvent
+import dev.grnet.wrpregistration.application.audit.EventActor
+import dev.grnet.wrpregistration.application.audit.EventJournal
+import dev.grnet.wrpregistration.application.audit.EventNotification
 import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
+import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationResolver
+import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationUnavailable
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
 import dev.grnet.wrpregistration.domain.organization.Organization
@@ -31,7 +38,7 @@ class CodeValidationServiceTest {
     private val representative = representative()
 
     @Test
-    fun `registration code verifies email and is consumed`() {
+    fun `registration code verifies email, joins the Organization and notifies the other members`() {
         val fixture = fixture(code(ValidationCodeKind.REGISTRATION))
 
         val result =
@@ -47,19 +54,77 @@ class CodeValidationServiceTest {
         assertEquals(true, fixture.identityProvider.verifiedAccountEnabled)
         val saved = fixture.representativeRepository.savedRepresentative
         assertEquals(true, saved?.emailVerified)
+        assertEquals(organization.internalId, saved?.orgInternalId)
+        assertEquals(now, saved?.joinedAt)
         assertEquals(now, saved?.updatedAt)
         assertEquals(now, saved?.syncedAt)
+        assertEquals("representative@example.com", fixture.resolvedEmail)
         assertEquals(
             listOf(
                 "code.find",
                 "representative.find",
+                "organization.resolve",
                 "identity.verify",
                 "representative.save",
+                "journal.record",
                 "code.markUsed",
             ),
             fixture.events,
         )
         assertCodeLookupAndConsumption(fixture)
+
+        val event = checkNotNull(fixture.journal.event)
+        assertEquals("organization.member_joined", event.action)
+        assertEquals(now, event.at)
+        assertEquals(EventActor.Member(representative.internalID), event.actor)
+        assertEquals(organization.internalId, event.organizationId)
+        assertEquals(representative.internalID, event.representative)
+        val notification = checkNotNull(fixture.journal.notification)
+        assertEquals(representative.internalID, notification.excludeRecipient)
+        assertNull(notification.onlyRecipient)
+        assertEquals("New member of ACME Greece", notification.subject)
+        assertEquals(
+            "Maria Example (representative@example.com) is now a member of ACME Greece in the WRP Register.",
+            notification.body,
+        )
+    }
+
+    @Test
+    fun `representative registered before this change keeps their Organization`() {
+        val joinedEarlier = now.minusSeconds(120)
+        val fixture =
+            fixture(
+                pendingCode = code(ValidationCodeKind.REGISTRATION),
+                representative = representative.copy(orgInternalId = organization.internalId, joinedAt = joinedEarlier),
+            )
+
+        val result = fixture.service.validate(ValidateCodeCommand(RAW_CODE))
+
+        assertEquals("org-acme", result.organizationId)
+        assertNull(fixture.resolvedEmail)
+        val saved = fixture.representativeRepository.savedRepresentative
+        assertEquals(organization.internalId, saved?.orgInternalId)
+        assertEquals(joinedEarlier, saved?.joinedAt)
+        assertEquals(organization.internalId, fixture.journal.event?.organizationId)
+    }
+
+    @Test
+    fun `unlisted email domain changes nothing and keeps the code`() {
+        val fixture =
+            fixture(
+                pendingCode = code(ValidationCodeKind.REGISTRATION),
+                organizationResolver = RegistrationOrganizationResolver { throw RegistrationOrganizationUnavailable() },
+            )
+
+        assertFailsWith<RegistrationOrganizationUnavailable> {
+            fixture.service.validate(ValidateCodeCommand(RAW_CODE))
+        }
+
+        assertEquals(listOf("code.find", "representative.find"), fixture.events)
+        assertNull(fixture.identityProvider.verifiedKeycloakId)
+        assertNull(fixture.representativeRepository.savedRepresentative)
+        assertNull(fixture.journal.event)
+        assertNull(fixture.codeRepository.markedCodeId)
     }
 
     @Test
@@ -158,8 +223,17 @@ class CodeValidationServiceTest {
         pendingCode: PendingValidationCode?,
         representative: Representative? = this.representative,
         markUsedResult: Boolean = true,
+        organizationResolver: RegistrationOrganizationResolver? = null,
     ): Fixture {
         val events = mutableListOf<String>()
+        var resolvedEmail: String? = null
+        val resolver =
+            organizationResolver ?: RegistrationOrganizationResolver { email ->
+                events += "organization.resolve"
+                resolvedEmail = email
+                organization.internalId
+            }
+        val journal = FakeEventJournal(events)
         val codeRepository =
             FakeValidationCodeRepository(
                 pendingCode = pendingCode,
@@ -179,12 +253,16 @@ class CodeValidationServiceTest {
                     representativeRepository = representativeRepository,
                     representativeIdentityProvider = identityProvider,
                     organizationRepository = FakeOrganizationRepository(organization),
+                    organizationResolver = resolver,
+                    eventJournal = journal,
                     clock = clock,
                 ),
             codeRepository = codeRepository,
             representativeRepository = representativeRepository,
             identityProvider = identityProvider,
+            journal = journal,
             events = events,
+            resolvedEmailOf = { resolvedEmail },
         )
     }
 
@@ -207,8 +285,6 @@ class CodeValidationServiceTest {
             createdAt = now.minusSeconds(120),
             updatedAt = now.minusSeconds(120),
             syncedAt = now.minusSeconds(120),
-            orgInternalId = organization.internalId,
-            joinedAt = now.minusSeconds(120),
         )
 
     private data class Fixture(
@@ -216,8 +292,12 @@ class CodeValidationServiceTest {
         val codeRepository: FakeValidationCodeRepository,
         val representativeRepository: FakeRepresentativeRepository,
         val identityProvider: FakeRepresentativeIdentityProvider,
+        val journal: FakeEventJournal,
         val events: List<String>,
-    )
+        private val resolvedEmailOf: () -> String?,
+    ) {
+        val resolvedEmail: String? get() = resolvedEmailOf()
+    }
 
     private companion object {
         const val RAW_CODE = "secret-code"
@@ -326,4 +406,29 @@ private class FakeOrganizationRepository(
     override fun findEmailDomains(internalId: UUID): List<String> = error("Not used by code validation")
 
     override fun save(organization: Organization) = error("Not used by code validation")
+}
+
+private class FakeEventJournal(
+    private val events: MutableList<String>,
+) : EventJournal {
+    var event: AuditEvent? = null
+        private set
+    var notification: EventNotification? = null
+        private set
+
+    override fun record(
+        event: AuditEvent,
+        notification: EventNotification?,
+    ): Long {
+        events += "journal.record"
+        this.event = event
+        this.notification = notification
+        return 1
+    }
+
+    override fun list(
+        organizationId: UUID?,
+        beforeId: Long?,
+        limit: Int,
+    ): List<AuditEntry> = error("Not used by code validation")
 }

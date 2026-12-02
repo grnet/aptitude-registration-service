@@ -66,8 +66,8 @@ class RepresentativeRegistrationServiceTest {
         assertEquals(registeredAt, representative?.syncedAt)
         assertEquals(false, representative?.emailVerified)
         assertEquals(true, representative?.active)
-        assertEquals(listedOrganizationId, representative?.orgInternalId)
-        assertEquals(registeredAt, representative?.joinedAt)
+        assertNull(representative?.orgInternalId)
+        assertNull(representative?.joinedAt)
 
         val storedCode = fixture.codeRepository.created
         assertEquals(validationCodeId, storedCode?.id)
@@ -91,13 +91,21 @@ class RepresentativeRegistrationServiceTest {
     }
 
     @Test
-    fun registrationPersistsResolvedMembership() {
-        val organizationId = UUID.randomUUID()
-        val fixture = fixture(organizationResolver = RegistrationOrganizationResolver { organizationId })
+    fun `registration checks the email domain but joins no Organization yet`() {
+        var resolvedEmail: String? = null
+        val fixture =
+            fixture(
+                organizationResolver =
+                    RegistrationOrganizationResolver { email ->
+                        resolvedEmail = email
+                        listedOrganizationId
+                    },
+            )
         fixture.service.register(command())
         val saved = checkNotNull(fixture.representativeRepository.saved)
-        assertEquals(organizationId, saved.orgInternalId)
-        assertEquals(registeredAt, saved.joinedAt)
+        assertEquals("maria@example.com", resolvedEmail)
+        assertNull(saved.orgInternalId)
+        assertNull(saved.joinedAt)
         assertFalse(saved.emailVerified)
     }
 
@@ -228,6 +236,7 @@ class RepresentativeRegistrationServiceTest {
         assertEquals(existing.createdAt, representative?.createdAt)
         assertEquals(registeredAt, representative?.updatedAt)
         assertEquals(false, representative?.emailVerified)
+        assertNull(representative?.orgInternalId)
 
         val storedCode = fixture.codeRepository.created
         // Re-registration creates no new Representative, so the code

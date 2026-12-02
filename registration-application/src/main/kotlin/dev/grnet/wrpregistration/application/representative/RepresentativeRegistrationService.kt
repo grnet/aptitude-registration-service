@@ -54,6 +54,9 @@ class RepresentativeRegistrationService(
      * Registers a Representative, or replaces a registration that has
      * not been completed yet.
      *
+     * The email domain must belong to a listed Organization. The
+     * Representative joins it only when the code is validated.
+     *
      * An email address that already completed registration (its code
      * was validated) is rejected with [RepresentativeEmailAlreadyExists].
      * An email address whose registration is still unverified is
@@ -91,6 +94,8 @@ class RepresentativeRegistrationService(
         }
 
         val organizationId = organizationResolver.resolve(command.email)
+        // Registrations made before membership moved to code validation
+        // already have an Organization.
         if (
             representative.orgInternalId != null &&
             representative.orgInternalId != organizationId
@@ -117,13 +122,7 @@ class RepresentativeRegistrationService(
                 changedAt = replacedAt,
             )
 
-        representativeRepository.save(
-            if (renamed.orgInternalId == null) {
-                renamed.joinOrganization(organizationId, replacedAt)
-            } else {
-                renamed
-            },
-        )
+        representativeRepository.save(renamed)
 
         validationCodeRepository.createRegistration(
             NewRegistrationValidationCode(
@@ -146,7 +145,7 @@ class RepresentativeRegistrationService(
     }
 
     private fun registerNew(command: RegisterRepresentativeCommand) {
-        val organizationId = organizationResolver.resolve(command.email)
+        organizationResolver.resolve(command.email)
         val registeredAt = clock.instant()
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
@@ -174,8 +173,6 @@ class RepresentativeRegistrationService(
                 createdAt = registeredAt,
                 updatedAt = registeredAt,
                 syncedAt = registeredAt,
-                orgInternalId = organizationId,
-                joinedAt = registeredAt,
             ),
         )
 
