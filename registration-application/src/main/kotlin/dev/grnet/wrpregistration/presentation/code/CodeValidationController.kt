@@ -3,7 +3,6 @@ package dev.grnet.wrpregistration.presentation.code
 import dev.grnet.wrpregistration.application.code.CodeValidationResult
 import dev.grnet.wrpregistration.application.code.CodeValidationService
 import dev.grnet.wrpregistration.application.code.ValidateCodeCommand
-import dev.grnet.wrpregistration.application.code.ValidationCodeKind
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -15,17 +14,10 @@ data class ValidateCodeRequest(
 )
 
 data class CodeValidationResponse(
-    val kind: String,
+    val organizationId: String,
 ) {
     companion object {
-        fun from(result: CodeValidationResult): CodeValidationResponse =
-            CodeValidationResponse(
-                kind =
-                    when (result.kind) {
-                        ValidationCodeKind.REGISTRATION ->
-                            "registration"
-                    },
-            )
+        fun from(result: CodeValidationResult): CodeValidationResponse = CodeValidationResponse(organizationId = result.organizationId)
     }
 }
 
@@ -34,7 +26,7 @@ data class CodeValidationResponse(
 class CodeValidationController(
     private val codeValidationService: CodeValidationService,
 ) {
-    /** Validates and consumes a registration-related code. */
+    /** Validates and consumes a registration code. */
     @PostMapping(
         path = ["/validate"],
         consumes = [MediaType.APPLICATION_JSON_VALUE],

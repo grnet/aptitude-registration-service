@@ -1,8 +1,10 @@
 package dev.grnet.wrpregistration.application.code
 
+import dev.grnet.wrpregistration.application.organization.OrganizationRepository
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
 import dev.grnet.wrpregistration.application.representative.RepresentativeRepository
+import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -18,6 +20,14 @@ import kotlin.test.assertTrue
 class CodeValidationServiceTest {
     private val now = Instant.parse("2026-11-01T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private val organization =
+        Organization(
+            internalId = UUID.randomUUID(),
+            organizationId = "org-acme",
+            name = "ACME Greece",
+            createdAt = now.minusSeconds(600),
+            updatedAt = now.minusSeconds(600),
+        )
     private val representative = representative()
 
     @Test
@@ -29,7 +39,7 @@ class CodeValidationServiceTest {
                 ValidateCodeCommand(RAW_CODE),
             )
 
-        assertEquals(ValidationCodeKind.REGISTRATION, result.kind)
+        assertEquals("org-acme", result.organizationId)
         assertEquals(
             representative.keycloakID,
             fixture.identityProvider.verifiedKeycloakId,
@@ -168,6 +178,7 @@ class CodeValidationServiceTest {
                     validationCodeRepository = codeRepository,
                     representativeRepository = representativeRepository,
                     representativeIdentityProvider = identityProvider,
+                    organizationRepository = FakeOrganizationRepository(organization),
                     clock = clock,
                 ),
             codeRepository = codeRepository,
@@ -196,6 +207,8 @@ class CodeValidationServiceTest {
             createdAt = now.minusSeconds(120),
             updatedAt = now.minusSeconds(120),
             syncedAt = now.minusSeconds(120),
+            orgInternalId = organization.internalId,
+            joinedAt = now.minusSeconds(120),
         )
 
     private data class Fixture(
@@ -301,4 +314,16 @@ private class FakeRepresentativeIdentityProvider(
         verifiedKeycloakId = representativeKeycloakId
         verifiedAccountEnabled = accountEnabled
     }
+}
+
+private class FakeOrganizationRepository(
+    private val organization: Organization,
+) : OrganizationRepository {
+    override fun exists(orgId: String): Boolean = error("Not used by code validation")
+
+    override fun findByInternalId(internalId: UUID): Organization? = organization.takeIf { it.internalId == internalId }
+
+    override fun findEmailDomains(internalId: UUID): List<String> = error("Not used by code validation")
+
+    override fun save(organization: Organization) = error("Not used by code validation")
 }
