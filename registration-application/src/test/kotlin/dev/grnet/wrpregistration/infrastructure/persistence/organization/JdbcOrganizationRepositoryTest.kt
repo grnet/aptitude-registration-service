@@ -165,7 +165,7 @@ class JdbcOrganizationRepositoryTest
                     "2026-10-29T18:00:00Z",
                 )
             val updatedOrganization =
-                organization.updateDetails(
+                organization.copy(
                     organizationId = "org-acme-updated",
                     name = "ACME Greece Updated",
                     legalName = null,

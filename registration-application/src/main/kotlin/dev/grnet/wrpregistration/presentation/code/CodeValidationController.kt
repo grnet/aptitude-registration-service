@@ -1,6 +1,5 @@
 package dev.grnet.wrpregistration.presentation.code
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import dev.grnet.wrpregistration.application.code.CodeValidationResult
 import dev.grnet.wrpregistration.application.code.CodeValidationService
 import dev.grnet.wrpregistration.application.code.ValidateCodeCommand
@@ -17,8 +16,6 @@ data class ValidateCodeRequest(
 
 data class CodeValidationResponse(
     val kind: String,
-    @field:JsonInclude(JsonInclude.Include.NON_NULL)
-    val organizationId: String? = null,
 ) {
     companion object {
         fun from(result: CodeValidationResult): CodeValidationResponse =
@@ -27,11 +24,7 @@ data class CodeValidationResponse(
                     when (result.kind) {
                         ValidationCodeKind.REGISTRATION ->
                             "registration"
-
-                        ValidationCodeKind.INVITATION ->
-                            "invitation"
                     },
-                organizationId = result.organizationId,
             )
     }
 }

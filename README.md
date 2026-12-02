@@ -75,9 +75,9 @@ Location:
 src/main/kotlin/dev/grnet/wrpregistration/application
 ```
 
-The application layer describes what the system can do. `OrganizationService`,
-for example, coordinates the steps required to create an Organization and join
-the authenticated Representative to it.
+The application layer describes what the system can do.
+`RepresentativeRegistrationService`, for example, coordinates the steps required
+to register a User and send them a validation code.
 
 This layer also declares repository interfaces such as:
 
