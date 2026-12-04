@@ -119,7 +119,7 @@ class RegistrationApplicationService(
             subject = "Application withdrawn for WRP ${withdrawn.wrpId}",
             body =
                 "${describe(representative)} withdrew the pending application to " +
-                    "${describe(withdrawn)}.",
+                    "${withdrawn.describeRequest()}.",
         )
 
         return withdrawn
@@ -170,7 +170,7 @@ class RegistrationApplicationService(
             action = "application.submitted",
             subject = "New application for WRP ${submitted.wrpId}",
             body =
-                "${describe(representative)} applied to ${describe(submitted)}. " +
+                "${describe(representative)} applied to ${submitted.describeRequest()}. " +
                     "The application is pending.",
         )
 
@@ -260,13 +260,6 @@ class RegistrationApplicationService(
 
     private fun describe(representative: Representative): String =
         "${representative.firstName} ${representative.lastName} (${representative.email})"
-
-    private fun describe(application: RegistrationApplication): String =
-        when (application.intent) {
-            ApplicationIntent.CREATE -> "register the WRP ${application.wrpId}"
-            ApplicationIntent.EDIT -> "edit the WRP ${application.wrpId}"
-            ApplicationIntent.REVOKE -> "revoke the WRP ${application.wrpId}"
-        }
 
     private fun findRepresentative(keycloakId: UUID): Representative =
         representativeRepository.findByKeycloakId(keycloakId) ?: throw ApplicationAccessDenied(keycloakId)
