@@ -247,6 +247,49 @@ class JdbcRegistrationApplicationRepositoryTest
         }
 
         @Test
+        fun `findPendingSubmittedBefore lists due pending applications oldest first`() {
+            val due = UUID.fromString("6414332a-8da6-4312-b3d3-a320525ef302")
+            val notDue = UUID.fromString("a29a68c2-bae4-4428-845b-59909f2ca621")
+            val withdrawn = UUID.fromString("0b5e3c1e-9f8d-4a39-9d43-6f1c2a7e5b10")
+            insertApplication(
+                newApplicationId = due,
+                wrpId = "wrp-due",
+                applicationCreatedAt = Instant.parse("2026-10-30T07:00:00Z"),
+                applicationUpdatedAt = Instant.parse("2026-10-30T07:00:00Z"),
+            )
+            insertApplication(
+                newApplicationId = notDue,
+                wrpId = "wrp-not-due",
+                applicationCreatedAt = Instant.parse("2026-10-30T12:00:00Z"),
+                applicationUpdatedAt = Instant.parse("2026-10-30T12:00:00Z"),
+            )
+            insertApplication(
+                newApplicationId = withdrawn,
+                wrpId = "wrp-withdrawn",
+                applicationCreatedAt = Instant.parse("2026-10-30T06:00:00Z"),
+                applicationUpdatedAt = Instant.parse("2026-10-30T06:00:00Z"),
+            )
+            jdbcTemplate.update(
+                "UPDATE applications SET state = 'withdrawn', decided_at = updated_at WHERE id = ?",
+                withdrawn,
+            )
+
+            val result =
+                repository.findPendingSubmittedBefore(
+                    submittedBefore = Instant.parse("2026-10-30T11:00:00Z"),
+                    limit = 10,
+                )
+
+            assertEquals(listOf(due, applicationId), result.map { it.id })
+            assertEquals(
+                listOf(due),
+                repository
+                    .findPendingSubmittedBefore(Instant.parse("2026-10-30T11:00:00Z"), limit = 1)
+                    .map { it.id },
+            )
+        }
+
+        @Test
         fun `create atomically persists application data hash and initial transition`() {
             val newApplicationId =
                 UUID.fromString(
