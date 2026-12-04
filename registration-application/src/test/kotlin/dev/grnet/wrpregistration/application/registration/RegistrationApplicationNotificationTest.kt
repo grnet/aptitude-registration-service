@@ -30,6 +30,7 @@ class RegistrationApplicationNotificationTest
     constructor(
         private val service: RegistrationApplicationService,
         private val applicationRepository: RegistrationApplicationRepository,
+        private val entityRegisterUpdater: EntityRegisterUpdater,
         private val eventJournal: EventJournal,
         private val transactionTemplate: TransactionTemplate,
         private val jdbcTemplate: JdbcTemplate,
@@ -113,6 +114,7 @@ class RegistrationApplicationNotificationTest
             val acceptance =
                 AutomaticApplicationAcceptance(
                     applicationRepository = applicationRepository,
+                    entityRegisterUpdater = entityRegisterUpdater,
                     eventJournal = eventJournal,
                     clock = Clock.fixed(Instant.now().plus(Duration.ofMinutes(10)), ZoneOffset.UTC),
                     acceptAfter = Duration.ofMinutes(5),

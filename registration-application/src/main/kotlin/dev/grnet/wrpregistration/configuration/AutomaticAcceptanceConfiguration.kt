@@ -2,6 +2,7 @@ package dev.grnet.wrpregistration.configuration
 
 import dev.grnet.wrpregistration.application.audit.EventJournal
 import dev.grnet.wrpregistration.application.registration.AutomaticApplicationAcceptance
+import dev.grnet.wrpregistration.application.registration.EntityRegisterUpdater
 import dev.grnet.wrpregistration.application.registration.RegistrationApplicationRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -25,12 +26,14 @@ class AutomaticAcceptanceConfiguration {
     @Bean
     fun automaticApplicationAcceptance(
         applicationRepository: RegistrationApplicationRepository,
+        entityRegisterUpdater: EntityRegisterUpdater,
         eventJournal: EventJournal,
         clock: Clock,
         @Value("\${wrp.auto-accept.after:PT5M}") acceptAfter: Duration,
     ): AutomaticApplicationAcceptance =
         AutomaticApplicationAcceptance(
             applicationRepository = applicationRepository,
+            entityRegisterUpdater = entityRegisterUpdater,
             eventJournal = eventJournal,
             clock = clock,
             acceptAfter = acceptAfter,
