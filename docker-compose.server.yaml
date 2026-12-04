@@ -7,6 +7,9 @@
 # and caddy. Only caddy is reachable from outside, on ports 80 and 443.
 
 services:
+  postgres:
+    ports: !reset []
+
   keycloak:
     command: start --import-realm
     environment:
@@ -15,11 +18,13 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
+    ports: !reset []
 
   application:
     image: wrp-registration-application:latest
     environment:
       OIDC_ISSUER_URI: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}/realms/wrp-registry
+    ports: !reset []
 
   caddy:
     image: caddy:2.10-alpine
