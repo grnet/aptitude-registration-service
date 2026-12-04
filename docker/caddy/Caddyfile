@@ -1,0 +1,13 @@
+# Public entry point on the server: https on {$PUBLIC_HOST}, with a
+# Let's Encrypt certificate that Caddy obtains and renews itself.
+{$PUBLIC_HOST} {
+	# The backend API.
+	handle /api/* {
+		reverse_proxy application:8080
+	}
+
+	# Everything else is Keycloak (login, tokens, admin console).
+	handle {
+		reverse_proxy keycloak:8080
+	}
+}

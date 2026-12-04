@@ -1,0 +1,27 @@
+# Server additions to docker-compose.yaml (profile prod).
+#
+# Use both files, for example with these lines in the server's .env:
+#   COMPOSE_FILE=docker-compose.yaml:docker-compose.server.yaml
+#   COMPOSE_PROFILES=prod
+# Then `docker compose up -d` starts postgres, keycloak, the application
+# and caddy. Only caddy is reachable from outside, on ports 80 and 443.
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - keycloak
+      - application
+
+volumes:
+  caddy_data:
+  caddy_config:
