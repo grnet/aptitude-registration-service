@@ -78,6 +78,44 @@ class RegistrationApplicationTest {
     }
 
     @Test
+    fun `pending application can be accepted by the registrar`() {
+        val acceptedAt = Instant.parse("2026-10-30T10:00:00Z")
+        val registrar = ApplicationTransitionActor.Registrar("automated")
+
+        val change = application().accept(acceptedAt, registrar)
+
+        assertEquals(ApplicationState.ACCEPTED, change.application.state)
+        assertEquals(acceptedAt, change.application.updatedAt)
+        assertEquals(ApplicationState.PENDING, change.transition.from)
+        assertEquals(ApplicationState.ACCEPTED, change.transition.to)
+        assertEquals(acceptedAt, change.transition.at)
+        assertEquals(registrar, change.transition.actor)
+    }
+
+    @Test
+    fun `final application cannot be accepted`() {
+        assertFailsWith<InvalidApplicationStateTransition> {
+            application(state = ApplicationState.WITHDRAWN).accept(
+                Instant.parse("2026-10-30T10:00:00Z"),
+                ApplicationTransitionActor.Registrar("automated"),
+            )
+        }
+    }
+
+    @Test
+    fun `acceptance time cannot be before last update`() {
+        val exception =
+            assertFailsWith<IllegalArgumentException> {
+                application().accept(
+                    Instant.parse("2026-10-30T08:30:00Z"),
+                    ApplicationTransitionActor.Registrar("automated"),
+                )
+            }
+
+        assertEquals("Acceptance time cannot be before the last update", exception.message)
+    }
+
+    @Test
     fun `withdrawal time cannot be before last update`() {
         val application = application()
 
