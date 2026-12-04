@@ -37,29 +37,35 @@ data class RegistrationApplication(
     fun withdraw(
         withdrawnAt: Instant,
         actor: ApplicationTransitionActor,
-    ): ApplicationStateChange {
-        val targetState = state.transitionTo(ApplicationState.WITHDRAWN)
+    ): ApplicationStateChange = decide(ApplicationState.WITHDRAWN, withdrawnAt, actor, "Withdrawal")
 
-        require(!withdrawnAt.isBefore(updatedAt)) {
-            "Withdrawal time cannot be before the last update"
+    /** Creates the state change that accepts this pending application. */
+    fun accept(
+        acceptedAt: Instant,
+        actor: ApplicationTransitionActor.Registrar,
+    ): ApplicationStateChange = decide(ApplicationState.ACCEPTED, acceptedAt, actor, "Acceptance")
+
+    private fun decide(
+        target: ApplicationState,
+        decidedAt: Instant,
+        actor: ApplicationTransitionActor,
+        decision: String,
+    ): ApplicationStateChange {
+        val targetState = state.transitionTo(target)
+
+        require(!decidedAt.isBefore(updatedAt)) {
+            "$decision time cannot be before the last update"
         }
 
-        val withdrawnApplication =
-            copy(
-                state = targetState,
-                updatedAt = withdrawnAt,
-            )
-
-        val transition =
-            ApplicationTransition(
-                from = state,
-                to = targetState,
-                at = withdrawnAt,
-                actor = actor,
-            )
         return ApplicationStateChange(
-            application = withdrawnApplication,
-            transition = transition,
+            application = copy(state = targetState, updatedAt = decidedAt),
+            transition =
+                ApplicationTransition(
+                    from = state,
+                    to = targetState,
+                    at = decidedAt,
+                    actor = actor,
+                ),
         )
     }
 
