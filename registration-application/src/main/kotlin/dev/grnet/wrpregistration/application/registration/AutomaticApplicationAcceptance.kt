@@ -14,13 +14,14 @@ import java.time.Duration
  * Temporary stand-in for the Entity Registrar: accepts every pending
  * application once it has waited [acceptAfter].
  *
- * Acceptance only changes the state of the application and notifies the
- * Organization. Its effects on the Entity Register (publishing, editing
- * or revoking the record, certificates) are not implemented yet.
+ * Acceptance applies the effects of the application on the Entity
+ * Register (see [EntityRegisterUpdater]) and notifies the Organization.
+ * Certificates are not requested yet.
  */
 @Transactional
 class AutomaticApplicationAcceptance(
     private val applicationRepository: RegistrationApplicationRepository,
+    private val entityRegisterUpdater: EntityRegisterUpdater,
     private val eventJournal: EventJournal,
     private val clock: Clock,
     private val acceptAfter: Duration,
@@ -40,9 +41,11 @@ class AutomaticApplicationAcceptance(
         )
 
     /**
-     * Accepts one application and emails all members of its Organization.
-     * Returns false when the application is no longer pending, for example
-     * because it was withdrawn in the meantime.
+     * Accepts one application, applies its effects on the Entity Register
+     * and emails all members of its Organization. Returns false when the
+     * application is no longer pending, for example because it was
+     * withdrawn in the meantime. Throws [ApplicationAcceptanceRefused],
+     * and changes nothing, when its effects can no longer be applied.
      */
     fun accept(application: RegistrationApplication): Boolean {
         val change = application.accept(clock.instant(), AUTOMATED)
@@ -51,6 +54,18 @@ class AutomaticApplicationAcceptance(
         }
 
         val accepted = change.application
+        val applied = entityRegisterUpdater.apply(accepted, accepted.updatedAt, AUTOMATED.name)
+
+        eventJournal.record(
+            AuditEvent(
+                action = applied.change.auditAction,
+                at = accepted.updatedAt,
+                actor = EventActor.Registrar(AUTOMATED.name),
+                organizationId = accepted.organizationInternalId,
+                application = accepted.id,
+                record = applied.recordId,
+            ),
+        )
         eventJournal.record(
             AuditEvent(
                 action = "application.accepted",

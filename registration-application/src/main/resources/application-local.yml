@@ -41,5 +41,7 @@ wrp:
     enabled: true
     after: PT30S
     poll: PT10S
+  # The registryURI that published WRP records carry.
+  registry-uri: ${REGISTRY_URI:http://localhost:8080/api/v1}
   registration-mail:
     from-address: ${REGISTRATION_MAIL_FROM:no-reply@localhost}

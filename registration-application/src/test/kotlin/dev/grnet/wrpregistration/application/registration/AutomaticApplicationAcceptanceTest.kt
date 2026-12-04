@@ -17,6 +17,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -50,11 +51,12 @@ class AutomaticApplicationAcceptanceTest {
     }
 
     @Test
-    fun `accepting changes the state as the registrar and emails all members`() {
+    fun `accepting changes the state, updates the register and emails all members`() {
         val repository = FakeRepository()
         val journal = FakeJournal()
+        val updater = FakeUpdater()
 
-        val accepted = acceptance(repository, journal).accept(application)
+        val accepted = acceptance(repository, journal, updater).accept(application)
 
         assertTrue(accepted)
         val change = assertNotNull(repository.applied)
@@ -62,7 +64,25 @@ class AutomaticApplicationAcceptanceTest {
         assertEquals(now, change.transition.at)
         assertEquals(ApplicationTransitionActor.Registrar("automated"), change.transition.actor)
 
-        val (event, notification) = journal.recorded.single()
+        assertEquals(ApplicationState.ACCEPTED, updater.applied?.state)
+        assertEquals("automated", updater.acceptedBy)
+
+        assertEquals(2, journal.recorded.size)
+        val (recordEvent, recordNotification) = journal.recorded[0]
+        assertEquals(
+            AuditEvent(
+                action = "record.published",
+                at = now,
+                actor = EventActor.Registrar("automated"),
+                organizationId = organizationInternalId,
+                application = application.id,
+                record = updater.recordId,
+            ),
+            recordEvent,
+        )
+        assertNull(recordNotification)
+
+        val (event, notification) = journal.recorded[1]
         assertEquals(
             AuditEvent(
                 action = "application.accepted",
@@ -86,18 +106,34 @@ class AutomaticApplicationAcceptanceTest {
     @Test
     fun `an application withdrawn in the meantime is left alone`() {
         val journal = FakeJournal()
+        val updater = FakeUpdater()
 
-        val accepted = acceptance(FakeRepository(applyResult = false), journal).accept(application)
+        val accepted = acceptance(FakeRepository(applyResult = false), journal, updater).accept(application)
 
         assertFalse(accepted)
+        assertNull(updater.applied)
+        assertTrue(journal.recorded.isEmpty())
+    }
+
+    @Test
+    fun `a refused acceptance records and emails nothing`() {
+        val journal = FakeJournal()
+        val updater = FakeUpdater(refuse = true)
+
+        assertFailsWith<ApplicationAcceptanceRefused> {
+            acceptance(FakeRepository(), journal, updater).accept(application)
+        }
+
         assertTrue(journal.recorded.isEmpty())
     }
 
     private fun acceptance(
         repository: FakeRepository,
         journal: FakeJournal = FakeJournal(),
+        updater: FakeUpdater = FakeUpdater(),
     ) = AutomaticApplicationAcceptance(
         applicationRepository = repository,
+        entityRegisterUpdater = updater,
         eventJournal = journal,
         clock = Clock.fixed(now, ZoneOffset.UTC),
         acceptAfter = Duration.ofMinutes(5),
@@ -150,4 +186,23 @@ private class FakeJournal : EventJournal {
         beforeId: Long?,
         limit: Int,
     ): List<AuditEntry> = error("Not used by automatic acceptance")
+}
+
+private class FakeUpdater(
+    private val refuse: Boolean = false,
+) : EntityRegisterUpdater {
+    val recordId: UUID = UUID.randomUUID()
+    var applied: RegistrationApplication? = null
+    var acceptedBy: String? = null
+
+    override fun apply(
+        application: RegistrationApplication,
+        acceptedAt: Instant,
+        acceptedBy: String,
+    ): AppliedAcceptance {
+        if (refuse) throw ApplicationAcceptanceRefused(application.id, "test")
+        applied = application
+        this.acceptedBy = acceptedBy
+        return AppliedAcceptance(recordId, RecordChange.PUBLISHED)
+    }
 }
