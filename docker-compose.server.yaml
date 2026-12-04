@@ -6,11 +6,21 @@
 # Then `docker compose up -d` starts postgres, keycloak, the application
 # and caddy. Only caddy is reachable from outside, on ports 80 and 443.
 
+x-server: &server
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   postgres:
+    <<: *server
     ports: !reset []
 
   keycloak:
+    <<: *server
     command: start --import-realm
     environment:
       KC_HOSTNAME: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}
@@ -21,12 +31,14 @@ services:
     ports: !reset []
 
   application:
+    <<: *server
     image: wrp-registration-application:latest
     environment:
       OIDC_ISSUER_URI: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}/realms/wrp-registry
     ports: !reset []
 
   caddy:
+    <<: *server
     image: caddy:2.10-alpine
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
