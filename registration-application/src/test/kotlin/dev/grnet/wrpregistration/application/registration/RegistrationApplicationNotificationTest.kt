@@ -1,14 +1,20 @@
 package dev.grnet.wrpregistration.application.registration
 
+import dev.grnet.wrpregistration.application.audit.EventJournal
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.annotation.DirtiesContext
+import org.springframework.transaction.support.TransactionTemplate
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
 
@@ -23,6 +29,9 @@ class RegistrationApplicationNotificationTest
     @Autowired
     constructor(
         private val service: RegistrationApplicationService,
+        private val applicationRepository: RegistrationApplicationRepository,
+        private val eventJournal: EventJournal,
+        private val transactionTemplate: TransactionTemplate,
         private val jdbcTemplate: JdbcTemplate,
     ) {
         @Test
@@ -80,6 +89,64 @@ class RegistrationApplicationNotificationTest
                     action,
                 )
             }
+        }
+
+        @Test
+        fun `a pending application is accepted after the delay and emailed to all verified members`() {
+            val organization = organization("org-auto")
+            val submitterKeycloakId = UUID.randomUUID()
+            val submitter = representative("maria@auto.example", organization, verified = true, submitterKeycloakId)
+            val colleague = representative("nikos@auto.example", organization, verified = true)
+            val application =
+                service
+                    .submit(
+                        SubmitRegistrationApplicationCommand.Create(
+                            representativeKeycloakId = submitterKeycloakId,
+                            wrpId = "wrp-auto",
+                            data =
+                                RegistrationApplicationData(
+                                    canonicalJson = """{"identifier":[{"identifier":"wrp-auto"}]}""",
+                                    identifiers = setOf("wrp-auto"),
+                                ),
+                        ),
+                    ).application
+            val acceptance =
+                AutomaticApplicationAcceptance(
+                    applicationRepository = applicationRepository,
+                    eventJournal = eventJournal,
+                    clock = Clock.fixed(Instant.now().plus(Duration.ofMinutes(10)), ZoneOffset.UTC),
+                    acceptAfter = Duration.ofMinutes(5),
+                )
+
+            transactionTemplate.executeWithoutResult {
+                acceptance.dueApplications().filter { it.id == application.id }.forEach(acceptance::accept)
+            }
+
+            assertEquals(
+                "accepted",
+                jdbcTemplate.queryForObject("SELECT state::text FROM applications WHERE id = ?", String::class.java, application.id),
+            )
+            assertEquals(
+                "automated",
+                jdbcTemplate.queryForObject(
+                    "SELECT registrar FROM application_transitions WHERE application = ? AND to_state = 'accepted'",
+                    String::class.java,
+                    application.id,
+                ),
+            )
+            assertEquals(
+                setOf(submitter, colleague),
+                jdbcTemplate
+                    .queryForList(
+                        """
+                        SELECT n.recipient FROM notifications n
+                        JOIN audit_log a ON a.id = n.audit_entry
+                        WHERE a.application = ? AND a.action = 'application.accepted'
+                        """.trimIndent(),
+                        UUID::class.java,
+                        application.id,
+                    ).toSet(),
+            )
         }
 
         private fun organization(organizationId: String): UUID {
