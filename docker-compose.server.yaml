@@ -7,6 +7,15 @@
 # and caddy. Only caddy is reachable from outside, on ports 80 and 443.
 
 services:
+  keycloak:
+    command: start --import-realm
+    environment:
+      KC_HOSTNAME: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+      KC_HOSTNAME_PORT: !reset null
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+
   caddy:
     image: caddy:2.10-alpine
     environment:
