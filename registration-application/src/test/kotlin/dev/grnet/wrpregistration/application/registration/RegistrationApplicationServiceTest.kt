@@ -893,6 +893,11 @@ private class FakeRegistrationApplicationRepository(
         }
     }
 
+    override fun findPendingSubmittedBefore(
+        submittedBefore: Instant,
+        limit: Int,
+    ): List<RegistrationApplication> = error("Not used by the application service")
+
     override fun applyStateChange(change: ApplicationStateChange): Boolean {
         appliedChange = change
         return applyResult

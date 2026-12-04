@@ -4,6 +4,7 @@ import dev.grnet.wrpregistration.domain.registration.ApplicationIntent
 import dev.grnet.wrpregistration.domain.registration.ApplicationState
 import dev.grnet.wrpregistration.domain.registration.ApplicationStateChange
 import dev.grnet.wrpregistration.domain.registration.RegistrationApplication
+import java.time.Instant
 import java.util.UUID
 
 data class NewRegistrationApplication(
@@ -71,4 +72,10 @@ interface RegistrationApplicationRepository {
 
     /** Applies a state transition only if the expected previous state still matches. */
     fun applyStateChange(change: ApplicationStateChange): Boolean
+
+    /** Lists pending applications submitted at or before [submittedBefore], oldest first. */
+    fun findPendingSubmittedBefore(
+        submittedBefore: Instant,
+        limit: Int,
+    ): List<RegistrationApplication>
 }

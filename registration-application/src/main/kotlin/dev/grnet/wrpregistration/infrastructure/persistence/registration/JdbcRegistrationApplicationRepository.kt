@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.sql.ResultSet
 import java.sql.Types
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -316,6 +317,36 @@ class JdbcRegistrationApplicationRepository(
 
         insertTransition(change)
     }
+
+    @Transactional(readOnly = true)
+    override fun findPendingSubmittedBefore(
+        submittedBefore: Instant,
+        limit: Int,
+    ): List<RegistrationApplication> =
+        jdbcClient
+            .sql(
+                """
+                SELECT
+                    id,
+                    organization,
+                    intent,
+                    state,
+                    wrp_id,
+                    submitted_by,
+                    submitted_by_name,
+                    rejection_reason,
+                    created_at,
+                    updated_at
+                FROM applications
+                WHERE state = 'pending'
+                  AND created_at <= :submittedBefore
+                ORDER BY created_at, id
+                LIMIT :limit
+                """.trimIndent(),
+            ).param("submittedBefore", submittedBefore.atOffset(ZoneOffset.UTC))
+            .param("limit", limit)
+            .query { resultSet, _ -> mapApplication(resultSet) }
+            .list()
 
     @Transactional
     override fun applyStateChange(change: ApplicationStateChange): Boolean {
