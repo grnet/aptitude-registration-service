@@ -14,13 +14,6 @@ headers {
   Content-Type: application/json
 }
 
-script:pre-request {
-    const runId = Date.now().toString();
-    const domain = bru.getEnvVar("registrationEmailDomain") || "grnet.gr";
-    bru.setVar("email", `bruno-user+${runId}@${domain}`);
-    bru.setVar("wrpId", `wrp-bruno-${runId}`);
-}
-
 body:json {
   {
     "email": "{{email}}",
@@ -28,6 +21,23 @@ body:json {
     "lastName": "{{lastName}}",
     "password": "{{password}}"
   }
+}
+
+script:pre-request {
+    const configuredEmail = bru.getEnvVar("email")?.trim()
+        || bru.getVar("email")?.trim()
+        || bru.getRequestVar("email")?.trim()
+        || bru.getCollectionVar("email")?.trim();
+
+    if (configuredEmail) {
+        bru.setVar("email", configuredEmail);
+    } else {
+        const domain = bru.getEnvVar("registrationEmailDomain")?.trim();
+        if (!domain) {
+            throw new Error("Set email or registrationEmailDomain before running Register user.");
+        }
+        bru.setVar("email", `bruno-user+${Date.now()}@${domain}`);
+    }
 }
 
 tests {
