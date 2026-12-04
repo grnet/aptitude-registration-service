@@ -45,7 +45,7 @@ wrp:
     client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:wrp-registration-test}
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:test-secret}
   notification:
-    enabled: true
+    enabled: false  # temp change
 
   registration-mail:
     from-address: ${REGISTRATION_MAIL_FROM:no-reply@test.example}
