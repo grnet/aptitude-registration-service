@@ -34,6 +34,7 @@ services:
     <<: *server
     image: wrp-registration-application:latest
     environment:
+      REGISTRY_URI: "${REGISTRY_URI}"
       OIDC_ISSUER_URI: https://${PUBLIC_HOST:?set PUBLIC_HOST in .env}/realms/wrp-registry
     ports: !reset []
 
