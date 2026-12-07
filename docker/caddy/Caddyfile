@@ -1,6 +1,8 @@
 # Public entry point on the server: https on {$PUBLIC_HOST}, with a
 # Let's Encrypt certificate that Caddy obtains and renews itself.
 {$PUBLIC_HOST} {
+	redir / /realms/wrp-registry/account/ 302
+
 	# The backend API.
 	handle /api/* {
 		reverse_proxy application:8080
