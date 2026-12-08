@@ -137,7 +137,7 @@ class RegistrationApplicationServiceTest {
         val email = assertNotNull(notification)
         assertNull(email.onlyRecipient)
         assertNull(email.excludeRecipient)
-        assertEquals("Application withdrawn for WRP wrp-acme", email.subject)
+        assertEquals("Withdrawn: registration of wrp-acme", email.subject)
         assertEquals(
             "Maria Example (representative@example.com) withdrew the pending application to register the WRP wrp-acme.",
             email.body,
@@ -555,7 +555,7 @@ class RegistrationApplicationServiceTest {
         val email = assertNotNull(notification)
         assertNull(email.onlyRecipient)
         assertNull(email.excludeRecipient)
-        assertEquals("New application for WRP wrp-acme", email.subject)
+        assertEquals("Submitted: registration of wrp-acme", email.subject)
         assertEquals(
             "Maria Example (representative@example.com) applied to register the WRP wrp-acme. The application is pending.",
             email.body,

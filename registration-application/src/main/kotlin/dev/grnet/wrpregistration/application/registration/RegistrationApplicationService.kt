@@ -116,7 +116,7 @@ class RegistrationApplicationService(
             application = withdrawn,
             representative = representative,
             action = "application.withdrawn",
-            subject = "Application withdrawn for WRP ${withdrawn.wrpId}",
+            subject = "Withdrawn: ${withdrawn.subjectOfRequest()}",
             body =
                 "${describe(representative)} withdrew the pending application to " +
                     "${withdrawn.describeRequest()}.",
@@ -168,7 +168,7 @@ class RegistrationApplicationService(
             application = submitted,
             representative = representative,
             action = "application.submitted",
-            subject = "New application for WRP ${submitted.wrpId}",
+            subject = "Submitted: ${submitted.subjectOfRequest()}",
             body =
                 "${describe(representative)} applied to ${submitted.describeRequest()}. " +
                     "The application is pending.",

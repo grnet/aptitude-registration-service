@@ -43,7 +43,7 @@ class MailValidationCodeDelivery(
             SimpleMailMessage().apply {
                 from = fromAddress
                 setTo(email)
-                this.subject = subject
+                this.subject = registerEmailSubject(subject)
                 text =
                     """
                     Use the following code to $purpose:
@@ -59,6 +59,6 @@ class MailValidationCodeDelivery(
 
     private companion object {
         const val REGISTRATION_SUBJECT =
-            "Validate your WRP registration"
+            "Your registration code"
     }
 }
