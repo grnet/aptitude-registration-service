@@ -151,6 +151,41 @@ class RegistrationApplicationNotificationTest
             )
         }
 
+        @Test
+        fun `a second application for the same WRP replaces the first`() {
+            val organization = organization("org-twice")
+            val submitterKeycloakId = UUID.randomUUID()
+            representative("maria@twice.example", organization, verified = true, submitterKeycloakId)
+            val data =
+                RegistrationApplicationData(
+                    canonicalJson = """{"identifier":[{"identifier":"wrp-twice"}]}""",
+                    identifiers = setOf("wrp-twice"),
+                )
+
+            fun submit() =
+                service
+                    .submit(SubmitRegistrationApplicationCommand.Create(submitterKeycloakId, "wrp-twice", data))
+                    .application.id
+
+            val first = submit()
+            val second = submit()
+
+            assertEquals(
+                listOf("withdrawn", "pending"),
+                listOf(first, second).map {
+                    jdbcTemplate.queryForObject("SELECT state::text FROM applications WHERE id = ?", String::class.java, it)
+                },
+            )
+            assertEquals(
+                "Replaced by application $second",
+                jdbcTemplate.queryForObject(
+                    "SELECT details->>'reason' FROM audit_log WHERE application = ? AND action = 'application.withdrawn'",
+                    String::class.java,
+                    first,
+                ),
+            )
+        }
+
         private fun organization(organizationId: String): UUID {
             val id = UUID.randomUUID()
             jdbcTemplate.update(

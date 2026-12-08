@@ -164,6 +164,11 @@ private class FakeRepository(
 
     override fun create(newApplication: NewRegistrationApplication) = error("Not used by automatic acceptance")
 
+    override fun findPendingForWrpId(
+        organizationInternalId: UUID,
+        wrpId: String,
+    ): List<RegistrationApplication> = error("Not used by automatic acceptance")
+
     override fun findByIdForOrganization(
         applicationId: UUID,
         organizationInternalId: UUID,

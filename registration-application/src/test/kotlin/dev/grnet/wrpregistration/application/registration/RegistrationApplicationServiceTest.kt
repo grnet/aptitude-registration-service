@@ -607,6 +607,82 @@ class RegistrationApplicationServiceTest {
     }
 
     @Test
+    fun `a new application withdraws the pending ones for the same WRP`() {
+        val older = application().copy(id = UUID.fromString("0b5e3c1e-9f8d-4a39-9d43-6f1c2a7e5b10"), intent = ApplicationIntent.EDIT)
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(application = null, pendingForWrpId = listOf(older))
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative(organizationInternalId)),
+                FakePublishedRegistrationRecordRepository(publishedRecord(organizationInternalId)),
+            )
+
+        service.submit(
+            SubmitRegistrationApplicationCommand.Edit(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+                data = submissionData(),
+            ),
+        )
+
+        val withdrawal = applicationRepository.appliedChanges.single()
+        assertEquals(older.id, withdrawal.application.id)
+        assertEquals(ApplicationState.WITHDRAWN, withdrawal.application.state)
+        assertEquals(now, withdrawal.transition.at)
+        assertEquals(
+            ApplicationTransitionActor.Representative(internalId = representativeInternalId),
+            withdrawal.transition.actor,
+        )
+        assertNotNull(applicationRepository.createdApplication)
+        val (withdrawn, submitted) = journal.recorded
+        assertEquals("application.withdrawn", withdrawn.first.action)
+        assertEquals(older.id, withdrawn.first.application)
+        assertEquals("Replaced by application $applicationId", withdrawn.first.reason)
+        assertNull(withdrawn.second)
+        assertEquals("application.submitted", submitted.first.action)
+        assertEquals(
+            "Maria Example (representative@example.com) applied to edit the WRP wrp-acme. The application is pending. " +
+                "It replaces the pending application for the same WRP, which is withdrawn.",
+            submitted.second?.body,
+        )
+    }
+
+    @Test
+    fun `a pending application decided in the meantime is not replaced`() {
+        val older = application().copy(id = UUID.fromString("0b5e3c1e-9f8d-4a39-9d43-6f1c2a7e5b10"))
+        val applicationRepository =
+            FakeRegistrationApplicationRepository(
+                application = null,
+                applyResult = false,
+                pendingForWrpId = listOf(older),
+            )
+        val service =
+            service(
+                applicationRepository,
+                FakeRepresentativeRepository(representative(organizationInternalId)),
+                FakePublishedRegistrationRecordRepository(publishedRecord(organizationInternalId)),
+            )
+
+        service.submit(
+            SubmitRegistrationApplicationCommand.Revoke(
+                representativeKeycloakId = representativeKeycloakId,
+                wrpId = "wrp-acme",
+            ),
+        )
+
+        assertNotNull(applicationRepository.createdApplication)
+        assertEquals(listOf("application.submitted"), journal.recorded.map { it.first.action })
+        assertEquals(
+            "Maria Example (representative@example.com) applied to revoke the WRP wrp-acme. The application is pending.",
+            journal.recorded
+                .single()
+                .second
+                ?.body,
+        )
+    }
+
+    @Test
     fun `submits revoke application without data`() {
         val applicationRepository =
             FakeRegistrationApplicationRepository(application = null)
@@ -846,6 +922,7 @@ private class FakeRegistrationApplicationRepository(
     private val queryResult: RegistrationApplicationPage? = null,
     private val history: List<ApplicationTransition> = emptyList(),
     private val dataJson: String? = null,
+    private val pendingForWrpId: List<RegistrationApplication> = emptyList(),
 ) : RegistrationApplicationRepository,
     RegistrationApplicationQueryRepository {
     var requestedApplicationId: UUID? = null
@@ -856,6 +933,8 @@ private class FakeRegistrationApplicationRepository(
 
     var appliedChange: ApplicationStateChange? = null
         private set
+
+    val appliedChanges = mutableListOf<ApplicationStateChange>()
 
     var requestedQuery: RegistrationApplicationQuery? = null
         private set
@@ -900,8 +979,17 @@ private class FakeRegistrationApplicationRepository(
 
     override fun applyStateChange(change: ApplicationStateChange): Boolean {
         appliedChange = change
+        appliedChanges += change
         return applyResult
     }
+
+    override fun findPendingForWrpId(
+        organizationInternalId: UUID,
+        wrpId: String,
+    ): List<RegistrationApplication> =
+        pendingForWrpId.filter {
+            it.organizationInternalId == organizationInternalId && it.wrpId == wrpId
+        }
 
     override fun findAll(query: RegistrationApplicationQuery): RegistrationApplicationPage {
         requestedQuery = query

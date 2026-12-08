@@ -127,7 +127,9 @@ class RegistrationApplicationService(
 
     /**
      * Validates and stores a create, edit, or revoke application as
-     * pending. All members of the Organization are notified by email.
+     * pending. Pending applications of the Organization for the same
+     * WRP ID are withdrawn: the latest application replaces them. All
+     * members of the Organization are notified by email.
      */
     fun submit(command: SubmitRegistrationApplicationCommand): RegistrationApplicationDetails {
         val representative =
@@ -155,6 +157,14 @@ class RegistrationApplicationService(
                 createdAt = clock.instant(),
             )
 
+        val replaced =
+            replacePendingApplications(
+                organizationInternalId = organizationInternalId,
+                wrpId = command.wrpId,
+                representative = representative,
+                replacedBy = stateChange.application.id,
+            )
+
         applicationRepository.create(
             NewRegistrationApplication(
                 stateChange = stateChange,
@@ -171,7 +181,8 @@ class RegistrationApplicationService(
             subject = "Submitted: ${submitted.subjectOfRequest()}",
             body =
                 "${describe(representative)} applied to ${submitted.describeRequest()}. " +
-                    "The application is pending.",
+                    "The application is pending." +
+                    replacedNote(replaced.size),
         )
 
         return RegistrationApplicationDetails(
@@ -257,6 +268,46 @@ class RegistrationApplicationService(
             EventNotification(subject = subject, body = body),
         )
     }
+
+    /**
+     * Withdraws the Organization's pending applications for [wrpId], so
+     * that only the latest one stays pending. They are logged, and the
+     * email of the new application mentions them.
+     */
+    private fun replacePendingApplications(
+        organizationInternalId: UUID,
+        wrpId: String,
+        representative: Representative,
+        replacedBy: UUID,
+    ): List<RegistrationApplication> =
+        applicationRepository
+            .findPendingForWrpId(organizationInternalId, wrpId)
+            .mapNotNull { pending ->
+                val change = withdrawApplication(pending, representative)
+                if (!applicationRepository.applyStateChange(change)) {
+                    // Accepted or withdrawn in the meantime.
+                    return@mapNotNull null
+                }
+                eventJournal.record(
+                    AuditEvent(
+                        action = "application.withdrawn",
+                        at = change.application.updatedAt,
+                        actor = EventActor.Member(representative.internalID),
+                        organizationId = organizationInternalId,
+                        representative = representative.internalID,
+                        application = pending.id,
+                        reason = "Replaced by application $replacedBy",
+                    ),
+                )
+                change.application
+            }
+
+    private fun replacedNote(count: Int): String =
+        when (count) {
+            0 -> ""
+            1 -> " It replaces the pending application for the same WRP, which is withdrawn."
+            else -> " It replaces the $count pending applications for the same WRP, which are withdrawn."
+        }
 
     private fun describe(representative: Representative): String =
         "${representative.firstName} ${representative.lastName} (${representative.email})"

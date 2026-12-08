@@ -290,6 +290,33 @@ class JdbcRegistrationApplicationRepositoryTest
         }
 
         @Test
+        fun `findPendingForWrpId lists the pending applications for one WRP ID oldest first`() {
+            val older = UUID.fromString("6414332a-8da6-4312-b3d3-a320525ef302")
+            val otherWrp = UUID.fromString("a29a68c2-bae4-4428-845b-59909f2ca621")
+            val withdrawn = UUID.fromString("0b5e3c1e-9f8d-4a39-9d43-6f1c2a7e5b10")
+            insertApplication(
+                newApplicationId = older,
+                applicationCreatedAt = Instant.parse("2026-10-30T07:00:00Z"),
+                applicationUpdatedAt = Instant.parse("2026-10-30T07:00:00Z"),
+            )
+            insertApplication(newApplicationId = otherWrp, wrpId = "wrp-other")
+            insertApplication(newApplicationId = withdrawn)
+            jdbcTemplate.update(
+                "UPDATE applications SET state = 'withdrawn', decided_at = updated_at WHERE id = ?",
+                withdrawn,
+            )
+
+            assertEquals(
+                listOf(older, applicationId),
+                repository.findPendingForWrpId(organizationInternalId, "wrp-acme").map { it.id },
+            )
+            assertEquals(
+                emptyList(),
+                repository.findPendingForWrpId(UUID.randomUUID(), "wrp-acme"),
+            )
+        }
+
+        @Test
         fun `create atomically persists application data hash and initial transition`() {
             val newApplicationId =
                 UUID.fromString(
