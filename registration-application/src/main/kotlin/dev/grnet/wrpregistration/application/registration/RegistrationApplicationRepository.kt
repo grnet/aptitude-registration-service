@@ -73,6 +73,12 @@ interface RegistrationApplicationRepository {
     /** Applies a state transition only if the expected previous state still matches. */
     fun applyStateChange(change: ApplicationStateChange): Boolean
 
+    /** Lists the Organization's pending applications for [wrpId], oldest first. */
+    fun findPendingForWrpId(
+        organizationInternalId: UUID,
+        wrpId: String,
+    ): List<RegistrationApplication>
+
     /** Lists pending applications submitted at or before [submittedBefore], oldest first. */
     fun findPendingSubmittedBefore(
         submittedBefore: Instant,
