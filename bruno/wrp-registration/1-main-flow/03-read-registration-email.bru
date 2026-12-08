@@ -10,8 +10,12 @@ get {
   auth: none
 }
 
-vars:pre-request {
-  mailMessageId: n1UveCn-YCCCN-3WLYhAcPf8UJKPQRx4EaSBiDPunlk
+script:pre-request {
+  // The server has no Mailpit: the code arrives in a real inbox and goes
+  // into registrationCode by hand.
+  if (!bru.getEnvVar("mailpitUrl")) {
+    bru.runner.skipRequest();
+  }
 }
 
 tests {

@@ -1,0 +1,24 @@
+meta {
+  name: Application is withdrawn
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{appUrl}}/organization/applications/{{applicationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the history shows pending, then withdrawn", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.state).to.equal("withdrawn");
+    expect(body.history.map((step) => step.to)).to.deep.equal(["pending", "withdrawn"]);
+  });
+}

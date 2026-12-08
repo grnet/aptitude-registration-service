@@ -1,0 +1,36 @@
+meta {
+  name: Submit revoke application
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{appUrl}}/organization/applications
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "intent": "revoke",
+    "wrpId": "{{wrpId}}"
+  }
+}
+
+tests {
+  test("revoke application is submitted and its ID is saved", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(201);
+    expect(body.intent).to.equal("revoke");
+    expect(body.state).to.equal("pending");
+    bru.setVar("applicationId", body.id);
+  });
+}

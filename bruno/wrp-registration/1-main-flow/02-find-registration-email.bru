@@ -10,6 +10,14 @@ get {
   auth: none
 }
 
+script:pre-request {
+  // The server has no Mailpit: the code arrives in a real inbox and goes
+  // into registrationCode by hand.
+  if (!bru.getEnvVar("mailpitUrl")) {
+    bru.runner.skipRequest();
+  }
+}
+
 tests {
   test("Mailpit contains the registration email", function () {
     const body = res.getBody();

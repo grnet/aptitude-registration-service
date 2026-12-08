@@ -1,0 +1,38 @@
+meta {
+  name: Login
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{keycloakUrl}}/realms/wrp-registry/protocol/openid-connect/token
+  body: formUrlEncoded
+  auth: none
+}
+
+headers {
+  Content-Type: application/x-www-form-urlencoded
+}
+
+body:form-urlencoded {
+  grant_type: password
+  client_id: wrp-local-cli
+  username: {{email}}
+  password: {{password}}
+}
+
+script:pre-request {
+  // The scenario uses the user of 1-main-flow (01-05).
+  if (!bru.getVar("email") && !bru.getEnvVar("email")) {
+    throw new Error("No user yet: run 01-05 of 1-main-flow first.");
+  }
+}
+
+tests {
+  test("Keycloak returns an access token", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.access_token).to.be.a("string").and.not.be.empty;
+    bru.setVar("accessToken", body.access_token);
+  });
+}
