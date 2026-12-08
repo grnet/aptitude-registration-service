@@ -1,0 +1,63 @@
+meta {
+  name: Submit edit application
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{appUrl}}/organization/applications
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "intent": "edit",
+    "wrpId": "{{wrpId}}",
+    "data": {
+      "identifier": [
+        {
+          "identifier": "{{wrpId}}"
+        }
+      ],
+      "legalName": "Bruno Test WRP",
+      "intendedUse": [
+        {
+          "intendedUseIdentifier": "{{intendedUseId}}",
+          "purpose": [
+            {
+              "lang": "en",
+              "content": "Age verification over 18"
+            }
+          ]
+        },
+        {
+          "purpose": [
+            {
+              "lang": "en",
+              "content": "Login"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+
+tests {
+  test("edit application is submitted and its ID is saved", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(201);
+    expect(body.intent).to.equal("edit");
+    expect(body.state).to.equal("pending");
+    bru.setVar("applicationId", body.id);
+  });
+}
