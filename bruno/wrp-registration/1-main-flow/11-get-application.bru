@@ -1,0 +1,25 @@
+meta {
+  name: Get the application
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{appUrl}}/organization/applications/{{applicationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the application has its data and history", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.id).to.equal(bru.getVar("applicationId"));
+    expect(body.data).to.not.equal(undefined);
+    expect(body.history).to.be.an("array").with.lengthOf(1);
+  });
+}

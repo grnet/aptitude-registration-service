@@ -1,7 +1,7 @@
 meta {
   name: Submit create registration application
   type: http
-  seq: 10
+  seq: 9
 }
 
 post {
@@ -28,9 +28,24 @@ body:json {
           "identifier": "{{wrpId}}"
         }
       ],
-      "legalName": "Bruno Test WRP"
+      "legalName": "Bruno Test WRP",
+      "intendedUse": [
+        {
+          "purpose": [
+            {
+              "lang": "en",
+              "content": "Age verification"
+            }
+          ]
+        }
+      ]
     }
   }
+}
+
+script:pre-request {
+  // A new OE ID on every run: a published one cannot be created again.
+  bru.setVar("wrpId", `bruno-wrp-${Date.now()}`);
 }
 
 tests {

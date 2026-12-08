@@ -1,0 +1,56 @@
+meta {
+  name: Record is edited after acceptance
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{appUrl}}/organization/records?limit=50&offset=0
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:pre-request {
+  // The Register accepts pending applications after a delay (30 seconds
+  // for now). Ask every 5 seconds, for up to 2 minutes.
+  const url = `${bru.getEnvVar("appUrl")}/organization/applications/${bru.getVar("applicationId")}`;
+  const headers = { Authorization: `Bearer ${bru.getVar("accessToken")}` };
+  if (!bru.getVar("applicationId")) {
+    throw new Error("No applicationId: did the submit request before this one pass?");
+  }
+  let state = "pending";
+  let error = null;
+  for (let i = 0; i < 24 && state === "pending" && !error; i++) {
+    await bru.sleep(5000);
+    await bru.sendRequest({ method: "GET", url, headers }, function (err, response) {
+      if (err) {
+        error = err.response ? `HTTP ${err.response.status}` : err.message;
+      } else {
+        state = response.data.state;
+      }
+    });
+  }
+  if (error) {
+    throw new Error(`Could not read the application: ${error}`);
+  }
+  if (state !== "accepted") {
+    throw new Error(`The application is ${state}, not accepted`);
+  }
+}
+
+tests {
+  test("the intended use is changed and a new one is added", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    const record = body.items.find((item) => item.wrpId === bru.getVar("wrpId"));
+    expect(record, "record not published").to.not.equal(undefined);
+    const uses = record.data.intendedUse;
+    expect(uses).to.have.lengthOf(2);
+    const kept = uses.find((use) => use.intendedUseIdentifier === bru.getVar("intendedUseId"));
+    expect(kept.purpose[0].content).to.equal("Age verification over 18");
+  });
+}

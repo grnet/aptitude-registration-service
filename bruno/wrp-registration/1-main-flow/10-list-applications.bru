@@ -1,0 +1,25 @@
+meta {
+  name: List pending applications
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{appUrl}}/organization/applications?state=pending&limit=50&offset=0
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the submitted application is listed as pending", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    const submitted = body.items.find((item) => item.id === bru.getVar("applicationId"));
+    expect(submitted, "submitted application not in the list").to.not.equal(undefined);
+    expect(submitted.state).to.equal("pending");
+  });
+}

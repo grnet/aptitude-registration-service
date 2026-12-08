@@ -472,25 +472,44 @@ Email domain: grnet.gr
 Organization: org-grnet
 ```
 
-Run these requests in order:
+The collection has four folders. `1-main-flow` is the main flow: right
+click, Run, or run its requests in order:
 
-1. `01-register-user`
-2. `02-find-registration-email`
-3. `03-read-registration-email`
-4. `02-validate-registration-code`
-5. `03-login-keycloak`
-6. `04-get-profile-dashboard`
-7. `10-submit-create-application`
+1. `01-register-user`: registers a new user with a unique email
+2. `02-find-registration-email`, `03-read-registration-email`: read the
+   code from Mailpit
+3. `04-validate-registration-code`: the user joins the Organization
+4. `05-login-keycloak`: stores the access token for the next requests
+5. `06-get-profile`, `07-get-organization`, `08-list-organization-records`
+6. `09-submit-create-application`: a create application with a unique
+   `wrpId`
+7. `10-list-applications`, `11-get-application`: the application is pending
+8. `12-record-is-published`: waits until the application is accepted
+   automatically, and checks that the record is published
 
-The registration request generates a unique email, so the flow can be repeated
-without manually editing the address. The email and validation code are read
-from Mailpit and the login request stores the Keycloak access token for later
-requests.
+The other three folders show one flow each. Each one logs in with the user
+of `1-main-flow`, submits its own create application and runs to the end, so
+run 01-05 of `1-main-flow` once and then any folder on its own:
 
-After submitting the application, run `04-get-profile-dashboard` again. The
-application should be present in `applications` with state `pending`.
-`05-list-organization-records` lists only published records; submitting an
-application does not publish it.
+- `2-edit-a-record`: the record is published, then an edit changes its
+  intended use and adds a second one
+- `3-revoke-a-record`: the record is published, then a revoke removes it
+- `4-withdraw-a-pending-application`: the application is withdrawn while it is
+  still pending
+
+The requests that wait ask for the application every 5 seconds, for up to 2
+minutes, until it is accepted (after 30 seconds in the `local` profile).
+
+### On the server
+
+Select the `prod` environment. The server has no Mailpit, so requests 02 and
+03 of `1-main-flow` are skipped:
+
+1. In the environment, set `email` to a real inbox and `password` (a secret,
+   it is not saved in the file).
+2. Run `01-register-user` and copy the code from the email into
+   `registrationCode`.
+3. Run the requests from `04-validate-registration-code` on.
 
 ## Continuous integration
 

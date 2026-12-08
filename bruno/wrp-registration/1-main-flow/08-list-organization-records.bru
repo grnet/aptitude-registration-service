@@ -1,0 +1,24 @@
+meta {
+  name: List organization WRP records
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{appUrl}}/organization/records?limit=50&offset=0
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the Organization's published records are listed", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.items).to.be.an("array");
+    expect(body.limit).to.equal(50);
+  });
+}
