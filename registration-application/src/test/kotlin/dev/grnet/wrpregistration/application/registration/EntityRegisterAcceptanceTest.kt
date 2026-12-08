@@ -136,10 +136,9 @@ class EntityRegisterAcceptanceTest
         }
 
         @Test
-        fun `a second create for a published OE ID is refused and stays pending`() {
-            val keycloakId = member("org-twice")
-            val first = submitCreate(keycloakId, "wrp-twice", listOf(use("Login")))
-            val second = submitCreate(keycloakId, "wrp-twice", listOf(use("Login")))
+        fun `a create of another Organization for a published OE ID is refused and stays pending`() {
+            val first = submitCreate(member("org-twice"), "wrp-twice", listOf(use("Login")))
+            val second = submitCreate(member("org-twice-other"), "wrp-twice", listOf(use("Login")))
             accept(first)
 
             assertFailsWith<ApplicationAcceptanceRefused> { accept(second) }

@@ -318,6 +318,35 @@ class JdbcRegistrationApplicationRepository(
         insertTransition(change)
     }
 
+    override fun findPendingForWrpId(
+        organizationInternalId: UUID,
+        wrpId: String,
+    ): List<RegistrationApplication> =
+        jdbcClient
+            .sql(
+                """
+                SELECT
+                    id,
+                    organization,
+                    intent,
+                    state,
+                    wrp_id,
+                    submitted_by,
+                    submitted_by_name,
+                    rejection_reason,
+                    created_at,
+                    updated_at
+                FROM applications
+                WHERE state = 'pending'
+                  AND organization = :organizationInternalId
+                  AND wrp_id = :wrpId
+                ORDER BY created_at, id
+                """.trimIndent(),
+            ).param("organizationInternalId", organizationInternalId)
+            .param("wrpId", wrpId)
+            .query { resultSet, _ -> mapApplication(resultSet) }
+            .list()
+
     @Transactional(readOnly = true)
     override fun findPendingSubmittedBefore(
         submittedBefore: Instant,
