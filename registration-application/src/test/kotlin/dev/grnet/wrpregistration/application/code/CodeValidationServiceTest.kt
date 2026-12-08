@@ -82,7 +82,7 @@ class CodeValidationServiceTest {
         val notification = checkNotNull(fixture.journal.notification)
         assertEquals(representative.internalID, notification.excludeRecipient)
         assertNull(notification.onlyRecipient)
-        assertEquals("New member of ACME Greece", notification.subject)
+        assertEquals("New member: Maria Example joined ACME Greece", notification.subject)
         assertEquals(
             "Maria Example (representative@example.com) is now a member of ACME Greece in the WRP Register.",
             notification.body,

@@ -155,7 +155,7 @@ class CodeValidationService(
                 representative = member.internalID,
             ),
             EventNotification(
-                subject = "New member of ${organization.name}",
+                subject = "New member: ${member.firstName} ${member.lastName} joined ${organization.name}",
                 body =
                     "${member.firstName} ${member.lastName} (${member.email}) " +
                         "is now a member of ${organization.name} in the WRP Register.",

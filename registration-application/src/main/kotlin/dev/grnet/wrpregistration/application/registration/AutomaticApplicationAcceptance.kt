@@ -75,7 +75,7 @@ class AutomaticApplicationAcceptance(
                 application = accepted.id,
             ),
             EventNotification(
-                subject = "Application accepted for WRP ${accepted.wrpId}",
+                subject = "Accepted: ${accepted.subjectOfRequest()}",
                 body =
                     "The application to ${accepted.describeRequest()}, submitted by " +
                         "${accepted.submittedByName}, was accepted.",

@@ -96,7 +96,7 @@ class AutomaticApplicationAcceptanceTest {
         val email = assertNotNull(notification)
         assertNull(email.onlyRecipient)
         assertNull(email.excludeRecipient)
-        assertEquals("Application accepted for WRP wrp-acme", email.subject)
+        assertEquals("Accepted: registration of wrp-acme", email.subject)
         assertEquals(
             "The application to register the WRP wrp-acme, submitted by Maria Example, was accepted.",
             email.body,
