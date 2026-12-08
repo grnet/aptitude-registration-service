@@ -18,7 +18,7 @@ class MailNotificationDelivery(
         val message = SimpleMailMessage()
         message.from = from
         message.setTo(email)
-        message.subject = subject
+        message.subject = registerEmailSubject(subject)
         message.text = body
 
         try {

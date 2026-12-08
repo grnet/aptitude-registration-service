@@ -29,7 +29,7 @@ class MailValidationCodeDeliveryTest {
             message.to,
         )
         assertEquals(
-            "Validate your WRP registration",
+            "[WRP Register] Your registration code",
             message.subject,
         )
         assertEquals(
