@@ -5,10 +5,13 @@ import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.organization.PostalAddress
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class OrganizationServiceTest {
@@ -69,6 +72,81 @@ class OrganizationServiceTest {
         }
     }
 
+    @Test
+    fun `edits the details of the Representative's Organization`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative().joinOrganization(orgInternalId = organization.internalId, joinedAt = now)
+        val organizationRepository = FakeOrganizationRepository(organization = organization)
+        val service = createService(organizationRepository, FakeRepresentativeRepository(representative))
+
+        val result =
+            service.update(
+                UpdateOrganizationCommand(
+                    representativeKeycloakId = representative.keycloakID,
+                    legalName = FieldUpdate.Set("ACME Greece Single Member S.A."),
+                    address = FieldUpdate.Set(AddressUpdate(street = FieldUpdate.Set("New Street 1"), postalCode = FieldUpdate.Clear)),
+                    website = FieldUpdate.Clear,
+                ),
+            )
+
+        val saved = organizationRepository.saved.single()
+        assertEquals("org-acme", saved.organizationId)
+        assertEquals("ACME Greece", saved.name)
+        assertEquals("ACME Greece Single Member S.A.", saved.legalName)
+        assertEquals(PostalAddress(street = "New Street 1", city = "Athens", country = "GR"), saved.address)
+        assertNull(saved.website)
+        assertEquals("contact@example.com", saved.contactEmail)
+        assertEquals(now, saved.updatedAt)
+        assertSame(saved, result.organization)
+    }
+
+    @Test
+    fun `an address with no field left is removed`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative().joinOrganization(orgInternalId = organization.internalId, joinedAt = now)
+        val organizationRepository = FakeOrganizationRepository(organization = organization)
+        val service = createService(organizationRepository, FakeRepresentativeRepository(representative))
+        val clearAll =
+            AddressUpdate(
+                street = FieldUpdate.Clear,
+                city = FieldUpdate.Clear,
+                postalCode = FieldUpdate.Clear,
+                country = FieldUpdate.Clear,
+            )
+
+        service.update(UpdateOrganizationCommand(representative.keycloakID, address = FieldUpdate.Set(clearAll)))
+
+        assertNull(organizationRepository.saved.single().address)
+    }
+
+    @Test
+    fun `a country that is not a two-letter code is refused`() {
+        val organization = existingOrganization()
+        val representative = createRepresentative().joinOrganization(orgInternalId = organization.internalId, joinedAt = now)
+        val organizationRepository = FakeOrganizationRepository(organization = organization)
+        val service = createService(organizationRepository, FakeRepresentativeRepository(representative))
+
+        assertFailsWith<InvalidOrganizationUpdate> {
+            service.update(
+                UpdateOrganizationCommand(
+                    representative.keycloakID,
+                    address = FieldUpdate.Set(AddressUpdate(country = FieldUpdate.Set("Greece"))),
+                ),
+            )
+        }
+        assertEquals(emptyList(), organizationRepository.saved)
+    }
+
+    @Test
+    fun `a Representative without an Organization cannot edit one`() {
+        val representative = createRepresentative()
+        val service = createService(FakeOrganizationRepository(), FakeRepresentativeRepository(representative))
+
+        assertFailsWith<RepresentativeNotInOrganization> {
+            service.update(UpdateOrganizationCommand(representative.keycloakID, website = FieldUpdate.Clear))
+        }
+    }
+
     private fun createService(
         organizationRepository: OrganizationRepository,
         representativeRepository: RepresentativeRepository,
@@ -76,6 +154,7 @@ class OrganizationServiceTest {
         OrganizationService(
             organizationRepository = organizationRepository,
             representativeRepository = representativeRepository,
+            clock = Clock.fixed(now, ZoneOffset.UTC),
         )
 
     private fun createRepresentative(): Representative {
@@ -131,7 +210,11 @@ private class FakeOrganizationRepository(
 
     override fun findEmailDomains(internalId: UUID): List<String> = listOf("acme.example")
 
-    override fun save(organization: Organization): Unit = error("Not used")
+    val saved = mutableListOf<Organization>()
+
+    override fun save(organization: Organization) {
+        saved += organization
+    }
 }
 
 private class FakeRepresentativeRepository(

@@ -1,8 +1,10 @@
 package dev.grnet.wrpregistration.presentation.organization
 
+import dev.grnet.wrpregistration.application.organization.FieldUpdate
 import dev.grnet.wrpregistration.application.organization.OrganizationDetails
 import dev.grnet.wrpregistration.application.organization.OrganizationService
 import dev.grnet.wrpregistration.application.organization.RepresentativeNotInOrganization
+import dev.grnet.wrpregistration.application.organization.UpdateOrganizationCommand
 import dev.grnet.wrpregistration.configuration.SecurityConfiguration
 import dev.grnet.wrpregistration.domain.organization.Organization
 import dev.grnet.wrpregistration.domain.organization.PostalAddress
@@ -77,8 +79,11 @@ class OrganizationControllerTest
                 .andExpect(jsonPath("$.name").value("ACME Greece"))
                 .andExpect(jsonPath("$.emailDomains[0]").value("acme.example"))
                 .andExpect(jsonPath("$.emailDomains[1]").value("acme.gr"))
-                .andExpect(jsonPath("$.legalName").doesNotExist())
-                .andExpect(jsonPath("$.address").doesNotExist())
+                .andExpect(jsonPath("$.legalName").value("ACME Greece S.A."))
+                .andExpect(jsonPath("$.address.street").value("Example Street 10"))
+                .andExpect(jsonPath("$.address.country").value("GR"))
+                .andExpect(jsonPath("$.website").value("https://example.com"))
+                .andExpect(jsonPath("$.contactEmail").value("contact@example.com"))
                 .andExpect(jsonPath("$.members.length()").value(1))
                 .andExpect(
                     jsonPath("$.members[0].id")
@@ -162,7 +167,77 @@ class OrganizationControllerTest
         }
 
         @Test
-        fun `Organizations are not created, edited or invited through the API`() {
+        fun `edits the details of the User's own Organization`() {
+            val keycloakId = UUID.fromString("b86f2680-6b7c-4830-9025-0358724ab12f")
+            val organization = createOrganization().copy(legalName = "ACME Greece Single Member S.A.", website = null)
+            val details =
+                OrganizationDetails(
+                    organization = organization,
+                    emailDomains = listOf("acme.gr"),
+                    members = emptyList(),
+                )
+            val command =
+                UpdateOrganizationCommand(
+                    representativeKeycloakId = keycloakId,
+                    legalName = FieldUpdate.Set("ACME Greece Single Member S.A."),
+                    website = FieldUpdate.Clear,
+                )
+            Mockito.`when`(organizationService.update(command)).thenReturn(details)
+
+            mockMvc
+                .perform(
+                    patch("/api/v1/organization")
+                        .with(jwt().jwt { it.subject(keycloakId.toString()) })
+                        .contentType(MERGE_PATCH)
+                        .content("""{"legalName": "ACME Greece Single Member S.A.", "website": null}"""),
+                ).andExpect(status().isOk)
+                .andExpect(jsonPath("$.id").value("org-acme"))
+                .andExpect(jsonPath("$.legalName").value("ACME Greece Single Member S.A."))
+                .andExpect(jsonPath("$.website").doesNotExist())
+                .andExpect(jsonPath("$.contactEmail").value("contact@example.com"))
+
+            Mockito.verify(organizationService).update(command)
+        }
+
+        @Test
+        fun `the ID and the name of the Organization are not edited`() {
+            mockMvc
+                .perform(
+                    patch("/api/v1/organization")
+                        .with(jwt().jwt { it.subject(UUID.randomUUID().toString()) })
+                        .contentType(MERGE_PATCH)
+                        .content("""{"name": "ACME", "website": "https://acme.example"}"""),
+                ).andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.type").value("urn:problem:invalid-organization-patch"))
+                .andExpect(
+                    jsonPath("$.detail")
+                        .value("Field 'name' cannot be edited: it comes from the list of APTITUDE Organizations"),
+                )
+
+            Mockito.verifyNoInteractions(organizationService)
+        }
+
+        @Test
+        fun `an edit needs a merge patch and a logged-in User`() {
+            mockMvc
+                .perform(
+                    patch("/api/v1/organization")
+                        .with(jwt().jwt { it.subject(UUID.randomUUID().toString()) })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""{"website": "https://acme.example"}"""),
+                ).andExpect(status().isUnsupportedMediaType)
+            mockMvc
+                .perform(
+                    patch("/api/v1/organization")
+                        .contentType(MERGE_PATCH)
+                        .content("""{"website": "https://acme.example"}"""),
+                ).andExpect(status().isUnauthorized)
+
+            Mockito.verifyNoInteractions(organizationService)
+        }
+
+        @Test
+        fun `Organizations are not created or invited through the API`() {
             val user = jwt().jwt { it.subject(UUID.randomUUID().toString()) }
 
             mockMvc
@@ -172,13 +247,6 @@ class OrganizationControllerTest
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""{"id": "org-acme", "name": "ACME Greece"}"""),
                 ).andExpect(status().isNotFound)
-            mockMvc
-                .perform(
-                    patch("/api/v1/organization")
-                        .with(user)
-                        .contentType(MediaType.parseMediaType("application/merge-patch+json"))
-                        .content("""{"name": "ACME"}"""),
-                ).andExpect(status().isMethodNotAllowed)
             mockMvc
                 .perform(
                     post("/api/v1/organization/invitations")
@@ -244,5 +312,9 @@ class OrganizationControllerTest
                 updatedAt = joinedAt,
                 syncedAt = joinedAt,
             )
+        }
+
+        private companion object {
+            val MERGE_PATCH: MediaType = MediaType.parseMediaType("application/merge-patch+json")
         }
     }

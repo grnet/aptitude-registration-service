@@ -3,7 +3,7 @@
   "info": {
     "title": "WRP Registration API",
     "version": "0.5.2",
-    "description": "API of the Wallet-Relying-Party (WRP) Registration backend of the\nEUDI Wallet. The backend implements the roles \"Registration Service\"\nand \"Registrar\" of the APTITUDE Onboarding Process.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service, and\nsubmit applications to publish, edit, or revoke WRP registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the published Register.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API. A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. Organization data is read-only in this API.\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Public Register (APTITUDE Common Register API)\n\nThe public read methods conform to the APTITUDE Common Register API:\n`GET /wrp`, `GET /wrp/{identifier}` and `GET /wrp/check-intended-use`.\nTheir parameters, payload schemas and responses are taken from the\nAPTITUDE Register API OpenAPI specification (version 1.0.0).\nResponses are JWS-signed statements (`application/jwt`), signed or\nsealed by the Registrar; the signing certificate chain is carried in\nthe JWS `x5c` header. For convenience (e.g. for the registration\nportal), the same payload is returned unsigned when the client sends\n`Accept: application/json`. The write methods of the Common Register\nAPI are not offered: registration records change only through\napplications accepted by the Registrar, or through revocation by the\nRegistrar.\n\n## Register data (APTITUDE Register Data Schema)\n\nRegistration records follow the APTITUDE Register Data Schema\n(`WalletRelyingParty`). The following data is provided by the\nRegistrar on acceptance, not by the applicant: `registryURI`, and the\n`intendedUseIdentifier` and `createdAt` of new intended uses (and\n`revokedAt` of ended ones). Published records additionally carry the\nextension properties `wrpId`, `organizationId` and\n`registrationCertificates`; `postalAddress` is excluded from\npublished statements. The published data is the snapshot reviewed\nwhen the latest create/edit application was accepted.\n\nThe **WRP ID** is the value of one of the record's identifiers\n(`identifier`), preferably the EUID where available. The applicant\nstates it when applying to publish a record, it cannot be removed or\nchanged by edits, and it is the `{identifier}` / `rpidentifier` used\nto look the record up in the Common Register API. Only one published\nrecord may have a given WRP ID.\n\n## Registration certificates\n\nRegistration certificates (WRPRCs / WRPACs) are issued and revoked by\nthe CAs, not by this backend: a separate set per intended use, only\nfor WRPs that are legal persons and where a WRPRC is required (CIR\n2025/848, Article 8). They are issued after the create/edit\napplication is accepted, so that they carry the intended-use\nidentifiers assigned by the Register. After an accepted edit, new and\nmodified intended uses get new certificates, and certificates of\nmodified and removed intended uses are revoked; if other WRP data\nchange, all certificates are replaced. When a record is revoked, all\nits certificates are revoked.\n\nThe Registrar records issued and revoked certificates when\nsynchronizing with the CAs. Recording certificates does not change\nthe reviewed data snapshot. Recorded certificates, including revoked\nones, are visible in the published record (`registrationCertificates`)\nand in the Organization's view of its records.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Registrar, on\ncertificate issuance/revocation, on activation/deactivation of a User\naccount, and when a new User joins the Organization.\n\n## Authentication\n\nAll endpoints require an OIDC access token, except for:\n\n* the public endpoints of the Common Register API (`/wrp...`)\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Registrar\nand receive `403` until reactivated.\n"
+    "description": "API of the Wallet-Relying-Party (WRP) Registration backend of the\nEUDI Wallet. The backend implements the roles \"Registration Service\"\nand \"Registrar\" of the APTITUDE Onboarding Process.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service, and\nsubmit applications to publish, edit, or revoke WRP registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the published Register.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API. A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. The ID, name and email domains of an Organization come from that list\nand are read-only; a User can edit the other details of their own\nOrganization (`PATCH /organization`).\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Public Register (APTITUDE Common Register API)\n\nThe public read methods conform to the APTITUDE Common Register API:\n`GET /wrp`, `GET /wrp/{identifier}` and `GET /wrp/check-intended-use`.\nTheir parameters, payload schemas and responses are taken from the\nAPTITUDE Register API OpenAPI specification (version 1.0.0).\nResponses are JWS-signed statements (`application/jwt`), signed or\nsealed by the Registrar; the signing certificate chain is carried in\nthe JWS `x5c` header. For convenience (e.g. for the registration\nportal), the same payload is returned unsigned when the client sends\n`Accept: application/json`. The write methods of the Common Register\nAPI are not offered: registration records change only through\napplications accepted by the Registrar, or through revocation by the\nRegistrar.\n\n## Register data (APTITUDE Register Data Schema)\n\nRegistration records follow the APTITUDE Register Data Schema\n(`WalletRelyingParty`). The following data is provided by the\nRegistrar on acceptance, not by the applicant: `registryURI`, and the\n`intendedUseIdentifier` and `createdAt` of new intended uses (and\n`revokedAt` of ended ones). Published records additionally carry the\nextension properties `wrpId`, `organizationId` and\n`registrationCertificates`; `postalAddress` is excluded from\npublished statements. The published data is the snapshot reviewed\nwhen the latest create/edit application was accepted.\n\nThe **WRP ID** is the value of one of the record's identifiers\n(`identifier`), preferably the EUID where available. The applicant\nstates it when applying to publish a record, it cannot be removed or\nchanged by edits, and it is the `{identifier}` / `rpidentifier` used\nto look the record up in the Common Register API. Only one published\nrecord may have a given WRP ID.\n\n## Registration certificates\n\nRegistration certificates (WRPRCs / WRPACs) are issued and revoked by\nthe CAs, not by this backend: a separate set per intended use, only\nfor WRPs that are legal persons and where a WRPRC is required (CIR\n2025/848, Article 8). They are issued after the create/edit\napplication is accepted, so that they carry the intended-use\nidentifiers assigned by the Register. After an accepted edit, new and\nmodified intended uses get new certificates, and certificates of\nmodified and removed intended uses are revoked; if other WRP data\nchange, all certificates are replaced. When a record is revoked, all\nits certificates are revoked.\n\nThe Registrar records issued and revoked certificates when\nsynchronizing with the CAs. Recording certificates does not change\nthe reviewed data snapshot. Recorded certificates, including revoked\nones, are visible in the published record (`registrationCertificates`)\nand in the Organization's view of its records.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Registrar, on\ncertificate issuance/revocation, on activation/deactivation of a User\naccount, and when a new User joins the Organization.\n\n## Authentication\n\nAll endpoints require an OIDC access token, except for:\n\n* the public endpoints of the Common Register API (`/wrp...`)\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Registrar\nand receive `403` until reactivated.\n"
   },
   "servers": [
     {
@@ -369,6 +369,45 @@
           }
         },
         "description": "Returns the User's Organization, as listed among the Organizations\nparticipating in APTITUDE, and its Users.\n"
+      },
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "operationId": "updateOrganization",
+        "summary": "Edit the details of the User's Organization",
+        "description": "Applies a JSON merge patch (RFC 7396) to the details of the User's\nown Organization: a field left out stays as it is, a field set to\n`null` is removed. Inside `address`, each field is merged in the same\nway. The ID, name and email domains come from the list of APTITUDE\nOrganizations and cannot be edited; a patch that names them, or an\nunknown field, is refused.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The edited Organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/organization/records": {
@@ -1145,6 +1184,21 @@
           {
             "type": "object",
             "properties": {
+              "legalName": {
+                "type": "string",
+                "description": "Legal name, e.g. `GRNET S.A.`; edited by the Users of the Organization."
+              },
+              "address": {
+                "$ref": "#/components/schemas/OrganizationAddress"
+              },
+              "website": {
+                "type": "string",
+                "description": "Website of the Organization."
+              },
+              "contactEmail": {
+                "type": "string",
+                "description": "Contact email address of the Organization."
+              },
               "members": {
                 "type": "array",
                 "readOnly": true,
@@ -2783,6 +2837,92 @@
           },
           "offset": {
             "type": "integer"
+          }
+        }
+      },
+      "OrganizationAddress": {
+        "type": "object",
+        "description": "Postal address of the Organization. Fields that are not set are left out.",
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Two-letter country code, e.g. `EL` for Greece as in EU lists."
+          }
+        }
+      },
+      "OrganizationPatch": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "description": "JSON merge patch of the details of an Organization. A value sets a field, `null` removes it; strings must not be blank.",
+        "properties": {
+          "legalName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "address": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "street": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "postalCode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Z]{2}$"
+              }
+            }
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "contactEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
           }
         }
       }

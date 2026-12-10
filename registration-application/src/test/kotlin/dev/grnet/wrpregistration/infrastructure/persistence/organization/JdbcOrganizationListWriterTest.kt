@@ -75,6 +75,28 @@ class JdbcOrganizationListWriterTest
             )
         }
 
+        @Test
+        fun `details edited by Users stay when the list is written again`() {
+            val rows = listOf(OrganizationImportRow("org-grnet", "GRNET", listOf("grnet.gr")))
+            writer.write(rows)
+            jdbcTemplate.update(
+                """
+                UPDATE organizations
+                SET legal_name = 'GRNET S.A.', street = '7, Kifisias Av.', country = 'EL', website = 'https://grnet.gr/'
+                """.trimIndent(),
+            )
+
+            writer.write(rows)
+
+            assertEquals(
+                "GRNET|GRNET S.A.|7, Kifisias Av.|EL|https://grnet.gr/",
+                jdbcTemplate.queryForObject(
+                    "SELECT name || '|' || legal_name || '|' || street || '|' || country || '|' || website FROM organizations",
+                    String::class.java,
+                ),
+            )
+        }
+
         private fun domainOwners(): List<String> =
             jdbcTemplate
                 .queryForList(

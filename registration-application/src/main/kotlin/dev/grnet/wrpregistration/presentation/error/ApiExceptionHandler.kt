@@ -1,6 +1,7 @@
 package dev.grnet.wrpregistration.presentation.error
 
 import dev.grnet.wrpregistration.application.code.InvalidValidationCode
+import dev.grnet.wrpregistration.application.organization.InvalidOrganizationUpdate
 import dev.grnet.wrpregistration.application.organization.RepresentativeNotInOrganization
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordAccessDenied
 import dev.grnet.wrpregistration.application.registration.ApplicationAccessDenied
@@ -190,6 +191,15 @@ class ApiExceptionHandler {
             typeUri = "urn:problem:organization-read-access-denied",
             title = "Organization Read Access Denied",
             detail = "Active verified organization membership is required",
+        )
+
+    @ExceptionHandler(InvalidOrganizationUpdate::class)
+    fun handleInvalidOrganizationUpdate(exception: InvalidOrganizationUpdate): ProblemDetail =
+        createProblem(
+            status = HttpStatus.BAD_REQUEST,
+            typeUri = "urn:problem:invalid-organization-patch",
+            title = "Invalid organization patch",
+            detail = exception.reason,
         )
 
     private fun createProblem(
