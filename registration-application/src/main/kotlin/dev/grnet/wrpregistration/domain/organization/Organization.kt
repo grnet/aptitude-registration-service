@@ -18,6 +18,25 @@ data class Organization(
         require(organizationId.isNotEmpty()) { "Organization id must not be empty" }
         require(name.isNotEmpty()) { "Name must not be empty" }
     }
+
+    /**
+     * Returns a copy with new details. The ID and the name stay: they come
+     * from the Organization list.
+     */
+    fun updateDetails(
+        legalName: String?,
+        address: PostalAddress?,
+        website: String?,
+        contactEmail: String?,
+        updatedAt: Instant,
+    ): Organization =
+        copy(
+            legalName = legalName,
+            address = address,
+            website = website,
+            contactEmail = contactEmail,
+            updatedAt = updatedAt,
+        )
 }
 
 data class PostalAddress(
