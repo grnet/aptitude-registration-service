@@ -1,0 +1,25 @@
+meta {
+  name: Organization is edited
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{appUrl}}/organization
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("the edit is saved", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.legalName).to.equal("GRNET S.A.");
+    expect(body.address.city).to.equal("Athens");
+    expect(body.website).to.equal("https://grnet.gr/");
+  });
+}

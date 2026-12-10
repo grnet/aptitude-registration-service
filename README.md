@@ -472,7 +472,7 @@ Email domain: grnet.gr
 Organization: org-grnet
 ```
 
-The collection has four folders. `1-main-flow` is the main flow: right
+The collection has five folders. `1-main-flow` is the main flow: right
 click, Run, or run its requests in order:
 
 1. `01-register-user`: registers a new user with a unique email
@@ -487,15 +487,17 @@ click, Run, or run its requests in order:
 8. `12-record-is-published`: waits until the application is accepted
    automatically, and checks that the record is published
 
-The other three folders show one flow each. Each one logs in with the user
-of `1-main-flow`, submits its own create application and runs to the end, so
-run 01-05 of `1-main-flow` once and then any folder on its own:
+The other folders show one flow each. Each one logs in with the user of
+`1-main-flow` and runs to the end, so run 01-05 of `1-main-flow` once and
+then any folder on its own:
 
 - `2-edit-a-record`: the record is published, then an edit changes its
   intended use and adds a second one
 - `3-revoke-a-record`: the record is published, then a revoke removes it
 - `4-withdraw-a-pending-application`: the application is withdrawn while it is
   still pending
+- `5-edit-the-organization`: sets the legal name, address and website of
+  GRNET, checks that they are saved, and that the name cannot be edited
 
 The requests that wait ask for the application every 5 seconds, for up to 2
 minutes, until it is accepted (after 30 seconds in the `local` profile).
