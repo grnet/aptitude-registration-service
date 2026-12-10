@@ -1,0 +1,48 @@
+meta {
+  name: Edit organization
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{appUrl}}/organization
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Content-Type: application/merge-patch+json
+}
+
+body:json {
+  {
+    "legalName": "GRNET S.A.",
+    "address": {
+      "street": "7, Kifisias Av.",
+      "city": "Athens",
+      "postalCode": "11523",
+      "country": "EL"
+    },
+    "website": "https://grnet.gr/"
+  }
+}
+
+tests {
+  test("the details change and the ID and name stay", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.id).to.equal(bru.getEnvVar("expectedOrganizationId"));
+    expect(body.legalName).to.equal("GRNET S.A.");
+    expect(body.address).to.deep.equal({
+      street: "7, Kifisias Av.",
+      city: "Athens",
+      postalCode: "11523",
+      country: "EL",
+    });
+    expect(body.website).to.equal("https://grnet.gr/");
+  });
+}
