@@ -1,0 +1,11 @@
+**
+!gradlew
+!gradle/
+!gradle/**
+!build.gradle.kts
+!settings.gradle.kts
+!src/
+!src/main/
+!src/main/**
+src/main/kotlin/dev/grnet/wrpregistration/application/registrar/
+src/main/kotlin/dev/grnet/wrpregistration/presentation/registrar/
