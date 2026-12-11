@@ -1,0 +1,23 @@
+meta {
+  name: Reject application
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{registrarBaseUrl}}/api/v1/registrar/applications/{{applicationId}}/reject
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{registrarAccessToken}}
+}
+
+body:json {
+  {"reason":"The organization evidence is incomplete."}
+}
+
+assert {
+  res.status: eq 204
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Review application
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{registrarBaseUrl}}/api/v1/registrar/applications/{{applicationId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{registrarAccessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
