@@ -1,6 +1,7 @@
 package dev.grnet.wrpregistration.infrastructure.persistence.record
 
 import dev.grnet.wrpregistration.application.record.ControlledRegistrationRecordQuery
+import dev.grnet.wrpregistration.application.record.PublicRegisterSearch
 import dev.grnet.wrpregistration.application.record.RegistrationCertificateStatus
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -18,6 +19,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @Testcontainers
@@ -183,6 +186,250 @@ class JdbcControlledRegistrationRecordQueryRepositoryTest
             assertEquals(20, page.limit)
             assertEquals(5, page.offset)
             assertTrue(page.items.isEmpty())
+        }
+
+        @Test
+        fun `findPublished returns the current data and certificates of a WRP`() {
+            val organization =
+                insertOrganization(
+                    businessId = "org-acme",
+                    email = "acme@example.com",
+                )
+            val record =
+                insertRecord(
+                    organization = organization,
+                    wrpId = "wrp-acme",
+                    dataJson =
+                        "{\"identifier\":[],\"versionMarker\":\"one\"}",
+                )
+            val currentVersionId =
+                insertNextVersion(
+                    organization = organization,
+                    record = record,
+                    dataJson =
+                        "{\"identifier\":[],\"versionMarker\":\"two\"}",
+                )
+            insertCertificateHistory(
+                recordId = record.recordId,
+                versionId = currentVersionId,
+            )
+            insertRecord(
+                organization = organization,
+                wrpId = "wrp-other",
+                dataJson = "{\"identifier\":[]}",
+            )
+
+            val result = assertNotNull(repository.findPublished("wrp-acme"))
+
+            assertEquals("wrp-acme", result.wrpId)
+            assertEquals("org-acme", result.organizationId)
+            assertEquals(
+                "two",
+                jsonMapper
+                    .readTree(result.dataJson)
+                    .get("versionMarker")
+                    .asString(),
+            )
+            assertEquals(
+                listOf("certificate-valid", "certificate-revoked"),
+                result.registrationCertificates.map {
+                    it.certificateIdentifier
+                },
+            )
+        }
+
+        @Test
+        fun `findPublished does not return removed or unknown WRPs`() {
+            val organization =
+                insertOrganization(
+                    businessId = "org-acme",
+                    email = "acme@example.com",
+                )
+            val record =
+                insertRecord(
+                    organization = organization,
+                    wrpId = "wrp-removed",
+                    dataJson = "{\"identifier\":[]}",
+                )
+            jdbcTemplate.update(
+                """
+                UPDATE registration_records
+                SET state = 'removed',
+                    removed_at = now(),
+                    removed_by_registrar = 'Registry Officer'
+                WHERE id = ?
+                """.trimIndent(),
+                record.recordId,
+            )
+
+            assertNull(repository.findPublished("wrp-removed"))
+            assertNull(repository.findPublished("wrp-unknown"))
+        }
+
+        @Test
+        fun `search lists the published WRPs by WRP ID, one page at a time`() {
+            insertSearchRecords()
+
+            assertEquals(listOf("wrp-alpha", "wrp-bravo", "wrp-charlie"), searchWrpIds(PublicRegisterSearch()))
+
+            val first = repository.search(PublicRegisterSearch(limit = 2))
+            assertEquals(listOf("wrp-alpha", "wrp-bravo"), first.items.map { it.wrpId })
+            assertEquals("wrp-bravo", first.nextAfterWrpId)
+
+            val second = repository.search(PublicRegisterSearch(afterWrpId = "wrp-bravo", limit = 2))
+            assertEquals(listOf("wrp-charlie"), second.items.map { it.wrpId })
+            assertNull(second.nextAfterWrpId)
+        }
+
+        @Test
+        fun `search filters by the data of the WRPs`() {
+            insertSearchRecords()
+
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(identifier = "wrp-alpha")))
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(legalName = "alpha bank")))
+            assertEquals(listOf("wrp-charlie"), searchWrpIds(PublicRegisterSearch(legalName = "100%")))
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(tradeName = "PAY")))
+            assertEquals(
+                listOf("wrp-alpha"),
+                searchWrpIds(PublicRegisterSearch(policy = "https://alpha.example/privacy")),
+            )
+            assertEquals(
+                listOf("wrp-alpha"),
+                searchWrpIds(PublicRegisterSearch(policy = "https://alpha.example/iu-privacy")),
+            )
+            assertEquals(listOf("wrp-bravo"), searchWrpIds(PublicRegisterSearch(entitlement = PID_PROVIDER)))
+            assertEquals(listOf("wrp-charlie"), searchWrpIds(PublicRegisterSearch(usesIntermediary = "wrp-bravo")))
+            assertEquals(listOf("wrp-bravo"), searchWrpIds(PublicRegisterSearch(isIntermediary = true)))
+            assertEquals(
+                listOf("wrp-alpha", "wrp-charlie"),
+                searchWrpIds(PublicRegisterSearch(isIntermediary = false)),
+            )
+            assertEquals(
+                listOf("wrp-alpha"),
+                searchWrpIds(
+                    PublicRegisterSearch(
+                        providesAttestation = "{\"meta\":{\"vct_values\":[\"https://alpha.example/bank-account\"]}}",
+                    ),
+                ),
+            )
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(text = "banking")))
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(text = "open an ACCOUNT")))
+            assertEquals(listOf("wrp-charlie"), searchWrpIds(PublicRegisterSearch(organizationId = "org-other")))
+            assertEquals(listOf("wrp-alpha", "wrp-charlie"), searchWrpIds(PublicRegisterSearch(country = "EL")))
+            assertEquals(emptyList(), searchWrpIds(PublicRegisterSearch(country = "DE", text = "alpha")))
+        }
+
+        @Test
+        fun `search looks only at current intended uses`() {
+            insertSearchRecords()
+
+            assertEquals(
+                listOf("wrp-alpha"),
+                searchWrpIds(PublicRegisterSearch(intendedUseIdentifier = "iu-alpha-1")),
+            )
+            assertEquals(
+                emptyList(),
+                searchWrpIds(PublicRegisterSearch(intendedUseIdentifier = "iu-alpha-ended")),
+            )
+            assertEquals(listOf("wrp-alpha"), searchWrpIds(PublicRegisterSearch(credentialFormat = "dc+sd-jwt")))
+            assertEquals(emptyList(), searchWrpIds(PublicRegisterSearch(credentialFormat = "mso_mdoc")))
+        }
+
+        private fun searchWrpIds(search: PublicRegisterSearch): List<String> = repository.search(search).items.map { it.wrpId }
+
+        /** Three published WRPs and a removed one (wrp-delta). */
+        private fun insertSearchRecords() {
+            val organization = insertOrganization(businessId = "org-acme", email = "acme@example.com")
+            val other = insertOrganization(businessId = "org-other", email = "other@example.com")
+            insertRecord(
+                organization = organization,
+                wrpId = "wrp-alpha",
+                dataJson =
+                    """
+                    {
+                      "identifier": [{"identifier": "wrp-alpha", "type": "http://data.europa.eu/eudi/id/VATIN"}],
+                      "legalPerson": {"legalName": ["Alpha Bank S.A."]},
+                      "tradeName": "AlphaPay",
+                      "country": "EL",
+                      "entitlement": ["$SERVICE_PROVIDER"],
+                      "isIntermediary": false,
+                      "policy": [{"type": "privacy-policy", "policyURI": "https://alpha.example/privacy"}],
+                      "srvDescription": [[{"lang": "en", "content": "Online banking"}]],
+                      "providesAttestations": [{
+                        "format": "dc+sd-jwt",
+                        "meta": {"vct_values": ["https://alpha.example/bank-account"]},
+                        "claim": [{"path": ["iban"]}]
+                      }],
+                      "intendedUse": [
+                        {
+                          "intendedUseIdentifier": "iu-alpha-1",
+                          "purpose": [{"lang": "en", "content": "Open an account"}],
+                          "privacyPolicy": [{"type": "privacy-policy", "policyURI": "https://alpha.example/iu-privacy"}],
+                          "credential": [{"format": "dc+sd-jwt", "meta": {"vct_values": ["https://example.eu/pid"]}}],
+                          "createdAt": "2026-12-01"
+                        },
+                        {
+                          "intendedUseIdentifier": "iu-alpha-ended",
+                          "purpose": [{"lang": "en", "content": "Old use"}],
+                          "privacyPolicy": [],
+                          "credential": [{"format": "mso_mdoc", "meta": {}}],
+                          "createdAt": "2026-10-01",
+                          "revokedAt": "2026-11-01"
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+            )
+            insertRecord(
+                organization = organization,
+                wrpId = "wrp-bravo",
+                dataJson =
+                    """
+                    {
+                      "identifier": [{"identifier": "wrp-bravo"}],
+                      "legalPerson": {"legalName": ["Bravo Health"]},
+                      "country": "DE",
+                      "entitlement": ["$PID_PROVIDER"],
+                      "isIntermediary": true
+                    }
+                    """.trimIndent(),
+            )
+            insertRecord(
+                organization = other,
+                wrpId = "wrp-charlie",
+                dataJson =
+                    """
+                    {
+                      "identifier": [{"identifier": "wrp-charlie"}],
+                      "legalPerson": {"legalName": ["Charlie 100% Ltd"]},
+                      "country": "EL",
+                      "usesIntermediary": [{"identifier": [{"identifier": "wrp-bravo"}], "tradeName": "Bravo"}]
+                    }
+                    """.trimIndent(),
+            )
+            val removed =
+                insertRecord(
+                    organization = organization,
+                    wrpId = "wrp-delta",
+                    dataJson =
+                        """
+                        {
+                          "identifier": [{"identifier": "wrp-delta"}],
+                          "country": "EL",
+                          "intendedUse": [{"intendedUseIdentifier": "iu-delta", "createdAt": "2026-12-01"}]
+                        }
+                        """.trimIndent(),
+                )
+            jdbcTemplate.update(
+                """
+                UPDATE registration_records
+                SET state = 'removed',
+                    removed_at = now(),
+                    removed_by_registrar = 'Registry Officer'
+                WHERE id = ?
+                """.trimIndent(),
+                removed.recordId,
+            )
         }
 
         private fun insertOrganization(
@@ -520,5 +767,8 @@ class JdbcControlledRegistrationRecordQueryRepositoryTest
             @JvmField
             val postgres =
                 PostgreSQLContainer("postgres:18.6-alpine")
+
+            private const val SERVICE_PROVIDER = "https://uri.etsi.org/19475/Entitlement/Service_Provider"
+            private const val PID_PROVIDER = "https://uri.etsi.org/19475/Entitlement/PID_Provider"
         }
     }
