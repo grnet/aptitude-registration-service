@@ -28,6 +28,87 @@ Commands that start with `./gradlew` must therefore run from the Gradle project:
 cd registration-application
 ```
 
+## Project map and profile extensions
+
+The application is one Gradle module with five logical packages. The diagrams
+below keep the dependency direction visible while separating the runtime
+profiles. Blue is the shared application core; green is an environment service;
+amber is a profile extension.
+
+### Shared application core
+
+```mermaid
+flowchart LR
+    HTTP["HTTP / JWT"] --> P["presentation<br/>REST API and validation"]
+    P --> A["application<br/>Use cases and workflows"]
+    A --> D["domain<br/>Entities and business rules"]
+    I["infrastructure<br/>Adapters and persistence"] --> A
+    C["configuration<br/>Wiring and security"] -.-> P
+    C -.-> A
+    C -.-> I
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#172554
+    class P,A,D,I,C core
+```
+
+### `prod` deployment
+
+```mermaid
+flowchart TB
+    WEB["Caddy<br/>HTTPS / reverse proxy"] --> APP["registration-application"]
+    APP --> DB[("PostgreSQL")]
+    APP --> KC["Keycloak<br/>OIDC + users"]
+    APP --> SMTP["External SMTP"]
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#172554
+    classDef env fill:#dcfce7,stroke:#15803d,color:#14532d
+    class APP core
+    class WEB,DB,KC,SMTP env
+```
+
+### `test` / local development
+
+```mermaid
+flowchart TB
+    APP["registration-application<br/>Spring local"] --> DB[("PostgreSQL")]
+    APP --> KC["Keycloak"]
+    APP --> MAIL["Mailpit<br/>email inbox"]
+    PG["pgAdmin"] --> DB
+    APP -.-> AUTO["Automatic acceptance<br/>local property"]
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#172554
+    classDef env fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef ext fill:#fef3c7,stroke:#b45309,color:#78350f
+    class APP core
+    class DB,KC,MAIL,PG env
+    class AUTO ext
+```
+
+### Optional `demo` extensions
+
+```mermaid
+flowchart LR
+    SNAP["JSON trust-list snapshot"] --> TRUST["TrustListCatalog"] --> PROFILE["/api/v1/me dashboard"]
+    ORG["OrganizationListSource"] -.-> PROFILE
+    CA["CertificateAuthorityPort<br/>unavailable / openssl / partner"] -.-> APP["application + infrastructure"]
+    classDef core fill:#dbeafe,stroke:#1d4ed8,color:#172554
+    classDef ext fill:#fef3c7,stroke:#b45309,color:#78350f
+    class PROFILE,APP core
+    class SNAP,TRUST,ORG,CA ext
+```
+
+| Profile / configuration | Core and extensions |
+| --- | --- |
+| Compose `prod` | Backend, PostgreSQL, Keycloak. The server overlay adds Caddy; configure external SMTP. |
+| Compose `test` | Same core plus Mailpit and pgAdmin. |
+| Spring `local` | Local defaults and automatic acceptance. **Currently selected by both Compose profiles**, including the server overlay. |
+| Spring `demo` | Trust-list snapshots only when `wrp.demo.trustlist.enabled=true` and snapshot bindings are configured; can be combined with `local`. |
+| Any Spring profile | Organization list uses `wrp.organizations.source=demo` by default (does not require the `demo` profile). Notifications are enabled by shared configuration. CA mode is selected with `wrp.certificate-authority.mode`; `partner` requires exactly one supplied adapter. |
+
+`prod` and `test` are Compose profiles, not separate Spring configurations.
+Automatic acceptance is property-controlled (`wrp.auto-accept.enabled`), so it
+can also be enabled or disabled independently of a profile. The partner CA and
+an alternative organization source are extension points, not bundled external
+integrations. Trust-list snapshots enrich the dashboard without publishing
+local records.
+
 ## Layered architecture
 
 The code is organized by technical responsibility. Each layer has a clear job,
@@ -525,6 +606,13 @@ GitHub Actions runs for every pull request and for pushes to `main`:
 The Testcontainers integration tests mark their Spring contexts dirty after
 each test class. This prevents a cached datasource from pointing to a
 PostgreSQL container that has already been stopped.
+
+## Contributing
+
+Development and pull-request conventions are documented in
+[`CONTRIBUTING.md`](CONTRIBUTING.md). In brief, run `./gradlew ktlintCheck test`
+from `registration-application`, keep changes focused, and never commit local
+credentials or generated build output.
 
 ## Main technology choices
 
