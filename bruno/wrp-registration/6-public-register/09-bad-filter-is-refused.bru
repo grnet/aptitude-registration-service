@@ -1,0 +1,26 @@
+meta {
+  name: Public - bad filter is refused
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{appUrl}}/wrp?country=Greece
+  body: none
+  auth: none
+}
+
+params:query {
+  country: Greece
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("400 says what is wrong", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().message).to.equal("country must be two capital letters or EU");
+  });
+}

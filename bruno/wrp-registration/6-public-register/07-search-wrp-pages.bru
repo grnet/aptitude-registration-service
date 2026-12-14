@@ -1,0 +1,32 @@
+meta {
+  name: Public - search WRPs one per page
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{appUrl}}/wrp?limit=1
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 1
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("a page has at most 1 WRP and says if there is a next one", function () {
+    const body = res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(body.data).to.be.an("array").with.lengthOf(1);
+    expect(body.pagination.has_next_page).to.be.a("boolean");
+    if (body.pagination.has_next_page) {
+      expect(body.pagination.next_cursor).to.be.a("string").and.not.be.empty;
+      expect(res.getHeader("x-next-cursor")).to.equal(body.pagination.next_cursor);
+    }
+  });
+}
