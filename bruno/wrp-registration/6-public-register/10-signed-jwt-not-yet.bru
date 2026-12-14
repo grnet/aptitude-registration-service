@@ -1,0 +1,26 @@
+meta {
+  name: Public - signed JWT is not supported yet
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{appUrl}}/wrp/{{wrpId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/jwt
+}
+
+docs {
+  TODO: the signed answer (application/jwt) comes after the CA work.
+  Then this request must answer 200 with a JWS, not 406.
+}
+
+tests {
+  test("406 until the Register signs its answers", function () {
+    expect(res.getStatus()).to.equal(406);
+  });
+}

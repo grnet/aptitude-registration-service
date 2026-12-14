@@ -1,0 +1,22 @@
+meta {
+  name: Public - unknown WRP is not found
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{appUrl}}/wrp/no-such-wrp
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("404 with the message of the APTITUDE API", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody().message).to.equal("Requested Wallet-Relying Party was not found.");
+  });
+}
