@@ -14,9 +14,9 @@ class OpenApiContractTest {
         val document = loadDocument()
 
         assertEquals("3.1.0", document["openapi"]?.stringValue())
-        assertEquals("0.5.2", document["info"]?.get("version")?.stringValue())
+        assertEquals("0.6.1", document["info"]?.get("version")?.stringValue())
         assertEquals(
-            "WRP Registration API",
+            "Entity Registration API",
             document["info"]?.get("title")?.stringValue(),
         )
     }

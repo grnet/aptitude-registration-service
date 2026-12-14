@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "WRP Registration API",
-    "version": "0.5.2",
-    "description": "API of the Wallet-Relying-Party (WRP) Registration backend of the\nEUDI Wallet. The backend implements the roles \"Registration Service\"\nand \"Registrar\" of the APTITUDE Onboarding Process.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service, and\nsubmit applications to publish, edit, or revoke WRP registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the published Register.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API. A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. The ID, name and email domains of an Organization come from that list\nand are read-only; a User can edit the other details of their own\nOrganization (`PATCH /organization`).\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Public Register (APTITUDE Common Register API)\n\nThe public read methods conform to the APTITUDE Common Register API:\n`GET /wrp`, `GET /wrp/{identifier}` and `GET /wrp/check-intended-use`.\nTheir parameters, payload schemas and responses are taken from the\nAPTITUDE Register API OpenAPI specification (version 1.0.0).\nResponses are JWS-signed statements (`application/jwt`), signed or\nsealed by the Registrar; the signing certificate chain is carried in\nthe JWS `x5c` header. For convenience (e.g. for the registration\nportal), the same payload is returned unsigned when the client sends\n`Accept: application/json`. The write methods of the Common Register\nAPI are not offered: registration records change only through\napplications accepted by the Registrar, or through revocation by the\nRegistrar.\n\n## Register data (APTITUDE Register Data Schema)\n\nRegistration records follow the APTITUDE Register Data Schema\n(`WalletRelyingParty`). The following data is provided by the\nRegistrar on acceptance, not by the applicant: `registryURI`, and the\n`intendedUseIdentifier` and `createdAt` of new intended uses (and\n`revokedAt` of ended ones). Published records additionally carry the\nextension properties `wrpId`, `organizationId` and\n`registrationCertificates`; `postalAddress` is excluded from\npublished statements. The published data is the snapshot reviewed\nwhen the latest create/edit application was accepted.\n\nThe **WRP ID** is the value of one of the record's identifiers\n(`identifier`), preferably the EUID where available. The applicant\nstates it when applying to publish a record, it cannot be removed or\nchanged by edits, and it is the `{identifier}` / `rpidentifier` used\nto look the record up in the Common Register API. Only one published\nrecord may have a given WRP ID.\n\n## Registration certificates\n\nRegistration certificates (WRPRCs / WRPACs) are issued and revoked by\nthe CAs, not by this backend: a separate set per intended use, only\nfor WRPs that are legal persons and where a WRPRC is required (CIR\n2025/848, Article 8). They are issued after the create/edit\napplication is accepted, so that they carry the intended-use\nidentifiers assigned by the Register. After an accepted edit, new and\nmodified intended uses get new certificates, and certificates of\nmodified and removed intended uses are revoked; if other WRP data\nchange, all certificates are replaced. When a record is revoked, all\nits certificates are revoked.\n\nThe Registrar records issued and revoked certificates when\nsynchronizing with the CAs. Recording certificates does not change\nthe reviewed data snapshot. Recorded certificates, including revoked\nones, are visible in the published record (`registrationCertificates`)\nand in the Organization's view of its records.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Registrar, on\ncertificate issuance/revocation, on activation/deactivation of a User\naccount, and when a new User joins the Organization.\n\n## Authentication\n\nAll endpoints require an OIDC access token, except for:\n\n* the public endpoints of the Common Register API (`/wrp...`)\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Registrar\nand receive `403` until reactivated.\n"
+    "title": "Entity Registration API",
+    "version": "0.6.1",
+    "description": "API of the Entity Registration Service, used to onboard Operational\nEntities (OEs) according to the APTITUDE Onboarding Process. An OE is\neither a Wallet-Relying Party (WRP) or a Wallet Provider (WP). The\nservice combines:\n\n1. the Registration Service and Registrar roles for WRPs, and\n2. a mocked Notification Service for WPs (APTITUDE has no Member\n   State or European Commission actors, so notification is emulated).\n\nThe service is operated by the **Entity Registrar**; for WRPs the\nEntity Registrar coincides with the Registrar.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service,\nand submit applications to create, edit or revoke OE registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Entity Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the **Entity Register**, which contains the registered\nWRPs (the published Register) and the list of notified WPs, and the\nlist of Certificate Authorities (CAs) used by the service.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API (APTITUDE ADR-02). A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. The ID, name and email domains of an Organization come from that list\nand are read-only; a User can edit the other details of their own\nOrganization (`PATCH /organization`).\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Entity Register (public)\n\n* **WRPs**: `GET /wrp`, `GET /wrp/{identifier}` and\n  `GET /wrp/check-intended-use` conform to the \"Public Register\"\n  functionality of the APTITUDE Wallet-Relying Party Register API\n  (version 1.0.0 of its OpenAPI specification, as published in v1.1 of\n  the APTITUDE trust specifications): search/list, get by identifier\n  and intended-use check. The identifier used to look up a WRP\n  (`{identifier}`, `rpidentifier`) is its OE ID. Responses are\n  JWS-signed statements (`application/jwt`), signed or sealed by the\n  Registrar; the signing certificate chain is carried in the JWS `x5c`\n  header. For convenience, the same payload is returned unsigned when\n  the client sends `Accept: application/json`. The \"Registration\"\n  operations of the Wallet-Relying Party Register API are not offered;\n  registration is done through applications (see below).\n* **WPs**: `GET /wp` supports only text search on the OE ID; the empty\n  query lists all notified WPs.\n\n## Certificate Authorities (public)\n\n`GET /cas` lists the CAs that issue the certificates of OEs, with at\nleast the name, endpoint and types of certificates issued of each CA.\nThe list is configured at deployment and is not managed through this\nAPI. CAs that issue X.509 certificates (sign/seal certificates and\nWRPACs) may optionally use the ACME protocol for their issuance and\nrevocation.\n\n## Trust Services callbacks\n\nWhen a create, edit or revocation of a record is accepted, the\nEntity Registration Service sends a request to the Trust Services\n(outside this API). The Trust Services answer asynchronously: either\nthey call `POST /trust-services/callbacks`, or the service checks\ntheir published data periodically. The callback is used only by the\nTrust Services, with an access token issued to them by the\nauthentication service as an OIDC client (not a User token).\n\n## OE identifiers\n\nEach OE has a globally-unique **OE ID** and is controlled by one\nOrganization. Only one published record may have a given OE ID.\n\n* **WRP**: the OE ID is the value of one of the record's identifiers\n  (`identifier` in the APTITUDE Register Data Schema), preferably the\n  EUID where available. The applicant states it in the create\n  application; edits cannot remove or change it.\n* **WP**: the OE ID is an opaque identifier assigned by the service\n  when the create application is submitted.\n\n## Registration data\n\n* **WRP** records follow the APTITUDE Register Data Schema\n  (`WalletRelyingParty`). The following data is provided by the\n  Entity Register on acceptance, not by the applicant: `registryURI`,\n  and the `intendedUseIdentifier` and `createdAt` of new intended uses\n  (and `revokedAt` of ended ones). `postalAddress` is excluded from\n  published statements.\n* **WP** records carry the WP notification data (`WalletProvider`).\n  Its content is provisional: the chapter does not define it yet.\n\nThe published data of a record is the data snapshot taken when its\nlatest create/edit application was accepted.\n\n## Certificates\n\nAll certificates are issued and revoked by the CAs (see\n`GET /cas`), not by this service; the Entity Registrar records them when synchronizing with\nthe CAs. Recording certificates does not change the reviewed data\nsnapshot. Recorded certificates, including revoked ones, are visible\nin published records and in the Organization's view of its records.\n\n* **Sign/seal certificates** (X.509) are issued to PID Providers,\n  Attestation Providers (WRPs with a PID/EAA provider entitlement) and\n  WPs.\n* **WRPACs** (X.509): one WRPAC is issued to every WRP.\n* **WRPRCs** (signed JWT/CWT statements, no CSR needed): optionally,\n  one WRPRC per intended use of a WRP. The applicant chooses whether\n  WRPRCs are issued with `issueWrprcs` in the create/edit application.\n* Certificates are requested after the create/edit application is\n  accepted, so that they carry the intended-use identifiers assigned by\n  the Entity Register. After an accepted edit, new and modified\n  intended uses get new WRPRCs, and the WRPRCs of modified and removed\n  intended uses are revoked; if other WRP data change, all related\n  certificates are replaced.\n* When a record is revoked, all its certificates are revoked. When a\n  certificate is revoked, the affected entities should take\n  appropriate steps (e.g., WPs should revoke all their WUAs when their\n  sign/seal certificate is revoked).\n\n### CSRs\n\nX.509 certificates (sign/seal certificates and WRPACs) are requested\nfrom the CAs with a PEM-encoded PKCS#10 CSR (`csr`) supplied by the\napplicant; the private key stays with the applicant.\n\n* In a **create** application, one CSR is provided and is used to\n  request all X.509 certificates the OE needs (its sign/seal\n  certificate, if any, and, for a WRP, its WRPAC).\n* In an **edit** application, a CSR together with\n  `rotateCertificateIdentifier` requests the rotation of that X.509\n  certificate: on acceptance a new certificate is requested with the\n  new CSR and the replaced certificate is revoked.\n* The CSR must be coherent with the register data; for instance, its\n  Organization Name (O) and Common Name (CN) must match the APTITUDE\n  Organization name and the OE ID. The detailed rules are not defined\n  by this API.\n* *Provisional:* X.509 certificates needed after an edit without a\n  rotation (e.g. a WRPAC replaced because WRP data changed) are\n  requested with the latest CSR provided for the OE.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Entity Registrar,\non certificate issuance/revocation, on activation/deactivation of a\nUser account, and when a new User joins the Organization.\n\n## Authentication\n\nUsers log in at the authentication service with their email address and a\npassword. The initial password is given at registration\n(`POST /users`) and stored only in the authentication service; this\nAPI does not handle logins. Mailbox ownership is\nensured by email verification during registration\n(`POST /codes/validate`), and Organization membership by the domain\nof the email address (APTITUDE ADR-02).\n\nAll endpoints require an OIDC access token, except for:\n\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n* the public view endpoints (`GET /wrp`, `GET /wrp/{identifier}`,\n  `GET /wrp/check-intended-use`, `GET /wp`, `GET /cas`)\n\n`POST /trust-services/callbacks` requires an access token of the\nTrust Services client; User tokens get `403`.\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Entity\nRegistrar and receive `403` until reactivated.\n"
   },
   "servers": [
     {
@@ -13,8 +13,12 @@
   ],
   "tags": [
     {
-      "name": "Register",
-      "description": "Public read access to the published Register (APTITUDE Common Register API)."
+      "name": "Entity Register",
+      "description": "Public read access to the Entity Register: registered WRPs (\"Public Register\" functionality of the APTITUDE Wallet-Relying Party Register API) and notified WPs."
+    },
+    {
+      "name": "Certificate Authorities",
+      "description": "Public read access to the list of CAs that issue OE certificates."
     },
     {
       "name": "Users",
@@ -22,11 +26,15 @@
     },
     {
       "name": "Organizations",
-      "description": "The User's Organization and the registration records it controls."
+      "description": "The User's Organization and the OE registration records it controls."
     },
     {
       "name": "Applications",
-      "description": "Applications to create, edit or revoke published WRP registration records."
+      "description": "Applications to create, edit or revoke OE registration records."
+    },
+    {
+      "name": "Trust Services",
+      "description": "Asynchronous results of requests sent to the Trust Services (used only by the Trust Services)."
     }
   ],
   "security": [
@@ -38,10 +46,10 @@
     "/wrp": {
       "get": {
         "tags": [
-          "Register"
+          "Entity Register"
         ],
-        "summary": "Search or list the published Register",
-        "description": "APTITUDE Common Register API search/list. Returns the published registration records matching all given filters; without filters, all published records. Parameters marked as extensions are not part of the APTITUDE Common Register API.",
+        "summary": "Search or list the registered WRPs",
+        "description": "Search/list operation of the \"Public Register\" functionality of the APTITUDE Wallet-Relying Party Register API. Returns the published WRP registration records matching all given filters; without filters, all published WRP records. The OE ID of a WRP can be searched with the `identifier` filter. Parameters marked as extensions are not part of the Wallet-Relying Party Register API.",
         "operationId": "searchRegister",
         "parameters": [
           {
@@ -126,40 +134,13 @@
         "security": []
       }
     },
-    "/wrp/{identifier}": {
-      "get": {
-        "tags": [
-          "Register"
-        ],
-        "summary": "Get a published registration record",
-        "description": "Returns the published registration record whose WRP ID is `identifier`.",
-        "operationId": "getRegistrationRecord",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/identifierPath"
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/JwsWrpResponse"
-          },
-          "404": {
-            "$ref": "#/components/responses/RegisterNotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          }
-        },
-        "security": []
-      }
-    },
     "/wrp/check-intended-use": {
       "get": {
         "tags": [
-          "Register"
+          "Entity Register"
         ],
-        "summary": "Check a registered intended use",
-        "description": "APTITUDE Common Register API intended-use check. The signed payload `data` is true if the given parameters match a currently valid intended use of the published registration record whose WRP ID is `rpidentifier`.",
+        "summary": "Check whether an intended use is registered",
+        "description": "Intended-use check operation of the \"Public Register\" functionality of the APTITUDE Wallet-Relying Party Register API. Checks whether the published WRP with OE ID `rpidentifier` has a current (not ended) intended use that matches all the other given parameters (intended-use identifier, requested claim path, credential format and metadata, privacy policy URL). The signed result is `true` or `false`; `404` if no published WRP has the given OE ID.",
         "operationId": "checkIntendedUse",
         "parameters": [
           {
@@ -189,14 +170,102 @@
             "$ref": "#/components/responses/RegisterBadRequest"
           },
           "404": {
-            "description": "WRP with the given rpidentifier not found.",
+            "$ref": "#/components/responses/RegisterNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": []
+      }
+    },
+    "/wrp/{identifier}": {
+      "get": {
+        "tags": [
+          "Entity Register"
+        ],
+        "summary": "Get a registered WRP by OE ID",
+        "description": "Get-by-identifier operation of the \"Public Register\" functionality of the APTITUDE Wallet-Relying Party Register API. Returns the published WRP registration record whose OE ID is `identifier`; `404` if there is none (including revoked records).",
+        "operationId": "getWrpByIdentifier",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identifierPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JwsWrpResponse"
+          },
+          "404": {
+            "$ref": "#/components/responses/RegisterNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": []
+      }
+    },
+    "/wp": {
+      "get": {
+        "tags": [
+          "Entity Register"
+        ],
+        "summary": "Search or list the notified WPs",
+        "description": "Returns the notified (published) WP records whose OE ID matches the text query `q` (case-insensitive substring match). Without `q`, or with an empty `q`, all notified WPs are listed. No other filters are supported.",
+        "operationId": "searchWalletProviders",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Text to search for in the OE ID."
+          },
+          {
+            "$ref": "#/components/parameters/cursorQuery"
+          },
+          {
+            "$ref": "#/components/parameters/limitQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching notified WPs.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterError"
-                },
-                "example": {
-                  "message": "WRP with the given rpidentifier was not found."
+                  "$ref": "#/components/schemas/WalletProviderPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": []
+      }
+    },
+    "/cas": {
+      "get": {
+        "tags": [
+          "Certificate Authorities"
+        ],
+        "summary": "List the Certificate Authorities",
+        "description": "Returns all CAs that issue certificates for OEs (sign/seal certificates, WRPRCs and WRPACs). The list is configured at deployment; it is short, so it is not paginated.",
+        "operationId": "listCertificateAuthorities",
+        "responses": {
+          "200": {
+            "description": "The configured CAs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificateAuthorityList"
                 }
               }
             }
@@ -322,7 +391,7 @@
         ],
         "operationId": "getProfile",
         "summary": "Get the profile of the logged-in User",
-        "description": "Returns the User's data, their Organization, the state of all\napplications of the Organization, and the published registration\nrecords that the Organization controls (with their certificates).\n",
+        "description": "Returns the User's data, their Organization, the state of all\napplications of the Organization, and the published OE registration\nrecords (WRPs and WPs) that the Organization controls, with their\ncertificates.\n",
         "responses": {
           "200": {
             "description": "The profile.",
@@ -416,8 +485,16 @@
           "Organizations"
         ],
         "operationId": "listControlledRecords",
-        "summary": "List the published registration records the Organization controls",
+        "summary": "List the published OE registration records the Organization controls",
         "parameters": [
+          {
+            "name": "oeType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/OeType"
+            },
+            "description": "Filter by OE type."
+          },
           {
             "$ref": "#/components/parameters/Limit"
           },
@@ -427,7 +504,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Published registration records controlled by the Organization.",
+            "description": "Published OE registration records controlled by the Organization.",
             "content": {
               "application/json": {
                 "schema": {
@@ -443,20 +520,20 @@
             "$ref": "#/components/responses/Forbidden"
           }
         },
-        "description": "Returns the published registration records controlled by the\nOrganization, with full data (including `postalAddress`) and all\nrecorded registration certificates, including revoked ones.\n"
+        "description": "Returns the published OE registration records (WRPs and WPs) controlled\nby the Organization, with full data (for WRPs including `postalAddress`)\nand all recorded certificates, including revoked ones.\n"
       }
     },
-    "/organization/records/{wrpId}": {
+    "/organization/records/{oeId}": {
       "get": {
         "tags": [
           "Organizations"
         ],
         "operationId": "getControlledRecord",
-        "summary": "Get a published registration record the Organization controls",
-        "description": "Returns the full data of the record (including `postalAddress`), e.g. as the starting point of an `edit` application, and its recorded registration certificates.",
+        "summary": "Get a published OE registration record the Organization controls",
+        "description": "Returns the full data of the record (for WRPs including `postalAddress`), e.g. as the starting point of an `edit` application, and its recorded certificates.",
         "parameters": [
           {
-            "$ref": "#/components/parameters/WrpIdPath"
+            "$ref": "#/components/parameters/OeIdPath"
           }
         ],
         "responses": {
@@ -477,7 +554,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "No published registration record with this WRP ID is controlled by the Organization.",
+            "description": "No published OE registration record with this OE ID is controlled by the Organization.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -512,6 +589,14 @@
             }
           },
           {
+            "name": "oeType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/OeType"
+            },
+            "description": "Filter by OE type."
+          },
+          {
             "$ref": "#/components/parameters/Limit"
           },
           {
@@ -543,7 +628,7 @@
         ],
         "operationId": "submitApplication",
         "summary": "Submit an application",
-        "description": "Submits an application on behalf of the User's Organization. The\napplication is created at state `pending` and is tied to the\nOrganization. All Users of the Organization are notified by email.\n\n* `create`: applies to publish a new registration record. `wrpId`\n  must equal the value of one of `data.identifier`, and must not be\n  the WRP ID of any published registration record.\n* `edit`: replaces the data of a published registration record\n  controlled by the Organization. The WRP ID cannot be changed or\n  removed from `data.identifier`. Intended uses that carry an\n  existing `intendedUseIdentifier` are kept; intended uses without\n  one are new; existing intended uses left out are ended (they get a\n  `revokedAt` date and remain in the record).\n* `revoke`: applies to remove a published registration record\n  controlled by the Organization from the Register.\n\nThe application is then accepted or rejected by the Registrar\n(automatically, or manually if the automated flow fails). Acceptance\nis refused, and the application stays `pending`, if its effects can\nno longer be applied (e.g. the WRP ID was published in the meantime,\nor the record to edit/revoke no longer exists or is no longer\ncontrolled by the Organization). On acceptance, the Registrar-provided\ndata is added: `registryURI`, and `intendedUseIdentifier` and\n`createdAt` for new intended uses. Registration certificates are\nissued afterwards by the CAs and recorded by the Registrar.\n",
+        "description": "Submits an application on behalf of the User's Organization. The\napplication is created at state `pending` and is tied to the\nOrganization. All Users of the Organization are notified by email.\nThe request is identified by `intent` and `oeType`:\n\n* `create` / `wrp`: applies to publish a new WRP registration record.\n  `oeId` must equal the value of one of `data.identifier`, and must\n  not be the OE ID of any published registration record. `csr` is\n  required: it is used for the WRPAC of the WRP and, for PID and\n  Attestation Providers, its sign/seal certificate. `issueWrprcs`\n  states whether WRPRCs are issued (one per intended use).\n* `create` / `wp`: applies to notify a new WP. The OE ID is assigned\n  by the service and returned in the created application.\n  `csr` is required.\n* `edit` / `wrp`: replaces the data of a published WRP record\n  controlled by the Organization. The OE ID cannot be changed or\n  removed from `data.identifier`. Intended uses that carry an\n  existing `intendedUseIdentifier` are kept; intended uses without\n  one are new; existing intended uses left out are ended (they get a\n  `revokedAt` date and remain in the record). `issueWrprcs` may\n  switch WRPRCs on (WRPRCs are issued for all current intended uses)\n  or off (all valid WRPRCs are revoked); if omitted, the current\n  setting is kept.\n* `edit` / `wp`: replaces the data of a published WP record controlled\n  by the Organization.\n* `revoke`: applies to remove a published OE record controlled by the\n  Organization from the Entity Register.\n\nIn `edit` applications, `csr` together with\n`rotateCertificateIdentifier` requests the rotation of one valid X.509\ncertificate (sign/seal certificate or WRPAC) of the record.\n\nThe application is then accepted or rejected by the Entity Registrar\n(automatically, or manually if the automated flow fails or if\nexplicit manual acceptance is required, e.g. for a WRP handling real\ndata). Acceptance\nis refused, and the application stays `pending`, if its effects can\nno longer be applied (e.g. the OE ID was published in the meantime,\nor the record to edit/revoke no longer exists or is no longer\ncontrolled by the Organization). Certificates are requested from the\nCAs after acceptance and recorded by the Entity Registrar.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -556,7 +641,7 @@
         },
         "responses": {
           "201": {
-            "description": "The application was created at state `pending`.",
+            "description": "The application was created at state `pending` (for `create` / `wp`, with its assigned OE ID).",
             "headers": {
               "Location": {
                 "schema": {
@@ -574,7 +659,14 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "The request is malformed or fails validation (e.g. a required `csr` is missing, malformed or not coherent with the register data or `rotateCertificateIdentifier` does not name a valid X.509 certificate of the record).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -583,7 +675,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "`edit`/`revoke` only: no published registration record with this WRP ID is controlled by the Organization.",
+            "description": "`edit`/`revoke` only: no published OE registration record with this OE ID and type is controlled by the Organization.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -593,7 +685,7 @@
             }
           },
           "409": {
-            "description": "`create` only: a published registration record with this WRP ID already exists.",
+            "description": "`create` / `wrp` only: a published registration record with this OE ID already exists.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -675,6 +767,60 @@
           },
           "409": {
             "description": "The application is not in state `pending`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trust-services/callbacks": {
+      "post": {
+        "tags": [
+          "Trust Services"
+        ],
+        "summary": "Report the result of a Trust Services request",
+        "description": "Called by the Trust Services when they have processed a request that the Entity Registration Service sent them (onboarding, edit or revocation of an OE). Alternatively, the Trust Services may not call back, and the service checks their published data periodically. The call is idempotent: repeating it with the same outcome has no further effect.",
+        "operationId": "reportTrustServicesResult",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustServicesCallback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The result was recorded."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The access token does not belong to the Trust Services client.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The request already has a different final outcome.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -867,11 +1013,20 @@
           }
         }
       },
+      "OeIdPath": {
+        "name": "oeId",
+        "in": "path",
+        "required": true,
+        "description": "The OE ID of the registration record (URL-encoded).",
+        "schema": {
+          "type": "string"
+        }
+      },
       "rpidentifierQuery": {
         "name": "rpidentifier",
         "in": "query",
-        "description": "Identifier of the WRP whose intended-use registration is being checked.",
         "required": true,
+        "description": "OE ID of the WRP whose intended-use registration is being checked.",
         "schema": {
           "type": "string"
         }
@@ -879,8 +1034,8 @@
       "policyurlQuery": {
         "name": "policyurl",
         "in": "query",
-        "description": "Privacy policy URL to check for the identified WRP.",
         "required": false,
+        "description": "Privacy policy URL to check for the identified WRP.",
         "schema": {
           "type": "string",
           "format": "uri"
@@ -889,17 +1044,8 @@
       "identifierPath": {
         "name": "identifier",
         "in": "path",
-        "description": "The WRP ID of the registration record (URL-encoded).",
         "required": true,
-        "schema": {
-          "type": "string"
-        }
-      },
-      "WrpIdPath": {
-        "name": "wrpId",
-        "in": "path",
-        "description": "The WRP ID of the registration record (URL-encoded).",
-        "required": true,
+        "description": "OE ID of the WRP to retrieve.",
         "schema": {
           "type": "string"
         }
@@ -965,7 +1111,7 @@
         }
       },
       "JwsWrpArrayResponse": {
-        "description": "JWS-signed list of matching Wallet-Relying Party entries, serialized as an application/jwt JWS compact string. Once decoded and signature-verified, the JWT payload conforms to the SignedWRPArray schema defined in the components block: an array of WalletRelyingParty objects matching the query (postalAddress excluded from each published entry), plus issuer/timestamp metadata and cursor-based pagination. Where relevant, the associated WRPAC/WRPRC history MAY be carried per the Member State profile.",
+        "description": "JWS-signed list of matching registered WRPs, serialized as an application/jwt JWS compact string. Once decoded and signature-verified, the JWT payload conforms to the SignedWRPArray schema: an array of published WRP entries (postalAddress excluded), plus issuer/timestamp metadata and cursor-based pagination.",
         "headers": {
           "X-Next-Cursor": {
             "description": "Convenience mirror of the signed pagination.next_cursor value inside the payload: cursor to pass as the cursor query parameter on the next GET /wrp request. Absent on the last page.",
@@ -989,25 +1135,34 @@
           }
         }
       },
-      "JwsBooleanResponse": {
-        "description": "JWS compact string containing a signed intended-use check result.",
+      "RegisterBadRequest": {
+        "description": "Bad request.",
         "content": {
-          "application/jwt": {
-            "schema": {
-              "type": "string",
-              "description": "A JWS-signed JWT in compact serialization format. The JWT payload, once decoded and verified, conforms to the SignedIntendedUseCheckResult schema defined in the components block of this specification."
-            },
-            "example": "eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZ2lzdHJhci0xIn0.eyJpc3MiOiJyZWdpc3RyYXItMSIsImlhdCI6MTc2NzIyNTYwMCwiZGF0YSI6dHJ1ZX0.c2lnbmF0dXJl"
-          },
           "application/json": {
             "schema": {
-              "$ref": "#/components/schemas/SignedIntendedUseCheckResult"
+              "$ref": "#/components/schemas/RegisterError"
+            },
+            "example": {
+              "message": "Request payload or parameters invalid or incomplete."
+            }
+          }
+        }
+      },
+      "RegisterNotFound": {
+        "description": "No published WRP registration record has the given OE ID.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RegisterError"
+            },
+            "example": {
+              "message": "Requested Wallet-Relying Party was not found."
             }
           }
         }
       },
       "JwsWrpResponse": {
-        "description": "JWS compact string containing a signed payload with a single WRP registration record.",
+        "description": "JWS-signed published WRP registration record, serialized as an application/jwt JWS compact string. Once decoded and signature-verified, the JWT payload conforms to the SignedWRP schema.",
         "content": {
           "application/jwt": {
             "schema": {
@@ -1023,28 +1178,19 @@
           }
         }
       },
-      "RegisterBadRequest": {
-        "description": "Bad request.",
+      "JwsBooleanResponse": {
+        "description": "JWS-signed intended-use check result, serialized as an application/jwt JWS compact string. Once decoded and signature-verified, the JWT payload conforms to the SignedIntendedUseCheckResult schema.",
         "content": {
+          "application/jwt": {
+            "schema": {
+              "type": "string",
+              "description": "A JWS-signed JWT in compact serialization format. The JWT payload, once decoded and verified, conforms to the SignedIntendedUseCheckResult schema defined in the components block of this specification."
+            },
+            "example": "eyJhbGciOiJFUzI1NiIsImtpZCI6InJlZ2lzdHJhci0xIn0.eyJpc3MiOiJyZWdpc3RyYXItMSIsImlhdCI6MTc2NzIyNTYwMCwiZGF0YSI6dHJ1ZX0.c2lnbmF0dXJl"
+          },
           "application/json": {
             "schema": {
-              "$ref": "#/components/schemas/RegisterError"
-            },
-            "example": {
-              "message": "Request payload or parameters invalid or incomplete."
-            }
-          }
-        }
-      },
-      "RegisterNotFound": {
-        "description": "Not Found.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/RegisterError"
-            },
-            "example": {
-              "message": "Requested Wallet-Relying Party was not found."
+              "$ref": "#/components/schemas/SignedIntendedUseCheckResult"
             }
           }
         }
@@ -1237,7 +1383,7 @@
           },
           "active": {
             "type": "boolean",
-            "description": "False if the User account is deactivated by the Registrar."
+            "description": "False if the User account is deactivated by the Entity Registrar."
           }
         }
       },
@@ -1268,7 +1414,7 @@
             "items": {
               "$ref": "#/components/schemas/RegistrationRecord"
             },
-            "description": "Published registration records controlled by the Organization."
+            "description": "Published OE registration records (WRPs and WPs) controlled by the Organization."
           }
         }
       },
@@ -1290,81 +1436,42 @@
         ]
       },
       "ApplicationRequest": {
+        "description": "Application request, identified by `intent` and `oeType`.",
         "oneOf": [
           {
-            "$ref": "#/components/schemas/CreateApplicationRequest"
+            "$ref": "#/components/schemas/CreateWrpApplicationRequest"
           },
           {
-            "$ref": "#/components/schemas/EditApplicationRequest"
+            "$ref": "#/components/schemas/CreateWpApplicationRequest"
+          },
+          {
+            "$ref": "#/components/schemas/EditWrpApplicationRequest"
+          },
+          {
+            "$ref": "#/components/schemas/EditWpApplicationRequest"
           },
           {
             "$ref": "#/components/schemas/RevokeApplicationRequest"
           }
-        ],
-        "discriminator": {
-          "propertyName": "intent",
-          "mapping": {
-            "create": "#/components/schemas/CreateApplicationRequest",
-            "edit": "#/components/schemas/EditApplicationRequest",
-            "revoke": "#/components/schemas/RevokeApplicationRequest"
-          }
-        }
-      },
-      "CreateApplicationRequest": {
-        "type": "object",
-        "required": [
-          "intent",
-          "wrpId",
-          "data"
-        ],
-        "properties": {
-          "intent": {
-            "const": "create"
-          },
-          "wrpId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The WRP ID: must equal the `identifier` value of one of the entries in `data.identifier`, preferably the EUID. Cannot be changed later."
-          },
-          "data": {
-            "$ref": "#/components/schemas/WalletRelyingPartySubmission"
-          }
-        }
-      },
-      "EditApplicationRequest": {
-        "type": "object",
-        "required": [
-          "intent",
-          "wrpId",
-          "data"
-        ],
-        "properties": {
-          "intent": {
-            "const": "edit"
-          },
-          "wrpId": {
-            "type": "string",
-            "description": "The WRP ID of the published record to edit. `data.identifier` must still contain it."
-          },
-          "data": {
-            "$ref": "#/components/schemas/WalletRelyingPartySubmission",
-            "description": "The complete new data."
-          }
-        }
+        ]
       },
       "RevokeApplicationRequest": {
         "type": "object",
         "required": [
           "intent",
-          "wrpId"
+          "oeType",
+          "oeId"
         ],
         "properties": {
           "intent": {
             "const": "revoke"
           },
-          "wrpId": {
+          "oeType": {
+            "$ref": "#/components/schemas/OeType"
+          },
+          "oeId": {
             "type": "string",
-            "description": "The WRP ID of the published record to revoke."
+            "description": "The OE ID of the published record to revoke."
           }
         }
       },
@@ -1373,8 +1480,9 @@
         "required": [
           "id",
           "intent",
+          "oeType",
+          "oeId",
           "state",
-          "wrpId",
           "submittedBy",
           "createdAt"
         ],
@@ -1389,12 +1497,32 @@
           "state": {
             "$ref": "#/components/schemas/ApplicationState"
           },
-          "wrpId": {
-            "type": "string"
+          "oeType": {
+            "$ref": "#/components/schemas/OeType"
+          },
+          "oeId": {
+            "type": "string",
+            "description": "The OE ID (for `create` / `wp`, assigned by the service on submission)."
           },
           "data": {
-            "$ref": "#/components/schemas/WalletRelyingPartySubmission",
-            "description": "The submitted registration record data (`create` and `edit` only)."
+            "description": "The submitted registration data (`create` and `edit` only): `WalletRelyingPartySubmission` for WRPs, `WalletProvider` for WPs.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WalletRelyingPartySubmission"
+              },
+              {
+                "$ref": "#/components/schemas/WalletProvider"
+              }
+            ]
+          },
+          "csr": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The submitted CSR, if any (in `edit` applications, a rotation request for the certificate named by `rotateCertificateIdentifier`)."
+          },
+          "rotateCertificateIdentifier": {
+            "type": "string",
+            "description": "In `edit` applications with a `csr`: the X.509 certificate to rotate."
           },
           "submittedBy": {
             "type": "string",
@@ -1406,7 +1534,7 @@
               "string",
               "null"
             ],
-            "description": "The Registrar's rejection reason; set when the state is `rejected`."
+            "description": "The Entity Registrar's rejection reason; set when the state is `rejected`."
           },
           "createdAt": {
             "type": "string",
@@ -1426,6 +1554,10 @@
           "submittedByName": {
             "type": "string",
             "description": "Name of the submitting User, recorded at submission."
+          },
+          "issueWrprcs": {
+            "type": "boolean",
+            "description": "WRP `create`/`edit` applications: whether WRPRCs are issued, as requested (absent in an `edit` that keeps the current setting)."
           }
         }
       },
@@ -1460,7 +1592,7 @@
               "user",
               "registrar"
             ],
-            "description": "`user`: a User of the Organization (submission, withdrawal); `registrar`: the Registrar (acceptance, rejection), automatically or manually."
+            "description": "`user`: a User of the Organization (submission, withdrawal); `registrar`: the Entity Registrar (acceptance, rejection), automatically or manually."
           },
           "userId": {
             "type": "string",
@@ -1500,33 +1632,28 @@
         "readOnly": true,
         "required": [
           "certificateType",
-          "intendedUseIdentifier",
+          "certificateIdentifier",
           "format",
           "value",
           "issuedAt",
           "status"
         ],
-        "description": "A registration certificate (WRPRC or WRPAC) issued by a CA for one intended use and recorded by the Registrar when synchronizing with the CA. Extension to the APTITUDE Register Data Schema (the Common Register API allows WRPRC/WRPAC history to accompany published entries).",
+        "description": "A certificate issued by a CA for an OE and recorded by the Entity Registrar when synchronizing with the CA: a sign/seal certificate (PID Providers, Attestation Providers, WPs), the WRPAC of a WRP, or a WRPRC issued for one intended use of a WRP. Extension to the APTITUDE Register Data Schema.",
         "properties": {
           "certificateType": {
-            "type": "string",
-            "enum": [
-              "WRPRC",
-              "WRPAC"
-            ],
-            "description": "`WRPRC`: WRP registration certificate; `WRPAC`: WRP access certificate."
+            "$ref": "#/components/schemas/CertificateType"
           },
           "intendedUseIdentifier": {
             "type": "string",
-            "description": "The intended use the certificate is issued for."
+            "description": "The intended use the certificate is issued for (WRPRCs only)."
           },
           "certificateIdentifier": {
             "type": "string",
-            "description": "Identifier of the certificate, if any."
+            "description": "Identifier of the certificate, assigned when it is recorded. Used as `rotateCertificateIdentifier` to rotate an X.509 certificate."
           },
           "issuer": {
             "type": "string",
-            "description": "The issuing CA."
+            "description": "The issuing CA: the `id` of an entry of `GET /cas`."
           },
           "format": {
             "type": "string",
@@ -1556,11 +1683,32 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "certificateType": {
+                  "enum": [
+                    "WRPRC"
+                  ]
+                }
+              },
+              "required": [
+                "certificateType"
+              ]
+            },
+            "then": {
+              "required": [
+                "intendedUseIdentifier"
+              ]
+            }
+          }
+        ]
       },
       "SignedWRPArray": {
         "type": "object",
-        "description": "Decoded payload of the application/jwt response for GET /wrp. This models the signed JWT payload (the response body itself is the application/jwt JWS compact string). It mirrors the SignedWRPArrayEnvelope profile of the registry specification and the SignedWRPArray schema of the EUDI harmonised registrar API (TS5).",
+        "description": "Decoded payload of the application/jwt response for GET /wrp. This models the signed JWT payload (the response body itself is the application/jwt JWS compact string). It mirrors the SignedWRPArray schema of the APTITUDE Wallet-Relying Party Register API.",
         "required": [
           "iss",
           "iat",
@@ -1601,7 +1749,7 @@
       },
       "SignedWRP": {
         "type": "object",
-        "description": "Decoded payload of the application/jwt response for GET /wrp/{identifier}. It mirrors the SignedWRPEnvelope profile of the registry specification and the SignedWRP schema of the EUDI harmonised registrar API (TS5).",
+        "description": "Decoded payload of the application/jwt response for GET /wrp/{identifier}. It mirrors the SignedWRP schema of the APTITUDE Wallet-Relying Party Register API.",
         "required": [
           "iss",
           "iat",
@@ -1624,7 +1772,7 @@
       },
       "SignedIntendedUseCheckResult": {
         "type": "object",
-        "description": "Decoded payload of the application/jwt response for GET /wrp/check-intended-use. It mirrors the SignedIntendedUseCheckEnvelope profile of the registry specification (and corresponds to the SignedIntendedUseCheckResult schema of the EUDI harmonised registrar API, TS5). Per Annex VI the check result is a signed boolean; a Member State profile MAY instead carry the richer TS5 object form (isRegistered plus optional details).",
+        "description": "Decoded payload of the application/jwt response for GET /wrp/check-intended-use. It mirrors the SignedIntendedUseCheckResult schema of the APTITUDE Wallet-Relying Party Register API: the check result is a signed boolean.",
         "required": [
           "iss",
           "iat",
@@ -1633,7 +1781,7 @@
         "properties": {
           "iss": {
             "type": "string",
-            "description": "Issuer, the identifier of the Registry."
+            "description": "Issuer, the identifier of the Registry/Registrar issuing the statement."
           },
           "iat": {
             "type": "integer",
@@ -1642,7 +1790,7 @@
           },
           "data": {
             "type": "boolean",
-            "description": "Result of the intended-use check: true if the queried intended-use identifier, credential/claim or privacy policy is registered for the Wallet Relying Party's intended use, false otherwise."
+            "description": "true if the identified WRP has a current (not ended) intended use matching all given parameters, false otherwise."
           }
         },
         "examples": [
@@ -1655,7 +1803,7 @@
       },
       "Pagination": {
         "type": "object",
-        "description": "Cursor-based pagination metadata carried inside the signed SignedWRPArray payload.",
+        "description": "Cursor-based pagination metadata (inside the signed SignedWRPArray payload, and in WalletProviderPage).",
         "properties": {
           "next_cursor": {
             "type": "string",
@@ -2494,7 +2642,7 @@
         ]
       },
       "PublishedWalletRelyingParty": {
-        "description": "A published registration record as returned by the Common Register API: the `WalletRelyingParty` snapshot taken when the latest create/edit application was accepted, without `postalAddress`, plus the extension properties `wrpId`, `organizationId` and `registrationCertificates`.",
+        "description": "A published WRP registration record as returned by `GET /wrp` and `GET /wrp/{identifier}`: the `WalletRelyingParty` snapshot taken when the latest create/edit application was accepted, without `postalAddress`, plus the extension properties `oeId`, `organizationId` and `registrationCertificates`.",
         "allOf": [
           {
             "$ref": "#/components/schemas/WalletRelyingParty"
@@ -2502,14 +2650,14 @@
           {
             "type": "object",
             "required": [
-              "wrpId",
+              "oeId",
               "organizationId",
               "registrationCertificates"
             ],
             "properties": {
-              "wrpId": {
+              "oeId": {
                 "type": "string",
-                "description": "The WRP ID: the value of one of the record's identifiers (extension)."
+                "description": "The OE ID: the value of one of the record's identifiers (extension)."
               },
               "organizationId": {
                 "type": "string",
@@ -2521,7 +2669,7 @@
                 "items": {
                   "$ref": "#/components/schemas/RegistrationCertificate"
                 },
-                "description": "Recorded registration certificates, including revoked ones (extension)."
+                "description": "Recorded certificates, including revoked ones (extension)."
               }
             }
           }
@@ -2558,11 +2706,11 @@
           "privacyPolicy",
           "credential"
         ],
-        "description": "An intended use as submitted in an application (without Registrar-provided data)."
+        "description": "An intended use as submitted in an application (without data provided by the Entity Register)."
       },
       "WalletRelyingPartySubmission": {
         "type": "object",
-        "description": "Registration record data as submitted in create/edit applications: the APTITUDE `WalletRelyingParty` without the Registrar-provided `registryURI`, `intendedUseIdentifier` (for new intended uses), `createdAt` and `revokedAt`.",
+        "description": "WRP registration data as submitted in create/edit applications: the APTITUDE `WalletRelyingParty` without the `registryURI`, `intendedUseIdentifier` (for new intended uses), `createdAt` and `revokedAt` provided by the Entity Register.",
         "properties": {
           "legalPerson": {
             "$ref": "#/components/schemas/LegalPerson"
@@ -2777,24 +2925,36 @@
       "RegistrationRecord": {
         "type": "object",
         "required": [
-          "wrpId",
+          "oeId",
+          "oeType",
           "organizationId",
           "data",
           "registrationCertificates",
           "publishedAt"
         ],
-        "description": "A published registration record, as seen by members of the controlling Organization (full data, including `postalAddress`).",
+        "description": "A published OE registration record, as seen by members of the controlling Organization (full data; for WRPs including `postalAddress`).",
         "properties": {
-          "wrpId": {
+          "oeId": {
             "type": "string",
-            "description": "The WRP ID: the value of one of the record's identifiers (extension)."
+            "description": "The OE ID."
+          },
+          "oeType": {
+            "$ref": "#/components/schemas/OeType"
           },
           "organizationId": {
             "type": "string",
-            "description": "Organization ID recorded in the snapshot (extension)."
+            "description": "Organization ID recorded in the snapshot."
           },
           "data": {
-            "$ref": "#/components/schemas/WalletRelyingParty"
+            "description": "`WalletRelyingParty` for WRPs, `WalletProvider` for WPs.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WalletRelyingParty"
+              },
+              {
+                "$ref": "#/components/schemas/WalletProvider"
+              }
+            ]
           },
           "registrationCertificates": {
             "type": "array",
@@ -2802,7 +2962,7 @@
             "items": {
               "$ref": "#/components/schemas/RegistrationCertificate"
             },
-            "description": "Recorded registration certificates, including revoked ones."
+            "description": "Recorded certificates (sign/seal, WRPRC, WRPAC), including revoked ones."
           },
           "publishedAt": {
             "type": "string",
@@ -2811,6 +2971,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "issueWrprcs": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "WRPs only: whether WRPRCs are issued for the record, as set by its latest accepted create/edit application."
           }
         }
       },
@@ -2837,6 +3002,361 @@
           },
           "offset": {
             "type": "integer"
+          }
+        }
+      },
+      "OeType": {
+        "type": "string",
+        "enum": [
+          "wrp",
+          "wp"
+        ],
+        "description": "`wrp`: Wallet-Relying Party; `wp`: Wallet Provider."
+      },
+      "CreateWrpApplicationRequest": {
+        "type": "object",
+        "required": [
+          "intent",
+          "oeType",
+          "oeId",
+          "data",
+          "csr"
+        ],
+        "properties": {
+          "intent": {
+            "const": "create"
+          },
+          "oeType": {
+            "const": "wrp"
+          },
+          "oeId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The OE ID: must equal the `identifier` value of one of the entries in `data.identifier`, preferably the EUID. Cannot be changed later."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletRelyingPartySubmission"
+          },
+          "csr": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PEM-encoded PKCS#10 certificate signing request. The private key stays with the applicant. Must be coherent with the register data (e.g. O and CN matching the APTITUDE Organization name and the OE ID). Used to request all X.509 certificates of the WRP: its WRPAC and, for PID and Attestation Providers, its sign/seal certificate."
+          },
+          "issueWrprcs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether WRPRCs are issued for the WRP (one per intended use), chosen by the applicant."
+          }
+        }
+      },
+      "CreateWpApplicationRequest": {
+        "type": "object",
+        "required": [
+          "intent",
+          "oeType",
+          "data",
+          "csr"
+        ],
+        "properties": {
+          "intent": {
+            "const": "create"
+          },
+          "oeType": {
+            "const": "wp"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletProvider"
+          },
+          "csr": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PEM-encoded PKCS#10 certificate signing request. The private key stays with the applicant. Must be coherent with the register data (e.g. O and CN matching the APTITUDE Organization name and the OE ID). Used to request the sign/seal certificate of the WP."
+          }
+        },
+        "description": "The OE ID is assigned by the service on submission."
+      },
+      "EditWrpApplicationRequest": {
+        "type": "object",
+        "required": [
+          "intent",
+          "oeType",
+          "oeId",
+          "data"
+        ],
+        "properties": {
+          "intent": {
+            "const": "edit"
+          },
+          "oeType": {
+            "const": "wrp"
+          },
+          "oeId": {
+            "type": "string",
+            "description": "The OE ID of the published WRP record to edit. `data.identifier` must still contain it."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletRelyingPartySubmission",
+            "description": "The complete new data."
+          },
+          "csr": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PEM-encoded PKCS#10 certificate signing request. The private key stays with the applicant. Must be coherent with the register data (e.g. O and CN matching the APTITUDE Organization name and the OE ID). Requests the rotation of the X.509 certificate (sign/seal certificate or WRPAC) named by `rotateCertificateIdentifier`."
+          },
+          "rotateCertificateIdentifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "`certificateIdentifier` of the valid X.509 certificate (sign/seal certificate or WRPAC) of the record to rotate with `csr`. On acceptance it is revoked and replaced."
+          },
+          "issueWrprcs": {
+            "type": "boolean",
+            "description": "Switches WRPRCs on (issued for all current intended uses) or off (all valid WRPRCs are revoked). If omitted, the current setting of the record is kept."
+          }
+        },
+        "dependentRequired": {
+          "csr": [
+            "rotateCertificateIdentifier"
+          ],
+          "rotateCertificateIdentifier": [
+            "csr"
+          ]
+        }
+      },
+      "EditWpApplicationRequest": {
+        "type": "object",
+        "required": [
+          "intent",
+          "oeType",
+          "oeId",
+          "data"
+        ],
+        "properties": {
+          "intent": {
+            "const": "edit"
+          },
+          "oeType": {
+            "const": "wp"
+          },
+          "oeId": {
+            "type": "string",
+            "description": "The OE ID of the published WP record to edit."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletProvider",
+            "description": "The complete new data."
+          },
+          "csr": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PEM-encoded PKCS#10 certificate signing request. The private key stays with the applicant. Must be coherent with the register data (e.g. O and CN matching the APTITUDE Organization name and the OE ID). Requests the rotation of the X.509 certificate (sign/seal certificate) named by `rotateCertificateIdentifier`."
+          },
+          "rotateCertificateIdentifier": {
+            "type": "string",
+            "minLength": 1,
+            "description": "`certificateIdentifier` of the valid X.509 certificate (sign/seal certificate or WRPAC) of the record to rotate with `csr`. On acceptance it is revoked and replaced."
+          }
+        },
+        "dependentRequired": {
+          "csr": [
+            "rotateCertificateIdentifier"
+          ],
+          "rotateCertificateIdentifier": [
+            "csr"
+          ]
+        }
+      },
+      "WalletProvider": {
+        "type": "object",
+        "description": "WP notification data, as submitted in create/edit applications and published in the list of notified WPs. **Provisional**: the Entity Registration Service chapter does not define the WP data yet. The properties below follow the notifiable data named in the APTITUDE Onboarding Process (identification, Trust Anchors, service supply points); additional properties are allowed until the data is defined.",
+        "required": [
+          "name",
+          "country"
+        ],
+        "properties": {
+          "name": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/MultiLangString"
+            },
+            "description": "Name of the WP (or of its Wallet Solution)."
+          },
+          "identifier": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Identifier"
+            },
+            "description": "Official identifiers of the WP. Not the OE ID."
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^([A-Z]{2}|EU)$"
+          },
+          "email": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          "infoURI": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "trustAnchors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Base64-encoded DER X.509 Trust Anchor certificates."
+          },
+          "serviceSupplyPoints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "PublishedWalletProvider": {
+        "type": "object",
+        "description": "A notified WP as returned by `GET /wp`: the `WalletProvider` snapshot taken when the latest create/edit application was accepted, plus its recorded certificates.",
+        "required": [
+          "oeId",
+          "organizationId",
+          "data",
+          "registrationCertificates",
+          "publishedAt"
+        ],
+        "properties": {
+          "oeId": {
+            "type": "string",
+            "description": "The opaque OE ID of the WP."
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "Organization ID recorded in the snapshot."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WalletProvider"
+          },
+          "registrationCertificates": {
+            "type": "array",
+            "readOnly": true,
+            "items": {
+              "$ref": "#/components/schemas/RegistrationCertificate"
+            },
+            "description": "Recorded sign/seal certificates, including revoked ones."
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WalletProviderPage": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedWalletProvider"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "CertificateType": {
+        "type": "string",
+        "enum": [
+          "SIGN_SEAL",
+          "WRPRC",
+          "WRPAC"
+        ],
+        "description": "`SIGN_SEAL`: sign/seal certificate; `WRPRC`: WRP registration certificate; `WRPAC`: WRP access certificate."
+      },
+      "CertificateAuthority": {
+        "type": "object",
+        "readOnly": true,
+        "required": [
+          "id",
+          "name",
+          "endpoint",
+          "certificateTypes"
+        ],
+        "description": "A CA that issues certificates for OEs. Further deployment-specific properties may be present.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier of the CA in this service, referenced by `issuer` in recorded certificates."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the CA."
+          },
+          "endpoint": {
+            "type": "string",
+            "format": "uri",
+            "description": "Endpoint of the CA (if the CA uses ACME for X.509 certificates, this can be its ACME directory URL)."
+          },
+          "certificateTypes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/CertificateType"
+            },
+            "description": "Types of certificates the CA issues."
+          }
+        }
+      },
+      "CertificateAuthorityList": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificateAuthority"
+            }
+          }
+        }
+      },
+      "TrustServicesCallback": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "outcome"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The identifier the Entity Registration Service sent with its request."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "description": "`completed`: the Trust Services applied the request; `failed`: they did not, and the Entity Registrar must reconcile the states."
+          },
+          "message": {
+            "type": "string",
+            "description": "Details, e.g. the reason of a failure."
           }
         }
       },
