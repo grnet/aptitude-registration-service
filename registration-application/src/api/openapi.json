@@ -3,7 +3,7 @@
   "info": {
     "title": "Entity Registration API",
     "version": "0.6.1",
-    "description": "API of the Entity Registration Service, used to onboard Operational\nEntities (OEs) according to the APTITUDE Onboarding Process. An OE is\neither a Wallet-Relying Party (WRP) or a Wallet Provider (WP). The\nservice combines:\n\n1. the Registration Service and Registrar roles for WRPs, and\n2. a mocked Notification Service for WPs (APTITUDE has no Member\n   State or European Commission actors, so notification is emulated).\n\nThe service is operated by the **Entity Registrar**; for WRPs the\nEntity Registrar coincides with the Registrar.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service,\nand submit applications to create, edit or revoke OE registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Entity Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the **Entity Register**, which contains the registered\nWRPs (the published Register) and the list of notified WPs, and the\nlist of Certificate Authorities (CAs) used by the service.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API (APTITUDE ADR-02). A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. The ID, name and email domains of an Organization come from that list\nand are read-only; a User can edit the other details of their own\nOrganization (`PATCH /organization`).\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Entity Register (public)\n\n* **WRPs**: `GET /wrp`, `GET /wrp/{identifier}` and\n  `GET /wrp/check-intended-use` conform to the \"Public Register\"\n  functionality of the APTITUDE Wallet-Relying Party Register API\n  (version 1.0.0 of its OpenAPI specification, as published in v1.1 of\n  the APTITUDE trust specifications): search/list, get by identifier\n  and intended-use check. The identifier used to look up a WRP\n  (`{identifier}`, `rpidentifier`) is its OE ID. Responses are\n  JWS-signed statements (`application/jwt`), signed or sealed by the\n  Registrar; the signing certificate chain is carried in the JWS `x5c`\n  header. For convenience, the same payload is returned unsigned when\n  the client sends `Accept: application/json`. The \"Registration\"\n  operations of the Wallet-Relying Party Register API are not offered;\n  registration is done through applications (see below).\n* **WPs**: `GET /wp` supports only text search on the OE ID; the empty\n  query lists all notified WPs.\n\n## Certificate Authorities (public)\n\n`GET /cas` lists the CAs that issue the certificates of OEs, with at\nleast the name, endpoint and types of certificates issued of each CA.\nThe list is configured at deployment and is not managed through this\nAPI. CAs that issue X.509 certificates (sign/seal certificates and\nWRPACs) may optionally use the ACME protocol for their issuance and\nrevocation.\n\n## Trust Services callbacks\n\nWhen a create, edit or revocation of a record is accepted, the\nEntity Registration Service sends a request to the Trust Services\n(outside this API). The Trust Services answer asynchronously: either\nthey call `POST /trust-services/callbacks`, or the service checks\ntheir published data periodically. The callback is used only by the\nTrust Services, with an access token issued to them by the\nauthentication service as an OIDC client (not a User token).\n\n## OE identifiers\n\nEach OE has a globally-unique **OE ID** and is controlled by one\nOrganization. Only one published record may have a given OE ID.\n\n* **WRP**: the OE ID is the value of one of the record's identifiers\n  (`identifier` in the APTITUDE Register Data Schema), preferably the\n  EUID where available. The applicant states it in the create\n  application; edits cannot remove or change it.\n* **WP**: the OE ID is an opaque identifier assigned by the service\n  when the create application is submitted.\n\n## Registration data\n\n* **WRP** records follow the APTITUDE Register Data Schema\n  (`WalletRelyingParty`). The following data is provided by the\n  Entity Register on acceptance, not by the applicant: `registryURI`,\n  and the `intendedUseIdentifier` and `createdAt` of new intended uses\n  (and `revokedAt` of ended ones). `postalAddress` is excluded from\n  published statements.\n* **WP** records carry the WP notification data (`WalletProvider`).\n  Its content is provisional: the chapter does not define it yet.\n\nThe published data of a record is the data snapshot taken when its\nlatest create/edit application was accepted.\n\n## Certificates\n\nAll certificates are issued and revoked by the CAs (see\n`GET /cas`), not by this service; the Entity Registrar records them when synchronizing with\nthe CAs. Recording certificates does not change the reviewed data\nsnapshot. Recorded certificates, including revoked ones, are visible\nin published records and in the Organization's view of its records.\n\n* **Sign/seal certificates** (X.509) are issued to PID Providers,\n  Attestation Providers (WRPs with a PID/EAA provider entitlement) and\n  WPs.\n* **WRPACs** (X.509): one WRPAC is issued to every WRP.\n* **WRPRCs** (signed JWT/CWT statements, no CSR needed): optionally,\n  one WRPRC per intended use of a WRP. The applicant chooses whether\n  WRPRCs are issued with `issueWrprcs` in the create/edit application.\n* Certificates are requested after the create/edit application is\n  accepted, so that they carry the intended-use identifiers assigned by\n  the Entity Register. After an accepted edit, new and modified\n  intended uses get new WRPRCs, and the WRPRCs of modified and removed\n  intended uses are revoked; if other WRP data change, all related\n  certificates are replaced.\n* When a record is revoked, all its certificates are revoked. When a\n  certificate is revoked, the affected entities should take\n  appropriate steps (e.g., WPs should revoke all their WUAs when their\n  sign/seal certificate is revoked).\n\n### CSRs\n\nX.509 certificates (sign/seal certificates and WRPACs) are requested\nfrom the CAs with a PEM-encoded PKCS#10 CSR (`csr`) supplied by the\napplicant; the private key stays with the applicant.\n\n* In a **create** application, one CSR is provided and is used to\n  request all X.509 certificates the OE needs (its sign/seal\n  certificate, if any, and, for a WRP, its WRPAC).\n* In an **edit** application, a CSR together with\n  `rotateCertificateIdentifier` requests the rotation of that X.509\n  certificate: on acceptance a new certificate is requested with the\n  new CSR and the replaced certificate is revoked.\n* The CSR must be coherent with the register data; for instance, its\n  Organization Name (O) and Common Name (CN) must match the APTITUDE\n  Organization name and the OE ID. The detailed rules are not defined\n  by this API.\n* *Provisional:* X.509 certificates needed after an edit without a\n  rotation (e.g. a WRPAC replaced because WRP data changed) are\n  requested with the latest CSR provided for the OE.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Entity Registrar,\non certificate issuance/revocation, on activation/deactivation of a\nUser account, and when a new User joins the Organization.\n\n## Authentication\n\nUsers log in at the authentication service with their email address and a\npassword. The initial password is given at registration\n(`POST /users`) and stored only in the authentication service; this\nAPI does not handle logins. Mailbox ownership is\nensured by email verification during registration\n(`POST /codes/validate`), and Organization membership by the domain\nof the email address (APTITUDE ADR-02).\n\nAll endpoints require an OIDC access token, except for:\n\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n* the public view endpoints (`GET /wrp`, `GET /wrp/{identifier}`,\n  `GET /wrp/check-intended-use`, `GET /wp`, `GET /cas`)\n\n`POST /trust-services/callbacks` requires an access token of the\nTrust Services client; User tokens get `403`.\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Entity\nRegistrar and receive `403` until reactivated.\n"
+    "description": "API of the Entity Registration Service, used to onboard Operational\nEntities (OEs) according to the APTITUDE Onboarding Process. An OE is\neither a Wallet-Relying Party (WRP) or a Wallet Provider (WP). The\nservice combines:\n\n1. the Registration Service and Registrar roles for WRPs, and\n2. a mocked Notification Service for WPs (APTITUDE has no Member\n   State or European Commission actors, so notification is emulated).\n\nThe service is operated by the **Entity Registrar**; for WRPs the\nEntity Registrar coincides with the Registrar.\n\nUsers register with an email address of an Organization that\nparticipates in APTITUDE, log in via the OIDC authentication service,\nand submit applications to create, edit or revoke OE registration\nrecords on behalf of their Organization. Applications are accepted or\nrejected by the Entity Registrar, automatically or manually using\nadministration tools that are not part of this API. Non-logged-in\nusers can read the **Entity Register**, which contains the registered\nWRPs (the published Register) and the list of notified WPs, and the\nlist of Certificate Authorities (CAs) used by the service.\n\n## Users and Organizations\n\nThe list of Organizations participating in APTITUDE, and their email\ndomains, is maintained outside this API (APTITUDE ADR-02). A User belongs to exactly\none Organization, determined at registration from the domain of the\nUser's email address. Organization data is read-only in this API.\n\nThe name and email address of a User are authoritative in the\nauthentication service; they are synchronized into the backend on\nevery token introspection and cannot be edited through this API.\n\n## Entity Register (public)\n\n* **WRPs**: `GET /wrp`, `GET /wrp/{identifier}` and\n  `GET /wrp/check-intended-use` conform to the \"Public Register\"\n  functionality of the APTITUDE Wallet-Relying Party Register API\n  (version 1.0.0 of its OpenAPI specification, as published in v1.1 of\n  the APTITUDE trust specifications): search/list, get by identifier\n  and intended-use check. The identifier used to look up a WRP\n  (`{identifier}`, `rpidentifier`) is its OE ID. Responses are\n  JWS-signed statements (`application/jwt`), signed or sealed by the\n  Registrar; the signing certificate chain is carried in the JWS `x5c`\n  header. For convenience, the same payload is returned unsigned when\n  the client sends `Accept: application/json`. The \"Registration\"\n  operations of the Wallet-Relying Party Register API are not offered;\n  registration is done through applications (see below).\n* **WPs**: `GET /wp` supports only text search on the OE ID; the empty\n  query lists all notified WPs.\n\n## Certificate Authorities (public)\n\n`GET /cas` lists the CAs that issue the certificates of OEs, with at\nleast the name, endpoint and types of certificates issued of each CA.\nThe list is configured at deployment and is not managed through this\nAPI. CAs that issue X.509 certificates (sign/seal certificates and\nWRPACs) may optionally use the ACME protocol for their issuance and\nrevocation.\n\n## Trust Services callbacks\n\nWhen a create, edit or revocation of a record is accepted, the\nEntity Registration Service sends a request to the Trust Services\n(outside this API). The Trust Services answer asynchronously: either\nthey call `POST /trust-services/callbacks`, or the service checks\ntheir published data periodically. The callback is used only by the\nTrust Services, with an access token issued to them by the\nauthentication service as an OIDC client (not a User token).\n\n## OE identifiers\n\nEach OE has a globally-unique **OE ID** and is controlled by one\nOrganization. Only one published record may have a given OE ID.\n\n* **WRP**: the OE ID is the value of one of the record's identifiers\n  (`identifier` in the APTITUDE Register Data Schema), preferably the\n  EUID where available. The applicant states it in the create\n  application; edits cannot remove or change it.\n* **WP**: the OE ID is an opaque identifier assigned by the service\n  when the create application is submitted.\n\n## Registration data\n\n* **WRP** records follow the APTITUDE Register Data Schema\n  (`WalletRelyingParty`). The following data is provided by the\n  Entity Register on acceptance, not by the applicant: `registryURI`,\n  and the `intendedUseIdentifier` and `createdAt` of new intended uses\n  (and `revokedAt` of ended ones). `postalAddress` is excluded from\n  published statements.\n* **WP** records carry the WP notification data (`WalletProvider`).\n  Its content is provisional: the chapter does not define it yet.\n\nThe published data of a record is the data snapshot taken when its\nlatest create/edit application was accepted.\n\n## Certificates\n\nAll certificates are issued and revoked by the CAs (see\n`GET /cas`), not by this service; the Entity Registrar records them when synchronizing with\nthe CAs. Recording certificates does not change the reviewed data\nsnapshot. Recorded certificates, including revoked ones, are visible\nin published records and in the Organization's view of its records.\n\n* **Sign/seal certificates** (X.509) are issued to PID Providers,\n  Attestation Providers (WRPs with a PID/EAA provider entitlement) and\n  WPs.\n* **WRPACs** (X.509): one WRPAC is issued to every WRP.\n* **WRPRCs** (signed JWT/CWT statements, no CSR needed): optionally,\n  one WRPRC per intended use of a WRP. The applicant chooses whether\n  WRPRCs are issued with `issueWrprcs` in the create/edit application.\n* Certificates are requested after the create/edit application is\n  accepted, so that they carry the intended-use identifiers assigned by\n  the Entity Register. After an accepted edit, new and modified\n  intended uses get new WRPRCs, and the WRPRCs of modified and removed\n  intended uses are revoked; if other WRP data change, all related\n  certificates are replaced.\n* When a record is revoked, all its certificates are revoked. When a\n  certificate is revoked, the affected entities should take\n  appropriate steps (e.g., WPs should revoke all their WUAs when their\n  sign/seal certificate is revoked).\n\n### CSRs\n\nX.509 certificates (sign/seal certificates and WRPACs) are requested\nfrom the CAs with a PEM-encoded PKCS#10 CSR (`csr`) supplied by the\napplicant; the private key stays with the applicant.\n\n* In a **create** application, one CSR is provided and is used to\n  request all X.509 certificates the OE needs (its sign/seal\n  certificate, if any, and, for a WRP, its WRPAC).\n* In an **edit** application, a CSR together with\n  `rotateCertificateIdentifier` requests the rotation of that X.509\n  certificate: on acceptance a new certificate is requested with the\n  new CSR and the replaced certificate is revoked.\n* The CSR must be coherent with the register data; for instance, its\n  Organization Name (O) and Common Name (CN) must match the APTITUDE\n  Organization name and the OE ID. The detailed rules are not defined\n  by this API.\n* *Provisional:* X.509 certificates needed after an edit without a\n  rotation (e.g. a WRPAC replaced because WRP data changed) are\n  requested with the latest CSR provided for the OE.\n\n## Notifications\n\nThe backend emails all Users of the Organization on every application\nstate transition, on revocation of a record by the Entity Registrar,\non certificate issuance/revocation, on activation/deactivation of a\nUser account, and when a new User joins the Organization.\n\n## Authentication\n\nUsers log in at the authentication service with their email address and a\npassword. The initial password is given at registration\n(`POST /users`) and stored only in the authentication service; this\nAPI does not handle logins. Mailbox ownership is\nensured by email verification during registration\n(`POST /codes/validate`), and Organization membership by the domain\nof the email address (APTITUDE ADR-02).\n\nAll endpoints require an OIDC access token, except for:\n\n* `POST /users` (registration)\n* `POST /codes/validate` (validation of the registration email\n  address)\n* the public view endpoints (`GET /wrp`, `GET /wrp/{identifier}`,\n  `GET /wrp/check-intended-use`, `GET /wp`, `GET /cas`)\n\n`POST /trust-services/callbacks` requires an access token of the\nTrust Services client; User tokens get `403`.\n\nPublic endpoints are rate-limited. On every authenticated request the\naccess token is introspected, and the database is consulted to ensure\nthat the User is not deactivated and is a member of the Organization\nthe request acts on. Deactivated Users are logged out by the Entity\nRegistrar and receive `403` until reactivated.\n"
   },
   "servers": [
     {
@@ -448,45 +448,6 @@
           }
         },
         "description": "Returns the User's Organization, as listed among the Organizations\nparticipating in APTITUDE, and its Users.\n"
-      },
-      "patch": {
-        "tags": [
-          "Organizations"
-        ],
-        "operationId": "updateOrganization",
-        "summary": "Edit the details of the User's Organization",
-        "description": "Applies a JSON merge patch (RFC 7396) to the details of the User's\nown Organization: a field left out stays as it is, a field set to\n`null` is removed. Inside `address`, each field is merged in the same\nway. The ID, name and email domains come from the list of APTITUDE\nOrganizations and cannot be edited; a patch that names them, or an\nunknown field, is refused.\n",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/merge-patch+json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrganizationPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The edited Organization.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganizationDetails"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          }
-        }
       }
     },
     "/organization/records": {
@@ -1340,21 +1301,6 @@
           {
             "type": "object",
             "properties": {
-              "legalName": {
-                "type": "string",
-                "description": "Legal name, e.g. `GRNET S.A.`; edited by the Users of the Organization."
-              },
-              "address": {
-                "$ref": "#/components/schemas/OrganizationAddress"
-              },
-              "website": {
-                "type": "string",
-                "description": "Website of the Organization."
-              },
-              "contactEmail": {
-                "type": "string",
-                "description": "Contact email address of the Organization."
-              },
               "members": {
                 "type": "array",
                 "readOnly": true,
@@ -3367,92 +3313,6 @@
           "message": {
             "type": "string",
             "description": "Details, e.g. the reason of a failure."
-          }
-        }
-      },
-      "OrganizationAddress": {
-        "type": "object",
-        "description": "Postal address of the Organization. Fields that are not set are left out.",
-        "properties": {
-          "street": {
-            "type": "string"
-          },
-          "city": {
-            "type": "string"
-          },
-          "postalCode": {
-            "type": "string"
-          },
-          "country": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$",
-            "description": "Two-letter country code, e.g. `EL` for Greece as in EU lists."
-          }
-        }
-      },
-      "OrganizationPatch": {
-        "type": "object",
-        "minProperties": 1,
-        "additionalProperties": false,
-        "description": "JSON merge patch of the details of an Organization. A value sets a field, `null` removes it; strings must not be blank.",
-        "properties": {
-          "legalName": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "address": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "street": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "minLength": 1
-              },
-              "city": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "minLength": 1
-              },
-              "postalCode": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "minLength": 1
-              },
-              "country": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^[A-Z]{2}$"
-              }
-            }
-          },
-          "website": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          },
-          "contactEmail": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
           }
         }
       }
