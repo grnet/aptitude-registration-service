@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/kamplianitis/Documents/registration-application/diagrams/dev.json",
+    "sha256": "2be44f8b97500af6794b1893df6440a7f5472cfcb0b142c603ff0c3d0f136693",
+    "bytes": 2271
+  },
+  "artifact": {
+    "path": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+    "sha256": "c3a515669a368c15b6d818535a4a695517731ce8d756f021387b7f25c219dcd8",
+    "bytes": 941468
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "fail"
+  },
+  "failedStage": "browser-check",
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html"
+      },
+      "evidence": {
+        "reason": "Chrome navigation failed: net::ERR_FILE_NOT_FOUND"
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.finalize.json",
+    "summaryReceipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.finalize-summary.json",
+    "browserCheckReceipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-16T07:22:50.333Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1020,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

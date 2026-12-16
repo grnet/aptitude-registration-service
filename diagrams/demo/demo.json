@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Demo trust-list integration",
+    "output": "diagrams/demo/demo.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "git@github.com:kamplianitis/registration-application.git",
+      "revision": "ffbf7970fe84c2c5eaa9d2c1408eab0f324d4989",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "snapshot",
+      "type": "database",
+      "label": "JSON snapshot",
+      "sublabel": "Configured local file",
+      "sources": [
+        {
+          "path": "registration-application/src/main/kotlin/dev/grnet/wrpregistration/configuration/DemoTrustListConfiguration.kt",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "type": "backend",
+      "label": "Trust-list catalog",
+      "sublabel": "demo profile and enabled property",
+      "sources": [
+        {
+          "path": "registration-application/src/main/kotlin/dev/grnet/wrpregistration/configuration/DemoTrustListConfiguration.kt",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "id": "org",
+      "type": "database",
+      "label": "Organizations",
+      "sublabel": "Existing organization IDs",
+      "sources": [
+        {
+          "path": "registration-application/src/main/kotlin/dev/grnet/wrpregistration/configuration/DemoTrustListConfiguration.kt",
+          "line": 75
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "type": "backend",
+      "label": "Profile service",
+      "sublabel": "Organization-scoped entries",
+      "sources": [
+        {
+          "path": "registration-application/src/main/kotlin/dev/grnet/wrpregistration/application/profile/RepresentativeProfileService.kt",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "external",
+      "label": "Dashboard client",
+      "sublabel": "GET /api/v1/me",
+      "sources": [
+        {
+          "path": "registration-application/src/main/kotlin/dev/grnet/wrpregistration/presentation/profile/RepresentativeProfileController.kt",
+          "line": 89
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-0",
+      "from": "catalog",
+      "to": "snapshot",
+      "label": "Read names"
+    },
+    {
+      "id": "edge-1",
+      "from": "catalog",
+      "to": "org",
+      "label": "Check IDs"
+    },
+    {
+      "id": "edge-2",
+      "from": "profile",
+      "to": "catalog",
+      "label": "Lookup entries"
+    },
+    {
+      "id": "edge-3",
+      "from": "api",
+      "to": "profile",
+      "label": "Get profile"
+    }
+  ]
+}

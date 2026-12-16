@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-16T07:23:20.227Z",
+  "specification": {
+    "path": "/home/kamplianitis/Documents/registration-application/diagrams/dev.json",
+    "sha256": "2be44f8b97500af6794b1893df6440a7f5472cfcb0b142c603ff0c3d0f136693",
+    "bytes": 2271
+  },
+  "artifact": {
+    "path": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+    "sha256": "c3a515669a368c15b6d818535a4a695517731ce8d756f021387b7f25c219dcd8",
+    "bytes": 941468
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/home/kamplianitis/.cache/JetBrains/IntelliJIdea2026.3/acp-agents/.runtimes/air/node/24.22.1/bin/node",
+        "/home/kamplianitis/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.json",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/home/kamplianitis/Documents/registration-application",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "2be44f8b97500af6794b1893df6440a7f5472cfcb0b142c603ff0c3d0f136693",
+          "bytes": 2271
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 422,
+      "command": [
+        "/home/kamplianitis/.cache/JetBrains/IntelliJIdea2026.3/acp-agents/.runtimes/air/node/24.22.1/bin/node",
+        "/home/kamplianitis/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.json",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/home/kamplianitis/Documents/registration-application",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "04953cb4-2394-4e80-bca9-49bbb4bced4d",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/home/kamplianitis/Documents/registration-application/diagrams/dev.json",
+        "output": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "specification": {
+          "sha256": "2be44f8b97500af6794b1893df6440a7f5472cfcb0b142c603ff0c3d0f136693",
+          "bytes": 2271
+        },
+        "artifact": {
+          "sha256": "c3a515669a368c15b6d818535a4a695517731ce8d756f021387b7f25c219dcd8",
+          "bytes": 941468
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "git@github.com:kamplianitis/registration-application",
+          "revision": "ffbf7970fe84c2c5eaa9d2c1408eab0f324d4989",
+          "references": 5,
+          "linkMode": "local-only"
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 145,
+      "command": [
+        "/home/kamplianitis/.cache/JetBrains/IntelliJIdea2026.3/acp-agents/.runtimes/air/node/24.22.1/bin/node",
+        "/home/kamplianitis/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "artifact": {
+          "sha256": "c3a515669a368c15b6d818535a4a695517731ce8d756f021387b7f25c219dcd8",
+          "bytes": 941468
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 0,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 88,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 10,
+            "maxBends": 1,
+            "routesOverSuggestedBends": 0,
+            "maxStretch": 1,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 76,
+            "minInteriorSegmentPx": null,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [],
+            "detours": []
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 48,
+            "emptyTopRatio": 0.114,
+            "occupiedTop": 48,
+            "viewBoxTop": 0,
+            "canvasHeight": 420,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "recognized-declared-wide",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 930,
+            "actualBudgetPx": 930,
+            "actualReaderWidth": 960,
+            "desiredReaderWidth": 960,
+            "viewportCap": 1376,
+            "limit": "source-size",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": true,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "edge-0",
+              "from": "client",
+              "to": "app"
+            },
+            "minimumSourceTextPx": 10,
+            "minimumProjectedTextPx": 10,
+            "semanticTextCount": 16
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "04953cb4-2394-4e80-bca9-49bbb4bced4d"
+      }
+    },
+    "browser-check": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 389,
+      "command": [
+        "/home/kamplianitis/.cache/JetBrains/IntelliJIdea2026.3/acp-agents/.runtimes/air/node/24.22.1/bin/node",
+        "/home/kamplianitis/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "fail",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "04953cb4-2394-4e80-bca9-49bbb4bced4d",
+        "artifact": {
+          "path": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html",
+          "sha256": "c3a515669a368c15b6d818535a4a695517731ce8d756f021387b7f25c219dcd8",
+          "bytes": 941468
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/snap/bin/chromium"
+        },
+        "diagnostics": [
+          {
+            "code": "viewer/browser-check-runtime",
+            "severity": "error",
+            "message": "browser-check could not complete its Chrome inspection.",
+            "subject": {
+              "artifact": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html"
+            },
+            "evidence": {
+              "reason": "Chrome navigation failed: net::ERR_FILE_NOT_FOUND"
+            },
+            "supportedFixes": [
+              "resolve the reported Chrome inspection error, then rerun browser-check"
+            ]
+          }
+        ],
+        "containment": {
+          "status": "fail",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": []
+        },
+        "themeStates": {
+          "status": "fail",
+          "viewports": []
+        },
+        "readability": {
+          "status": "fail",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": []
+        },
+        "viewerChrome": {
+          "status": "fail",
+          "viewports": []
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "dev.browser-check.json",
+          "files": []
+        },
+        "error": "Chrome navigation failed: net::ERR_FILE_NOT_FOUND"
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "viewer/browser-check-runtime",
+      "severity": "error",
+      "message": "browser-check could not complete its Chrome inspection.",
+      "subject": {
+        "artifact": "/home/kamplianitis/Documents/registration-application/diagrams/dev.html"
+      },
+      "evidence": {
+        "reason": "Chrome navigation failed: net::ERR_FILE_NOT_FOUND"
+      },
+      "supportedFixes": [
+        "resolve the reported Chrome inspection error, then rerun browser-check"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.finalize.json",
+    "summaryReceipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.finalize-summary.json",
+    "browserCheckReceipt": "/home/kamplianitis/Documents/registration-application/diagrams/dev.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "browser-check",
+  "finishedAt": "2026-12-16T07:23:21.247Z",
+  "durationMs": 1020,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-16T07:22:50.333Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}
