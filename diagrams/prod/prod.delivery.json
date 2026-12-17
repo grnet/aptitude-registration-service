@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "753b3441-c737-4e83-ac80-328ae52fc95c",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/kamplianitis/Documents/registration-application/diagrams/prod.json",
+  "output": "/home/kamplianitis/Documents/registration-application/diagrams/prod.html",
+  "specification": {
+    "sha256": "97e4e88bc8ad790d39b2a857248a8978b8c69c5bdc7e91612c5fd8e52650e2e1",
+    "bytes": 2317
+  },
+  "artifact": {
+    "sha256": "2f50b01276a61afb2d60913aaf1970a687fb8a9f42cb97fec0eb57ef7ff8107b",
+    "bytes": 941650
+  }
+}

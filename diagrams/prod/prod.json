@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Production deployment (Compose prod)",
+    "output": "diagrams/prod/prod.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "git@github.com:kamplianitis/registration-application.git",
+      "revision": "ffbf7970fe84c2c5eaa9d2c1408eab0f324d4989",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Client",
+      "sublabel": "HTTPS",
+      "sources": [
+        {
+          "path": "docker-compose.server.yaml",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "id": "proxy",
+      "type": "backend",
+      "label": "Caddy",
+      "sublabel": "Public reverse proxy",
+      "sources": [
+        {
+          "path": "docker-compose.server.yaml",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "Registration API",
+      "sublabel": "Spring local profile",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 69
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "type": "security",
+      "label": "Keycloak",
+      "sublabel": "Identity provider",
+      "sources": [
+        {
+          "path": "docker-compose.server.yaml",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Application and identity data",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 2
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-0",
+      "from": "client",
+      "to": "proxy",
+      "label": "HTTPS"
+    },
+    {
+      "id": "edge-1",
+      "from": "proxy",
+      "to": "app",
+      "label": "API"
+    },
+    {
+      "id": "edge-2",
+      "from": "proxy",
+      "to": "identity",
+      "label": "Identity"
+    },
+    {
+      "id": "edge-3",
+      "from": "app",
+      "to": "identity",
+      "label": "OIDC and admin"
+    },
+    {
+      "id": "edge-4",
+      "from": "app",
+      "to": "db",
+      "label": "JDBC"
+    },
+    {
+      "id": "edge-5",
+      "from": "identity",
+      "to": "db",
+      "label": "JDBC"
+    }
+  ]
+}

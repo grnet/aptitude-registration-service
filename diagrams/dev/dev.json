@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Development and local stack",
+    "output": "diagrams/dev/dev.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "git@github.com:kamplianitis/registration-application.git",
+      "revision": "ffbf7970fe84c2c5eaa9d2c1408eab0f324d4989",
+      "link_mode": "local-only"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API client",
+      "sublabel": "Local requests",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "Registration API",
+      "sublabel": "Spring local profile",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 69
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "type": "security",
+      "label": "Keycloak",
+      "sublabel": "Development realm",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Local data",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "mail",
+      "type": "backend",
+      "label": "Mailpit",
+      "sublabel": "Test profile SMTP",
+      "sources": [
+        {
+          "path": "docker-compose.yaml",
+          "line": 61
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge-0",
+      "from": "client",
+      "to": "app",
+      "label": "HTTP"
+    },
+    {
+      "id": "edge-1",
+      "from": "app",
+      "to": "identity",
+      "label": "OIDC and admin"
+    },
+    {
+      "id": "edge-2",
+      "from": "app",
+      "to": "db",
+      "label": "JDBC"
+    },
+    {
+      "id": "edge-3",
+      "from": "identity",
+      "to": "db",
+      "label": "JDBC"
+    },
+    {
+      "id": "edge-4",
+      "from": "app",
+      "to": "mail",
+      "label": "SMTP"
+    },
+    {
+      "id": "edge-5",
+      "from": "identity",
+      "to": "mail",
+      "label": "SMTP"
+    }
+  ]
+}
