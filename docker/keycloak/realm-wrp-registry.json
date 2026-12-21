@@ -27,7 +27,8 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET}",
-      "clientAuthenticatorType": "client-secret"
+      "clientAuthenticatorType": "client-secret",
+      "defaultClientScopes": ["kc-admin-api"]
     },
     {
       "clientId": "wrp-local-cli",
@@ -96,7 +97,30 @@
       ]
     }
   ],
-  "clientScopes": [],
+  "clientScopes": [
+    {
+      "name": "kc-admin-api",
+      "description": "Grants access to the Keycloak Admin REST API by adding its required audience to the token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "admin-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-admin-api-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
   "users": [
     {
       "username": "service-account-wrp-registration-service",
