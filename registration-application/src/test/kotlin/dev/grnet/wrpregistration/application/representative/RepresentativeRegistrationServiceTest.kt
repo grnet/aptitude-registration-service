@@ -505,6 +505,8 @@ private class FakeRepresentativeIdentityProvider(
             )
     }
 
+    override fun findLeftOverUnverifiedRepresentative(email: String): UUID? = error("Not used by registration")
+
     var deleted: UUID? = null
         private set
 

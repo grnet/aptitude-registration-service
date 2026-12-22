@@ -1,5 +1,6 @@
 package dev.grnet.wrpregistration.infrastructure.identity
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import dev.grnet.wrpregistration.application.representative.NewRepresentativeIdentity
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import dev.grnet.wrpregistration.application.representative.RepresentativeIdentityProvider
@@ -112,6 +113,32 @@ class KeycloakRepresentativeIdentityProvider(
             .toBodilessEntity()
     }
 
+    override fun findLeftOverUnverifiedRepresentative(email: String): UUID? {
+        require(email.isNotBlank()) {
+            "Keycloak user email must not be blank"
+        }
+
+        val users =
+            restClient
+                .get()
+                .uri(
+                    "/admin/realms/{realm}/users?email={email}&exact=true",
+                    realm,
+                    email,
+                ).headers { headers ->
+                    headers.setBearerAuth(accessTokenProvider())
+                }.retrieve()
+                .body(Array<KeycloakUser>::class.java)
+                .orEmpty()
+
+        return users
+            .singleOrNull { user ->
+                user.email.equals(email, ignoreCase = true) &&
+                    user.enabled == false &&
+                    user.emailVerified == false
+            }?.id
+    }
+
     override fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID) {
         try {
             restClient
@@ -162,6 +189,15 @@ class KeycloakRepresentativeIdentityProvider(
             .toBodilessEntity()
     }
 }
+
+// Keycloak returns many more fields; only these are needed.
+@JsonIgnoreProperties(ignoreUnknown = true)
+private data class KeycloakUser(
+    val id: UUID,
+    val email: String? = null,
+    val enabled: Boolean? = null,
+    val emailVerified: Boolean? = null,
+)
 
 private data class EmailVerificationUpdate(
     val enabled: Boolean,
