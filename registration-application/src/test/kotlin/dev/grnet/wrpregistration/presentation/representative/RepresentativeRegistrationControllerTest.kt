@@ -1,5 +1,6 @@
 package dev.grnet.wrpregistration.presentation.representative
 
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
 import dev.grnet.wrpregistration.application.representative.RegisterRepresentativeCommand
 import dev.grnet.wrpregistration.application.representative.RepresentativeEmailAlreadyExists
 import dev.grnet.wrpregistration.application.representative.RepresentativeRegistrationService
@@ -166,6 +167,38 @@ class RepresentativeRegistrationControllerTest
                         org.hamcrest.Matchers.not(
                             org.hamcrest.Matchers.containsString(
                                 "maria@example.com",
+                            ),
+                        ),
+                    ),
+                )
+        }
+
+        @Test
+        fun `registration email failure returns service unavailable problem`() {
+            Mockito
+                .doThrow(
+                    ValidationCodeDeliveryFailure(IllegalStateException("mail server down")),
+                ).`when`(registrationService)
+                .register(anyNonNull())
+
+            performRegistration(validRequest)
+                .andExpect(status().isServiceUnavailable)
+                .andExpect(
+                    content().contentType(MediaType.APPLICATION_PROBLEM_JSON),
+                ).andExpect(jsonPath("$.status").value(503))
+                .andExpect(
+                    jsonPath("$.type").value(
+                        "urn:problem:registration-email-unavailable",
+                    ),
+                ).andExpect(
+                    jsonPath("$.detail").value(
+                        "The registration code could not be emailed. Please try again later.",
+                    ),
+                ).andExpect(
+                    content().string(
+                        org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString(
+                                "mail server down",
                             ),
                         ),
                     ),

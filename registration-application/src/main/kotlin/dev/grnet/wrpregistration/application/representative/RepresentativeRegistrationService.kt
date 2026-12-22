@@ -2,11 +2,13 @@ package dev.grnet.wrpregistration.application.representative
 
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -62,6 +64,10 @@ class RepresentativeRegistrationService(
      * An email address whose registration is still unverified is
      * registered again: names and password are replaced, the previous
      * code is invalidated and a new code is emailed.
+     *
+     * If the code cannot be emailed, [ValidationCodeDeliveryFailure] is
+     * thrown and the registration is not kept, so the same email
+     * address can try again later.
      */
     fun register(command: RegisterRepresentativeCommand) {
         val existing = representativeRepository.findByEmail(command.email)
@@ -161,6 +167,29 @@ class RepresentativeRegistrationService(
                     ),
                 )
 
+        // The identity provider is not part of the database transaction:
+        // if anything below fails, the database rolls back but the
+        // account would stay, and the email address could never register
+        // again. Delete the account before reporting the failure.
+        try {
+            storeAndSendCode(command, keycloakId, representativeInternalId, validationCodeId, registeredAt)
+        } catch (failure: Exception) {
+            try {
+                representativeIdentityProvider.deleteUnverifiedRepresentative(keycloakId)
+            } catch (cleanupFailure: Exception) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
+    }
+
+    private fun storeAndSendCode(
+        command: RegisterRepresentativeCommand,
+        keycloakId: UUID,
+        representativeInternalId: UUID,
+        validationCodeId: UUID,
+        registeredAt: Instant,
+    ) {
         val generatedCode = validationCodeGenerator.generate()
 
         representativeRepository.save(

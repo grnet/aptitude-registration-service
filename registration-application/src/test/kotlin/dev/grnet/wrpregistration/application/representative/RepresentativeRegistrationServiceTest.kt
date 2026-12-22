@@ -4,6 +4,7 @@ import dev.grnet.wrpregistration.application.code.GeneratedValidationCode
 import dev.grnet.wrpregistration.application.code.NewRegistrationValidationCode
 import dev.grnet.wrpregistration.application.code.PendingValidationCode
 import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
 import dev.grnet.wrpregistration.application.code.ValidationCodeGenerator
 import dev.grnet.wrpregistration.application.code.ValidationCodeRepository
 import dev.grnet.wrpregistration.domain.representatives.Representative
@@ -13,10 +14,12 @@ import java.time.ZoneOffset
 import java.util.ArrayDeque
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class RepresentativeRegistrationServiceTest {
     private val registeredAt =
@@ -176,6 +179,67 @@ class RepresentativeRegistrationServiceTest {
     }
 
     @Test
+    fun `deletes the new identity when the code cannot be emailed`() {
+        val deliveryFailure = ValidationCodeDeliveryFailure(IllegalStateException("mail server down"))
+        val fixture = fixture(deliveryFailure = deliveryFailure)
+
+        val failure =
+            assertFailsWith<ValidationCodeDeliveryFailure> {
+                fixture.service.register(command())
+            }
+
+        assertSame(deliveryFailure, failure)
+        assertEquals(
+            listOf(
+                "representative.findByEmail",
+                "identity.create",
+                "code.generate",
+                "representative.save",
+                "code.save",
+                "code.deliver",
+                "identity.delete",
+            ),
+            fixture.events,
+        )
+        assertEquals(keycloakId, fixture.identityProvider.deleted)
+    }
+
+    @Test
+    fun `keeps the original failure when deleting the new identity also fails`() {
+        val deliveryFailure = ValidationCodeDeliveryFailure(IllegalStateException("mail server down"))
+        val deleteFailure = IllegalStateException("Keycloak down")
+        val fixture =
+            fixture(
+                deliveryFailure = deliveryFailure,
+                identityDeleteFailure = deleteFailure,
+            )
+
+        val failure =
+            assertFailsWith<ValidationCodeDeliveryFailure> {
+                fixture.service.register(command())
+            }
+
+        assertSame(deliveryFailure, failure)
+        assertContentEquals(arrayOf<Throwable>(deleteFailure), failure.suppressed)
+    }
+
+    @Test
+    fun `failed email on re-registration keeps the existing identity`() {
+        val fixture =
+            fixture(
+                existing = existingRepresentative(emailVerified = false),
+                deliveryFailure = ValidationCodeDeliveryFailure(IllegalStateException("mail server down")),
+            )
+
+        assertFailsWith<ValidationCodeDeliveryFailure> {
+            fixture.service.register(command())
+        }
+
+        assertFalse("identity.delete" in fixture.events)
+        assertNull(fixture.identityProvider.deleted)
+    }
+
+    @Test
     fun `verified email stops registration before external effects`() {
         val fixture = fixture(existing = existingRepresentative(emailVerified = true))
 
@@ -294,6 +358,8 @@ class RepresentativeRegistrationServiceTest {
 
     private fun fixture(
         identityFailure: RuntimeException? = null,
+        identityDeleteFailure: RuntimeException? = null,
+        deliveryFailure: RuntimeException? = null,
         existing: Representative? = null,
         lockedEmailVerified: Boolean? = null,
         organizationResolver: RegistrationOrganizationResolver =
@@ -310,6 +376,7 @@ class RepresentativeRegistrationServiceTest {
             FakeRepresentativeIdentityProvider(
                 keycloakId = keycloakId,
                 failure = identityFailure,
+                deleteFailure = identityDeleteFailure,
                 events = events,
             )
         val generator =
@@ -318,7 +385,7 @@ class RepresentativeRegistrationServiceTest {
                 events = events,
             )
         val codeRepository = FakeValidationCodeRepository(events)
-        val delivery = FakeValidationCodeDelivery(events)
+        val delivery = FakeValidationCodeDelivery(deliveryFailure, events)
         val ids =
             ArrayDeque(
                 listOf(
@@ -406,6 +473,7 @@ private class FakeRepresentativeRepository(
 private class FakeRepresentativeIdentityProvider(
     private val keycloakId: UUID,
     private val failure: RuntimeException?,
+    private val deleteFailure: RuntimeException?,
     private val events: MutableList<String>,
 ) : RepresentativeIdentityProvider {
     var createdIdentity: NewRepresentativeIdentity? = null
@@ -442,6 +510,7 @@ private class FakeRepresentativeIdentityProvider(
 
     override fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID) {
         events += "identity.delete"
+        deleteFailure?.let { throw it }
         deleted = representativeKeycloakId
     }
 
@@ -491,6 +560,7 @@ private class FakeValidationCodeRepository(
 }
 
 private class FakeValidationCodeDelivery(
+    private val failure: RuntimeException?,
     private val events: MutableList<String>,
 ) : ValidationCodeDelivery {
     var email: String? = null
@@ -503,6 +573,7 @@ private class FakeValidationCodeDelivery(
         rawCode: String,
     ) {
         events += "code.deliver"
+        failure?.let { throw it }
         this.email = email
         this.rawCode = rawCode
     }
