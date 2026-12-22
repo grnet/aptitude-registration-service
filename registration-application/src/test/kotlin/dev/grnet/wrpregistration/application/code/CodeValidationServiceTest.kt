@@ -386,6 +386,8 @@ private class FakeRepresentativeIdentityProvider(
         password: String,
     ): Unit = error("Not used by code validation")
 
+    override fun findLeftOverUnverifiedRepresentative(email: String): UUID? = error("Not used by code validation")
+
     override fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID): Unit = error("Not used by code validation")
 
     override fun verifyEmail(

@@ -17,12 +17,14 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withCreatedEntity
 import org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
+import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientResponseException
 import java.net.URI
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class KeycloakRepresentativeIdentityProviderTest {
     private lateinit var server: MockRestServiceServer
@@ -136,6 +138,50 @@ class KeycloakRepresentativeIdentityProviderTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.statusCode)
         assertEquals(1, tokenRequests)
         server.verify()
+    }
+
+    @Test
+    fun `finds a disabled unverified user left over by a registration`() {
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
+        expectUserSearch(
+            """
+            [
+              {
+                "id": "$keycloakId",
+                "username": "bruno-user+1@example.com",
+                "email": "bruno-user+1@example.com",
+                "enabled": false,
+                "emailVerified": false,
+                "createdTimestamp": 1766400000000
+              }
+            ]
+            """.trimIndent(),
+        )
+
+        val result = provider.findLeftOverUnverifiedRepresentative("bruno-user+1@example.com")
+
+        assertEquals(keycloakId, result)
+        assertEquals(1, tokenRequests)
+        server.verify()
+    }
+
+    @Test
+    fun `does not return enabled, verified or missing users as left over`() {
+        listOf(
+            """[{"id": "${UUID.randomUUID()}", "email": "bruno-user+1@example.com", "enabled": true, "emailVerified": false}]""",
+            """[{"id": "${UUID.randomUUID()}", "email": "bruno-user+1@example.com", "enabled": false, "emailVerified": true}]""",
+            """[{"id": "${UUID.randomUUID()}", "email": "other@example.com", "enabled": false, "emailVerified": false}]""",
+            "[]",
+        ).forEach { body ->
+            server.reset()
+            expectUserSearch(body)
+
+            assertNull(provider.findLeftOverUnverifiedRepresentative("bruno-user+1@example.com"), body)
+            server.verify()
+        }
     }
 
     @Test
@@ -327,6 +373,22 @@ class KeycloakRepresentativeIdentityProviderTest {
                     JsonCompareMode.STRICT,
                 ),
             ).andRespond(withNoContent())
+    }
+
+    private fun expectUserSearch(responseJson: String) {
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users?email=bruno-user%2B1%40example.com&exact=true",
+                ),
+            ).andExpect(method(HttpMethod.GET))
+            .andExpect(
+                header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer admin-access-token",
+                ),
+            ).andRespond(withSuccess(responseJson, MediaType.APPLICATION_JSON))
     }
 
     private fun expectUserDeletion(

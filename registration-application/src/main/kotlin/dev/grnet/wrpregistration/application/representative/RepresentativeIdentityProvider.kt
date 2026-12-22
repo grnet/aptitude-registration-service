@@ -50,6 +50,18 @@ interface RepresentativeIdentityProvider {
     )
 
     /**
+     * Finds an account with exactly this email address that a
+     * registration left behind: disabled and with an unverified email,
+     * as [createUnverifiedRepresentative] creates it. Returns its ID, or
+     * null when there is none.
+     *
+     * Enabled or verified accounts are never returned, so an account
+     * that someone else created (for example an administrator) cannot
+     * be taken over by registering with its email address.
+     */
+    fun findLeftOverUnverifiedRepresentative(email: String): UUID?
+
+    /**
      * Deletes a Representative that [createUnverifiedRepresentative]
      * has just created, when the rest of the registration fails.
      *
