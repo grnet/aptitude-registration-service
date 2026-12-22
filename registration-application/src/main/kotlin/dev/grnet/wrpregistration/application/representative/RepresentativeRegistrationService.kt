@@ -65,6 +65,10 @@ class RepresentativeRegistrationService(
      * registered again: names and password are replaced, the previous
      * code is invalidated and a new code is emailed.
      *
+     * An account that an earlier failed registration left in the
+     * identity provider (disabled and unverified, but unknown to the
+     * database) is reused instead of answering with a conflict.
+     *
      * If the code cannot be emailed, [ValidationCodeDeliveryFailure] is
      * thrown and the registration is not kept, so the same email
      * address can try again later.
@@ -156,31 +160,66 @@ class RepresentativeRegistrationService(
         val representativeInternalId = idGenerator()
         val validationCodeId = idGenerator()
 
+        // Null when the identity provider already has an account for
+        // this email address.
+        val createdKeycloakId =
+            try {
+                representativeIdentityProvider
+                    .createUnverifiedRepresentative(
+                        NewRepresentativeIdentity(
+                            email = command.email,
+                            firstName = command.firstName,
+                            lastName = command.lastName,
+                            password = command.password,
+                        ),
+                    )
+            } catch (_: RepresentativeEmailAlreadyExists) {
+                null
+            }
         val keycloakId =
-            representativeIdentityProvider
-                .createUnverifiedRepresentative(
-                    NewRepresentativeIdentity(
-                        email = command.email,
-                        firstName = command.firstName,
-                        lastName = command.lastName,
-                        password = command.password,
-                    ),
-                )
+            createdKeycloakId
+                ?: reuseLeftOverIdentity(command)
+                ?: throw RepresentativeEmailAlreadyExists(command.email)
 
         // The identity provider is not part of the database transaction:
         // if anything below fails, the database rolls back but the
         // account would stay, and the email address could never register
         // again. Delete the account before reporting the failure.
+        // A reused left-over account is not deleted: the next
+        // registration reuses it again.
         try {
             storeAndSendCode(command, keycloakId, representativeInternalId, validationCodeId, registeredAt)
         } catch (failure: Exception) {
-            try {
-                representativeIdentityProvider.deleteUnverifiedRepresentative(keycloakId)
-            } catch (cleanupFailure: Exception) {
-                failure.addSuppressed(cleanupFailure)
+            if (createdKeycloakId != null) {
+                try {
+                    representativeIdentityProvider.deleteUnverifiedRepresentative(createdKeycloakId)
+                } catch (cleanupFailure: Exception) {
+                    failure.addSuppressed(cleanupFailure)
+                }
             }
             throw failure
         }
+    }
+
+    /**
+     * The identity provider already has an account for this email, but
+     * the database does not: an earlier registration failed after
+     * creating it (for example before the account was deleted on
+     * failure). Reuse that account with the new names and password,
+     * if it is still disabled and unverified. Returns its ID, or null.
+     */
+    private fun reuseLeftOverIdentity(command: RegisterRepresentativeCommand): UUID? {
+        val keycloakId =
+            representativeIdentityProvider.findLeftOverUnverifiedRepresentative(command.email)
+                ?: return null
+
+        representativeIdentityProvider.replaceUnverifiedRepresentative(
+            representativeKeycloakId = keycloakId,
+            firstName = command.firstName,
+            lastName = command.lastName,
+            password = command.password,
+        )
+        return keycloakId
     }
 
     private fun storeAndSendCode(

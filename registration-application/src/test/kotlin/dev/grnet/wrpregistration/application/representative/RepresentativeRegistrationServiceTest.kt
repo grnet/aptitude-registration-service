@@ -240,6 +240,81 @@ class RepresentativeRegistrationServiceTest {
     }
 
     @Test
+    fun `reuses an identity left over by an earlier failed registration`() {
+        val leftOverKeycloakId = UUID.randomUUID()
+        val fixture =
+            fixture(
+                identityFailure = RepresentativeEmailAlreadyExists("maria@example.com"),
+                leftOverKeycloakId = leftOverKeycloakId,
+            )
+
+        fixture.service.register(command())
+
+        assertEquals(
+            listOf(
+                "representative.findByEmail",
+                "identity.create",
+                "identity.findLeftOver",
+                "identity.replace",
+                "code.generate",
+                "representative.save",
+                "code.save",
+                "code.deliver",
+            ),
+            fixture.events,
+        )
+        assertEquals("maria@example.com", fixture.identityProvider.leftOverLookup)
+        val replaced = fixture.identityProvider.replaced
+        assertEquals(leftOverKeycloakId, replaced?.keycloakId)
+        assertEquals("Maria", replaced?.firstName)
+        assertEquals("Example", replaced?.lastName)
+        assertEquals("secret-password", replaced?.password)
+        assertEquals(leftOverKeycloakId, fixture.representativeRepository.saved?.keycloakID)
+        assertEquals("maria@example.com", fixture.delivery.email)
+    }
+
+    @Test
+    fun `identity conflict without a left-over identity is reported`() {
+        val fixture =
+            fixture(
+                identityFailure = RepresentativeEmailAlreadyExists("maria@example.com"),
+            )
+
+        assertFailsWith<RepresentativeEmailAlreadyExists> {
+            fixture.service.register(command())
+        }
+
+        assertEquals(
+            listOf(
+                "representative.findByEmail",
+                "identity.create",
+                "identity.findLeftOver",
+            ),
+            fixture.events,
+        )
+        assertNull(fixture.identityProvider.replaced)
+        assertNull(fixture.representativeRepository.saved)
+        assertNull(fixture.delivery.email)
+    }
+
+    @Test
+    fun `failed email keeps a reused left-over identity for the next attempt`() {
+        val fixture =
+            fixture(
+                identityFailure = RepresentativeEmailAlreadyExists("maria@example.com"),
+                leftOverKeycloakId = UUID.randomUUID(),
+                deliveryFailure = ValidationCodeDeliveryFailure(IllegalStateException("mail server down")),
+            )
+
+        assertFailsWith<ValidationCodeDeliveryFailure> {
+            fixture.service.register(command())
+        }
+
+        assertFalse("identity.delete" in fixture.events)
+        assertNull(fixture.identityProvider.deleted)
+    }
+
+    @Test
     fun `verified email stops registration before external effects`() {
         val fixture = fixture(existing = existingRepresentative(emailVerified = true))
 
@@ -360,6 +435,7 @@ class RepresentativeRegistrationServiceTest {
         identityFailure: RuntimeException? = null,
         identityDeleteFailure: RuntimeException? = null,
         deliveryFailure: RuntimeException? = null,
+        leftOverKeycloakId: UUID? = null,
         existing: Representative? = null,
         lockedEmailVerified: Boolean? = null,
         organizationResolver: RegistrationOrganizationResolver =
@@ -377,6 +453,7 @@ class RepresentativeRegistrationServiceTest {
                 keycloakId = keycloakId,
                 failure = identityFailure,
                 deleteFailure = identityDeleteFailure,
+                leftOverKeycloakId = leftOverKeycloakId,
                 events = events,
             )
         val generator =
@@ -474,6 +551,7 @@ private class FakeRepresentativeIdentityProvider(
     private val keycloakId: UUID,
     private val failure: RuntimeException?,
     private val deleteFailure: RuntimeException?,
+    private val leftOverKeycloakId: UUID?,
     private val events: MutableList<String>,
 ) : RepresentativeIdentityProvider {
     var createdIdentity: NewRepresentativeIdentity? = null
@@ -505,7 +583,14 @@ private class FakeRepresentativeIdentityProvider(
             )
     }
 
-    override fun findLeftOverUnverifiedRepresentative(email: String): UUID? = error("Not used by registration")
+    var leftOverLookup: String? = null
+        private set
+
+    override fun findLeftOverUnverifiedRepresentative(email: String): UUID? {
+        events += "identity.findLeftOver"
+        leftOverLookup = email
+        return leftOverKeycloakId
+    }
 
     var deleted: UUID? = null
         private set
