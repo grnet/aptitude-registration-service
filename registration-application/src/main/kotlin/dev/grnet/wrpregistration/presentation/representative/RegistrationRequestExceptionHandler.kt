@@ -1,7 +1,9 @@
 package dev.grnet.wrpregistration.presentation.representative
 
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
 import dev.grnet.wrpregistration.application.representative.RegistrationOrganizationUnavailable
 import dev.grnet.wrpregistration.presentation.code.CodeValidationController
+import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
@@ -59,6 +61,19 @@ class RegistrationRequestExceptionHandler {
                 type = URI.create("urn:problem:registration-organization-unavailable")
             }
 
+    @ExceptionHandler(ValidationCodeDeliveryFailure::class)
+    fun handleValidationCodeDeliveryFailure(exception: ValidationCodeDeliveryFailure): ProblemDetail {
+        logger.warn("Registration code could not be emailed", exception)
+        return ProblemDetail
+            .forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The registration code could not be emailed. Please try again later.",
+            ).apply {
+                title = "Registration email unavailable"
+                type = URI.create("urn:problem:registration-email-unavailable")
+            }
+    }
+
     /**
      * Describes what is wrong with the body using only the names of the
      * fields, never their values (the body contains a password).
@@ -97,6 +112,8 @@ class RegistrationRequestExceptionHandler {
             }
 
     companion object {
+        private val logger = LoggerFactory.getLogger(RegistrationRequestExceptionHandler::class.java)
+
         const val INVALID_REGISTRATION_REQUEST =
             "urn:problem:invalid-registration-request"
     }
