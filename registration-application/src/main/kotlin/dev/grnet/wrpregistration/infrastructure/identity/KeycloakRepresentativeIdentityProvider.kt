@@ -112,6 +112,25 @@ class KeycloakRepresentativeIdentityProvider(
             .toBodilessEntity()
     }
 
+    override fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID) {
+        try {
+            restClient
+                .delete()
+                .uri(
+                    "/admin/realms/{realm}/users/{userId}",
+                    realm,
+                    representativeKeycloakId,
+                ).headers { headers ->
+                    headers.setBearerAuth(accessTokenProvider())
+                }.retrieve()
+                .toBodilessEntity()
+        } catch (exception: RestClientResponseException) {
+            if (exception.statusCode != HttpStatus.NOT_FOUND) {
+                throw exception
+            }
+        }
+    }
+
     override fun verifyEmail(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,

@@ -139,6 +139,44 @@ class KeycloakRepresentativeIdentityProviderTest {
     }
 
     @Test
+    fun `deletes an unverified representative through Keycloak Admin API`() {
+        val keycloakId =
+            UUID.fromString(
+                "08d7e1a3-cfc7-4828-a5f0-1a55a9f3ac52",
+            )
+        expectUserDeletion(keycloakId, HttpStatus.NO_CONTENT)
+
+        provider.deleteUnverifiedRepresentative(keycloakId)
+
+        server.verify()
+        assertEquals(1, tokenRequests)
+    }
+
+    @Test
+    fun `deleting a representative that no longer exists succeeds`() {
+        val keycloakId = UUID.randomUUID()
+        expectUserDeletion(keycloakId, HttpStatus.NOT_FOUND)
+
+        provider.deleteUnverifiedRepresentative(keycloakId)
+
+        server.verify()
+    }
+
+    @Test
+    fun `preserves other Keycloak deletion errors`() {
+        val keycloakId = UUID.randomUUID()
+        expectUserDeletion(keycloakId, HttpStatus.INTERNAL_SERVER_ERROR)
+
+        val failure =
+            assertFailsWith<RestClientResponseException> {
+                provider.deleteUnverifiedRepresentative(keycloakId)
+            }
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.statusCode)
+        server.verify()
+    }
+
+    @Test
     fun `verifies current email and enables the account through Keycloak Admin API`() {
         val keycloakId =
             UUID.fromString(
@@ -289,6 +327,25 @@ class KeycloakRepresentativeIdentityProviderTest {
                     JsonCompareMode.STRICT,
                 ),
             ).andRespond(withNoContent())
+    }
+
+    private fun expectUserDeletion(
+        keycloakId: UUID,
+        status: HttpStatus,
+    ) {
+        server
+            .expect(
+                requestTo(
+                    "https://identity.example.org/admin/realms/" +
+                        "wrp-registry/users/$keycloakId",
+                ),
+            ).andExpect(method(HttpMethod.DELETE))
+            .andExpect(
+                header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer admin-access-token",
+                ),
+            ).andRespond(withStatus(status))
     }
 
     private fun expectUserCreationFailure(status: HttpStatus) {
