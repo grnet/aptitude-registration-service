@@ -1,6 +1,8 @@
 package dev.grnet.wrpregistration.infrastructure.notification
 
 import dev.grnet.wrpregistration.application.code.ValidationCodeDelivery
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
+import org.springframework.mail.MailException
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 
@@ -54,7 +56,11 @@ class MailValidationCodeDelivery(
                     """.trimIndent()
             }
 
-        mailSender.send(message)
+        try {
+            mailSender.send(message)
+        } catch (failure: MailException) {
+            throw ValidationCodeDeliveryFailure(failure)
+        }
     }
 
     private companion object {

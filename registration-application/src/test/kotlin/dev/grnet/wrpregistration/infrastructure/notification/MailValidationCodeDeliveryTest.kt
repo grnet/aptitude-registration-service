@@ -1,11 +1,14 @@
 package dev.grnet.wrpregistration.infrastructure.notification
 
+import dev.grnet.wrpregistration.application.code.ValidationCodeDeliveryFailure
 import org.junit.jupiter.api.Test
+import org.springframework.mail.MailSendException
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSenderImpl
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 class MailValidationCodeDeliveryTest {
     @Test
@@ -43,6 +46,29 @@ class MailValidationCodeDeliveryTest {
             message.text,
         )
         assertEquals(1, mailSender.sendCount)
+    }
+
+    @Test
+    fun `reports mail server failures as delivery failures`() {
+        val mailFailure = MailSendException("mail server down")
+        val delivery =
+            MailValidationCodeDelivery(
+                mailSender =
+                    object : JavaMailSenderImpl() {
+                        override fun send(vararg simpleMessages: SimpleMailMessage): Unit = throw mailFailure
+                    },
+                fromAddress = "registration@example.com",
+            )
+
+        val failure =
+            assertFailsWith<ValidationCodeDeliveryFailure> {
+                delivery.sendRegistrationCode(
+                    email = "maria@example.com",
+                    rawCode = "raw-registration-code",
+                )
+            }
+
+        assertSame(mailFailure, failure.cause)
     }
 
     @Test
