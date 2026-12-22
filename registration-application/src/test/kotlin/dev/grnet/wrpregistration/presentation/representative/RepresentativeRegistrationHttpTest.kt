@@ -2,6 +2,7 @@ package dev.grnet.wrpregistration.presentation.representative
 
 import dev.grnet.wrpregistration.application.representative.RepresentativeRegistrationService
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
@@ -92,6 +93,29 @@ class RepresentativeRegistrationHttpTest
         }
 
         @Test
+        fun `unexpected registration failure gets 500 instead of 401`() {
+            Mockito
+                .doThrow(IllegalStateException("unexpected failure"))
+                .`when`(registrationService)
+                .register(anyNonNull())
+
+            val response =
+                postRegistration(
+                    """
+                    {
+                      "email": "maria@example.com",
+                      "firstName": "Maria",
+                      "lastName": "Example",
+                      "password": "secret-password"
+                    }
+                    """.trimIndent(),
+                )
+
+            assertEquals(500, response.statusCode())
+            assertTrue(!response.body().contains("secret-password"))
+        }
+
+        @Test
         fun `invalid anonymous code validation gets a 400 problem response`() {
             val response = post("/api/v1/codes/validate", """{"code": """)
 
@@ -128,3 +152,9 @@ class RepresentativeRegistrationHttpTest
             val postgres = PostgreSQLContainer("postgres:18.6-alpine")
         }
     }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> anyNonNull(): T {
+    Mockito.any<T>()
+    return null as T
+}

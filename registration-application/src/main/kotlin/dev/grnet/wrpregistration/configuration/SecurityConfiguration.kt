@@ -27,6 +27,11 @@ class SecurityConfiguration {
                         "/actuator/health",
                         "/actuator/health/**",
                     ).permitAll()
+                    // Spring forwards unhandled failures to /error. If it
+                    // required a token, anonymous callers would get 401
+                    // instead of the real status (for example 500).
+                    .requestMatchers("/error")
+                    .permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
                         "/api/v1/wrp",
