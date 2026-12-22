@@ -50,6 +50,17 @@ interface RepresentativeIdentityProvider {
     )
 
     /**
+     * Deletes a Representative that [createUnverifiedRepresentative]
+     * has just created, when the rest of the registration fails.
+     *
+     * Without it the account stays in the identity provider while the
+     * database rolls back, and every new registration with the same
+     * email address gets a conflict. Deleting an account that no longer
+     * exists succeeds.
+     */
+    fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID)
+
+    /**
      * Marks the current email as verified in the identity provider.
      *
      * [accountEnabled] decides whether the account can log in afterwards.

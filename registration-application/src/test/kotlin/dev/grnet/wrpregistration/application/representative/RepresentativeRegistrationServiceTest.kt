@@ -437,6 +437,14 @@ private class FakeRepresentativeIdentityProvider(
             )
     }
 
+    var deleted: UUID? = null
+        private set
+
+    override fun deleteUnverifiedRepresentative(representativeKeycloakId: UUID) {
+        events += "identity.delete"
+        deleted = representativeKeycloakId
+    }
+
     override fun verifyEmail(
         representativeKeycloakId: UUID,
         accountEnabled: Boolean,
