@@ -6,8 +6,8 @@ import dev.grnet.wrpregistration.domain.organization.normalizeEmailDomain
  * Takes the list from an [OrganizationListSource], checks it and hands it
  * to an [OrganizationListWriter].
  *
- * The checks apply to every source: each Organization has an ID, a name
- * and at least one domain, IDs are unique, and each domain belongs to
+ * The checks apply to every source: each Organization has an ID and a name,
+ * IDs are unique, and each provided domain belongs to
  * exactly one Organization. Domains are normalized (e.g. lower case).
  */
 class OrganizationListLoader(
@@ -20,9 +20,6 @@ class OrganizationListLoader(
             source.load().map { row ->
                 require(row.id.isNotBlank() && row.name.isNotBlank()) {
                     "Every Organization needs an ID and a name"
-                }
-                require(row.emailDomains.isNotEmpty()) {
-                    "Organization ${row.id} has no email domain"
                 }
                 row.copy(emailDomains = row.emailDomains.map(::normalizeEmailDomain))
             }

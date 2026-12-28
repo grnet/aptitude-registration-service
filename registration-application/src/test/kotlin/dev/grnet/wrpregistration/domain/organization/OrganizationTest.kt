@@ -101,6 +101,20 @@ class OrganizationTest {
         assertEquals(null, address.country)
     }
 
+    @Test
+    fun `listed organization may have no email domains`() {
+        val listing =
+            OrganizationListing(
+                id = UUID.fromString("78509626-2b05-4a18-aac7-82187564b651"),
+                organizationId = "org-acme",
+                name = "ACME ELLAS",
+                listed = true,
+                emailDomains = emptySet(),
+            )
+
+        assertEquals(emptySet(), listing.emailDomains)
+    }
+
     private fun createOrganization(
         organizationId: String,
         name: String,
