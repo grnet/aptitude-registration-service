@@ -52,16 +52,16 @@ wrp:
     demo:
       - id: org-grnet
         name: GRNET
-        email-domains: [grnet.gr]
+        email-domains: []
       - id: org-infocert
         name: InfoCert S.p.A.
-        email-domains: [infocert.it]
+        email-domains: []
       - id: org-itb
         name: ITB
-        email-domains: [aegean.gr]
+        email-domains: []
       - id: org-pagopa
         name: PagoPA
-        email-domains: [pagopa.it]
+        email-domains: []
       - id: org-siros
         name: SIROS
-        email-domains: [siros.org]
+        email-domains: []
