@@ -85,13 +85,14 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    SNAP["JSON trust-list snapshot"] --> TRUST["TrustListCatalog"] --> PROFILE["/api/v1/me dashboard"]
+    FETCH["Published trust lists"] --> VERIFY["Fetch / verify / deduplicate"]
+    VERIFY --> TRUST["Existing trust-list consumer"] --> PROFILE["/api/v1/me dashboard"]
     ORG["OrganizationListSource"] -.-> PROFILE
     CA["CertificateAuthorityPort<br/>unavailable / openssl / partner"] -.-> APP["application + infrastructure"]
     classDef core fill:#dbeafe,stroke:#1d4ed8,color:#172554
     classDef ext fill:#fef3c7,stroke:#b45309,color:#78350f
     class PROFILE,APP core
-    class SNAP,TRUST,ORG,CA ext
+    class FETCH,VERIFY,TRUST,ORG,CA ext
 ```
 
 | Profile / configuration | Core and extensions |
