@@ -97,12 +97,12 @@ class JdbcOrganizationListWriterTest
             )
         }
 
-    @Test
-    fun `empty domain input does not remove previously assigned domains`() {
-        writer.write(listOf(OrganizationImportRow("org-grnet", "GRNET", listOf("grnet.gr"))))
-        writer.write(listOf(OrganizationImportRow("org-grnet", "GRNET", emptyList())))
-        assertEquals(listOf("grnet.gr|org-grnet|GRNET|true"), domainOwners())
-    }
+        @Test
+        fun `empty domain input does not remove previously assigned domains`() {
+            writer.write(listOf(OrganizationImportRow("org-grnet", "GRNET", listOf("grnet.gr"))))
+            writer.write(listOf(OrganizationImportRow("org-grnet", "GRNET", emptyList())))
+            assertEquals(listOf("grnet.gr|org-grnet|GRNET|true"), domainOwners())
+        }
 
         private fun domainOwners(): List<String> =
             jdbcTemplate

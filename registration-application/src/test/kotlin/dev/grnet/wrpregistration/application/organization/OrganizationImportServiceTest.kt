@@ -2,7 +2,6 @@ package dev.grnet.wrpregistration.application.organization
 
 import dev.grnet.wrpregistration.application.audit.AuditEntry
 import dev.grnet.wrpregistration.application.audit.AuditEvent
-import dev.grnet.wrpregistration.application.audit.EventActor
 import dev.grnet.wrpregistration.application.audit.EventJournal
 import dev.grnet.wrpregistration.application.audit.EventNotification
 import dev.grnet.wrpregistration.domain.organization.OrganizationListing
@@ -113,9 +112,10 @@ class OrganizationImportServiceTest {
 
         override fun clearDomains(ids: List<UUID>) {
             listings =
-                listings.map { listing ->
-                    if (listing.id in ids) listing.copy(emailDomains = emptySet()) else listing
-                }.toMutableList()
+                listings
+                    .map { listing ->
+                        if (listing.id in ids) listing.copy(emailDomains = emptySet()) else listing
+                    }.toMutableList()
         }
 
         override fun save(
