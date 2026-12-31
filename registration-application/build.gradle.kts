@@ -1,4 +1,5 @@
 plugins {
+    application
     kotlin("jvm") version "2.3.21"
     kotlin("plugin.spring") version "2.3.21"
     id("org.springframework.boot") version "4.1.1"
@@ -52,6 +53,23 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict", "-Xannotation-default-target=param-property")
     }
+}
+
+application {
+    mainClass = "dev.grnet.wrpregistration.presentation.cli.TrustListAdminApplicationKt"
+    applicationName = "tl-sync"
+}
+
+springBoot {
+    mainClass = "dev.grnet.wrpregistration.RegistrationApplicationKt"
+}
+
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    mainClass.set("dev.grnet.wrpregistration.RegistrationApplicationKt")
+}
+
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    mainClass.set("dev.grnet.wrpregistration.RegistrationApplicationKt")
 }
 
 tasks.withType<Test> {

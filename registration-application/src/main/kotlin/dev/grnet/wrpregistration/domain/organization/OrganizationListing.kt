@@ -14,7 +14,6 @@ data class OrganizationListing(
     init {
         require(organizationId.isNotBlank() && name.isNotBlank())
         require(emailDomains.all { it == normalizeEmailDomain(it) })
-        require(!listed || emailDomains.isNotEmpty())
     }
 }
 

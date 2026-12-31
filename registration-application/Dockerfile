@@ -14,5 +14,6 @@ RUN --mount=type=cache,id=registration-application-gradle,target=/root/.gradle,s
 FROM ${RUNTIME_IMAGE}
 WORKDIR /app
 COPY --from=build /workspace/build/libs/*.jar app.jar
+COPY --chmod=755 tl-sync /usr/local/bin/tl-sync
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

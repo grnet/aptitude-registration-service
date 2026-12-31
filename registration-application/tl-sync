@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+exec java \
+  -Dloader.main=dev.grnet.wrpregistration.presentation.cli.TrustListAdminApplicationKt \
+  -cp /app/app.jar \
+  org.springframework.boot.loader.launch.PropertiesLauncher "$@"

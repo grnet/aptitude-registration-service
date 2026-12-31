@@ -36,19 +36,28 @@ class OrganizationImportService(
         require(input.organizations.isNotEmpty()) { "An empty authoritative list requires separate review" }
         val rows =
             input.organizations.map { row ->
-                require(row.id.isNotBlank() && row.name.isNotBlank() && row.emailDomains.isNotEmpty())
+                require(row.id.isNotBlank() && row.name.isNotBlank())
                 row.copy(emailDomains = row.emailDomains.map(::normalizeEmailDomain))
             }
         require(rows.map { it.id }.distinct().size == rows.size) { "Duplicate organization ID" }
-        val domains = rows.flatMap { it.emailDomains }
-        require(domains.distinct().size == domains.size) { "A domain must have exactly one owner" }
         val actor = EventActor.Registrar(operator)
         val old = catalog.lockAllDomains()
         val previous = old.associateBy { it.organizationId }
         val next =
             rows.map { row ->
-                OrganizationListing(previous[row.id]?.id ?: ids(), row.id, row.name, true, row.emailDomains.toSet())
+                val existing = previous[row.id]
+                OrganizationListing(
+                    existing?.id ?: ids(),
+                    row.id,
+                    row.name,
+                    true,
+                    existing?.emailDomains.orEmpty() + row.emailDomains,
+                )
             }
+        val nextDomains = next.flatMap { it.emailDomains }
+        require(nextDomains.distinct().size == nextDomains.size) {
+            "A domain must have exactly one owner"
+        }
         val incoming = next.map { it.organizationId }.toSet()
         val removed = old.filter { it.organizationId !in incoming }.map { it.copy(listed = false, emailDomains = emptySet()) }
         val changes = (next + removed).filter { previous[it.organizationId] != it }

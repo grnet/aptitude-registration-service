@@ -42,11 +42,9 @@ class OrganizationListLoaderTest {
     }
 
     @Test
-    fun `rejects an Organization without a domain`() {
-        assertFailsWith<IllegalArgumentException> {
-            loaderFor(OrganizationImportRow("org-a", "A", emptyList())).load()
-        }
-        assertNull(written)
+    fun `writes an Organization without a domain`() {
+        loaderFor(OrganizationImportRow("org-a", "A", emptyList())).load()
+        assertEquals(listOf(OrganizationImportRow("org-a", "A", emptyList())), written)
     }
 
     @Test
