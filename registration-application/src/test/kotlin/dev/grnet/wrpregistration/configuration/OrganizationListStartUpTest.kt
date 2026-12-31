@@ -15,7 +15,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(
+    properties = [
+        "wrp.organizations.source=demo",
+        "wrp.organizations.demo[0].id=org-siros",
+        "wrp.organizations.demo[0].name=SIROS",
+        "wrp.organizations.demo[0].email-domains=",
+        "wrp.trust-lists.enabled=false",
+    ],
+)
 @ActiveProfiles("demo")
 class OrganizationListStartUpTest
     @Autowired

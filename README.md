@@ -100,9 +100,7 @@ flowchart LR
 | Compose `prod` | Backend, PostgreSQL, Keycloak. The server overlay adds Caddy; configure external SMTP. |
 | Compose `test` | Same core plus Mailpit and pgAdmin. |
 | Spring `local` | Local defaults and automatic acceptance. **Currently selected by both Compose profiles**, including the server overlay. |
-| Spring `demo` | Trust-list snapshots only when `wrp.demo.trustlist.enabled=true` and snapshot bindings are configured; can be combined with `local`. |
-| Any Spring profile | Organization list uses `wrp.organizations.source=demo` by default (does not require the `demo` profile). Notifications are enabled by shared configuration. CA mode is selected with `wrp.certificate-authority.mode`; `partner` requires exactly one supplied adapter. |
-
+| Any Spring profile | Organization seeds are not configured by default. Trust-list collection is opt-in via environment. Notifications are enabled by shared configuration. CA mode is selected with `wrp.certificate-authority.mode`; `partner` requires exactly one supplied adapter. |
 `prod` and `test` are Compose profiles, not separate Spring configurations.
 Automatic acceptance is property-controlled (`wrp.auto-accept.enabled`), so it
 can also be enabled or disabled independently of a profile. The partner CA and
@@ -269,53 +267,46 @@ records, and—when configured—trust-list entries split into
 
 ## Organization list
 
-On startup the application loads the participating Organization list from
-`src/main/resources/application.yaml` (`wrp.organizations`) through the
-source-independent `OrganizationListSource` port. Registration always checks
-the email domain against this list: an email whose domain is not listed gets
-`422`. A Representative joins the Organization of their domain when they
-validate their registration code, and the other members get an email.
-The list applies in every profile. It currently contains:
+The runtime environment supplies database and backend configuration plus
+`TRUST_LISTS_LOTL_URI`. Optional collector settings are documented in
+`.env.sample`; the launcher does not load that file automatically.
+`--sync` fetches all discovered lists, deduplicates entries and atomically
+persists them with provenance while creating/updating Organizations. `--list`
+reads listed Organizations and their domains from the database. Adding a
+domain requires an existing listed Organization, preserves other domains,
+rejects ownership conflicts, and records an audit event transactionally.
+The CLI runs without a web server or background polling. Backend polling
+uses the same syncer and is enabled with `TRUST_LISTS_ENABLED=true`.
+Collected data is organization-related and independent of User profiles;
+HTTPS collection does not implement JWS trust verification.
 
-| Organization | Email domain |
-| --- | --- |
-| `org-grnet` | `grnet.gr` |
-| `org-siros` | `siros.org` |
-| `org-itb` | `aegean.gr` |
-| `org-pagopa` | `pagopa.it` |
+Organization identity uses the source origin and the complete normalized
+website URI from `TEElectronicAddress`, never an inferred email domain.
+Names come from the published `TEName`. Renaming preserves the local ID,
+admin-assigned domains and edited Organization details. Conflicting names
+for the same identity reject the whole refresh. Organizations absent from
+a complete refresh become unlisted; their domains remain stored and are
+restored to use when the same identity reappears. Unrelated local
+Organizations are untouched. A changed website identity needs explicit
+admin review; domains are not transferred automatically.
 
-The configured source is replaceable. A future SIROS-backed source can implement
-the same application port without changing Organization resolution or the
-dashboard contract. The writer is idempotent, so loading the same list again
-does not create duplicate Organizations or domains.
+Run the tool inside the application container, using the same database:
 
-## Trust-list dashboard data
-
-Trust lists are separate from local Organization membership. The provider is
-represented by the snapshot `source` URI; the application does not infer
-Organization ownership from a trust-list name.
-
-For the demo, a local JSON snapshot can be enabled with properties such as:
-
-```yaml
-wrp:
-  demo:
-    trustlist:
-      enabled: true
-      snapshots:
-        - path: /path/to/snapshot.json
-          source: https://trust.siros.org/example.json
-          entries:
-            - name: Demo Wallet
-              organizationId: org-siros
-              kind: WP
+```bash
+docker compose -f docker-compose.yaml --profile test up -d --build
+docker compose -f docker-compose.yaml --profile test exec application tl-sync --sync
+docker compose -f docker-compose.yaml --profile test exec application tl-sync --list
+docker compose -f docker-compose.yaml --profile test exec application tl-sync --add-domain --organization-id "<id-from-list>" --domain example.org --operator registrar-name
 ```
 
-The snapshot reader validates `LoTE.TrustedEntitiesList`, requires an exact
-entity-name binding, checks that the mapped Organization exists, and closes the
-snapshot input stream after reading it. The resulting entries are exposed on
-`GET /api/v1/me`; they are not inserted into the local controlled-record
-registry.
+Set `TRUST_LISTS_LOTL_URI` in the Compose environment before syncing. The
+image includes the `tl-sync` wrapper; no host Java installation or manual
+`PropertiesLauncher` command is needed. A CLI success is reported only after
+the database transaction commits. The PostgreSQL `application` schema
+contains `organizations`, `organization_domains`,
+`published_trust_list_organizations`, `published_trust_list_entries`,
+`published_trust_list_entry_sources` and `published_trust_list_sync` for
+inspection in pgAdmin. Flyway applies migration V10 on startup.
 
 ## Certificate-authority adapter
 
@@ -550,7 +541,7 @@ environment. The environment points Bruno at:
 Application:  http://localhost:8080/api/v1
 Keycloak:     http://localhost:8081
 Mailpit:      http://localhost:8025
-Email domain: grnet.gr
+Email domain: grnet.gr  (requires an existing Organization and explicit admin domain assignment)
 Organization: org-grnet
 ```
 

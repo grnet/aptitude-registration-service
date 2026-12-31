@@ -43,25 +43,3 @@ wrp:
 
   registration-mail:
     from-address: ${REGISTRATION_MAIL_FROM}
-
-  # The participating Organizations, loaded on startup.
-  # Registration accepts only email domains of these Organizations. This
-  # configured list stays until the SIROS list is available.
-  organizations:
-    source: demo
-    demo:
-      - id: org-grnet
-        name: GRNET
-        email-domains: []
-      - id: org-infocert
-        name: InfoCert S.p.A.
-        email-domains: []
-      - id: org-itb
-        name: ITB
-        email-domains: []
-      - id: org-pagopa
-        name: PagoPA
-        email-domains: []
-      - id: org-siros
-        name: SIROS
-        email-domains: []
